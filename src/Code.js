@@ -94,6 +94,10 @@ function apiEtat() {
                 etat.espace = {existe: true, introuvable: false, url: ss.getUrl()};
                 etat.prenom = reglage_("PRENOM");
                 etat.automatisationActive = automatisationActive_();
+                // Quota du jour, pause IA, erreur durable (modèle introuvable, clé refusée) : affichés par l'app.
+                etat.ia = etatIA_();
+                // Période de rodage : bandeau d'information, puis rappel pour désactiver le mode test.
+                etat.rodage = etatRodage_();
             } catch (e) {
                 if (e.code !== "SHEET_INTROUVABLE") throw e;
                 etat.espace.introuvable = true;
@@ -178,4 +182,18 @@ function apiActiverAutomatisation(actif) {
         res.etape = etapeOnboarding_();
         return res;
     });
+}
+
+/* ---------------------------------------------------------------------------
+ * RÉGLAGES > AVANCÉ : MODE TEST / RODAGE
+ * ------------------------------------------------------------------------- */
+
+/** Désactive le mode test (fin de la période de rodage). */
+function apiTerminerRodage() {
+    return api_("apiTerminerRodage", () => terminerRodage_());
+}
+
+/** Relance une période de rodage de 7 jours (mode test + échantillons), par ex. après un changement de critères. */
+function apiDemarrerRodage() {
+    return api_("apiDemarrerRodage", () => demarrerRodage_());
 }

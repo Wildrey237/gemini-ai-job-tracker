@@ -34,8 +34,12 @@ const JT_REGLAGES_DEFAUT = {
     MODELE_SOURCING: ["texte", "gemini-2.5-flash"],
     RPM_MAX: ["entier", 8],
     APPELS_IA_MAX_JOUR: ["entier", 40],
-    DRY_RUN: ["bool", false]
+    DRY_RUN: ["bool", false],
+    RODAGE_DEBUT: ["texte", ""]
 };
+
+/** Durée de la période de rodage d'un nouvel utilisateur (DRY_RUN + échantillons). */
+const JT_RODAGE_JOURS = 7;
 
 const JT_CACHE_REGLAGES = "JT_REGLAGES_V1";
 
@@ -212,6 +216,79 @@ function verifierPrerequisScan_() {
         err.code = "PREREQUIS_MANQUANTS";
         throw err;
     }
+}
+
+/* ---------------------------------------------------------------------------
+ * PÉRIODE DE RODAGE
+ * Les 7 premiers jours d'un nouvel utilisateur : DRY_RUN actif, chaque scan remplit l'onglet
+ * Echantillons (rien dans Candidatures / A_valider, aucun label). À la fin, l'app rappelle
+ * de relire les échantillons puis de désactiver le mode test. Jamais désactivé en silence.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * État de la période de rodage (pure).
+ * debut : "yyyy-MM-dd" ou "" ; renvoie {enCours, termine, jour, joursRestants, debut, fin}
+ *  enCours : DRY_RUN actif et moins de 7 jours écoulés
+ *  termine : DRY_RUN TOUJOURS actif alors que les 7 jours sont passés -> rappel à afficher
+ */
+function calculerRodage_(dryRun, debut, maintenant, jours) {
+    const duree = jours || JT_RODAGE_JOURS;
+    const res = {enCours: false, termine: false, jour: 0, joursRestants: 0, debut: debut || "", fin: ""};
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(debut || ""));
+    if (!m) return res;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    const fin = new Date(d.getTime() + duree * 86400000);
+    res.fin = `${fin.getFullYear()}-${String(fin.getMonth() + 1).padStart(2, "0")}-${String(fin.getDate()).padStart(2, "0")}`;
+    if (!dryRun) return res;
+    const ecoules = Math.floor((maintenant.getTime() - d.getTime()) / 86400000);
+    res.jour = Math.max(1, ecoules + 1);
+    res.joursRestants = Math.max(0, duree - ecoules);
+    res.enCours = ecoules < duree;
+    res.termine = ecoules >= duree;
+    return res;
+}
+
+/** État de rodage de l'utilisateur courant (avec le message de rappel à afficher). */
+function etatRodage_() {
+    const r = reglages_();
+    const e = calculerRodage_(r.DRY_RUN, r.RODAGE_DEBUT, new Date());
+    e.dryRun = r.DRY_RUN;
+    if (e.termine) {
+        e.message = "Ta période de rodage est terminée. Relis l'onglet « Echantillons » (et corrige la colonne « attendu » si besoin), " +
+            "puis désactive le mode test dans Réglages > Avancé pour que les détections arrivent dans « À valider ».";
+    } else if (e.enCours) {
+        e.message = `Période de rodage : jour ${e.jour} sur ${JT_RODAGE_JOURS}. L'app observe tes mails sans rien modifier ` +
+            "et remplit l'onglet « Echantillons ».";
+    } else if (r.DRY_RUN) {
+        e.message = "Mode test actif : aucune détection n'est enregistrée et aucun label n'est posé.";
+    }
+    return e;
+}
+
+/** Démarre (ou redémarre) une période de rodage : DRY_RUN actif à partir d'aujourd'hui. */
+function demarrerRodage_() {
+    const aujourdhui = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    setReglages_({DRY_RUN: true, RODAGE_DEBUT: aujourdhui});
+    writeLog_("rodage", `Période de rodage démarrée (${JT_RODAGE_JOURS} jours) : mode test actif, échantillons dans l'onglet Echantillons.`, "Non", "");
+    return etatRodage_();
+}
+
+/**
+ * Fin du rodage, à la demande de l'utilisatrice : DRY_RUN désactivé.
+ * Le mode test n'a posé aucun label ni avancé de curseur : si aucun curseur n'existe encore,
+ * on le place au début du rodage pour que le premier vrai scan reprenne TOUS les mails de la période.
+ */
+function terminerRodage_() {
+    const debut = /^(\d{4})-(\d{2})-(\d{2})/.exec(reglage_("RODAGE_DEBUT") || "");
+    if (debut) {
+        const epoch = String(Math.floor(new Date(+debut[1], +debut[2] - 1, +debut[3]).getTime() / 1000));
+        ["DERNIER_SCAN_SUIVI", "DERNIER_SCAN_OFFRES"].forEach(k => {
+            if (!propUtilisateur_(k)) setPropUtilisateur_(k, epoch);
+        });
+    }
+    setReglage_("DRY_RUN", false);
+    writeLog_("rodage", "Mode test désactivé : les détections arrivent désormais dans « À valider ».", "Non", "");
+    return etatRodage_();
 }
 
 /** Mode debug : réservé aux utilisateurs ayant DEBUG=true dans leurs UserProperties. */

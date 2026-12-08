@@ -17,6 +17,34 @@ const JT_MATCHING = {
     SEUIL: 5, ECART: 2, JACCARD_MIN: 0.5, INCLUSION_MIN: 4, JOURS_CLOS: 30, NB_CANDIDATS: 3
 };
 
+/** Parties locales d'adresse sans valeur d'identification (no-reply@…). */
+const JT_LOCAUX_GENERIQUES = /^(no-?reply|noreply|ne-?pas-?repondre|donotreply|do-not-reply|notifications?|notify|jobs?|careers?|apply|hire|hiring|support|info|hello|team|candidates?|talents?|recruiting|recrutement|rh|hr|messages?|mailer|bounce|reply|hit-reply|jobs-noreply|invitations?)([._+-].*)?$/i;
+
+/**
+ * Clé d'expéditeur « apprise » sur une candidature (colonne domaine_expediteur),
+ * utilisée pour le matching et la requête Gmail A.
+ *  - domaine d'entreprise (rh@acme.fr, talent@jobs.acme.fr) -> domaine complet
+ *  - outil de recrutement : sous-domaine propre à l'employeur (acme.teamtailor-mail.com) -> ce domaine ;
+ *    sinon adresse complète si elle est propre à l'employeur (acme@myworkday.com) ; sinon null
+ *    (myworkday.com ou no-reply@hire.lever.co ne désignent AUCUN employeur en particulier)
+ *  - webmail (recruteuse@gmail.com) -> adresse complète
+ */
+function cleExpediteur_(de) {
+    const adresse = adresseSeule_(de);
+    const domaine = extraireDomaine_(adresse);
+    if (!domaine) return null;
+    const local = adresse.split("@")[0];
+    if (JT_WEBMAILS.indexOf(domaine) !== -1) return adresse;
+    if (!estAts_(adresse)) return domaine;
+    const atsDomaine = JT_ATS.find(d => domaine === d || domaine.slice(-(d.length + 1)) === "." + d);
+    if (atsDomaine && domaine !== atsDomaine) {
+        const prefixe = domaine.slice(0, -(atsDomaine.length + 1)).split(".");
+        if (prefixe.some(p => JT_SEGMENTS_GENERIQUES.indexOf(p) === -1)) return domaine;
+    }
+    if (local && !JT_LOCAUX_GENERIQUES.test(local)) return adresse;
+    return null;
+}
+
 /** Mots non significatifs d'un intitulé de poste. */
 const JT_MOTS_VIDES_POSTE = ["de", "du", "des", "la", "le", "les", "en", "et", "a", "au", "aux", "d", "l", "h", "f", "hf", "fh", "m",
     "the", "of", "and", "for", "in", "to", "an", "stage", "stagiaire", "alternance", "alternant", "internship", "intern", "cdi", "cdd"];
@@ -102,5 +130,5 @@ function rapprocher_(info, candidatures, maintenant) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {jaccardPostes_, scoreRapprochement_, rapprocher_};
+    module.exports = {jaccardPostes_, scoreRapprochement_, rapprocher_, cleExpediteur_};
 }

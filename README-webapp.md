@@ -60,7 +60,37 @@ clasp deploy -i <ID_DEPLOIEMENT> -d "Phase 2 : entonnoir sans IA"
 - **Migration du Sheet** : si `JT_SCHEMA_VERSION` (src/data/schema.js) augmente, la migration s'applique automatiquement au Sheet de chaque utilisateur à sa prochaine ouverture ou au prochain déclencheur. Les migrations doivent rester idempotentes.
 - Les déclencheurs déjà installés continuent de fonctionner : ils appellent les fonctions par leur nom, qui ne doit donc jamais changer (`declencheurSuivi`, `declencheurOffres`, `declencheurDetectionSources`, `declencheurRappel`, `declencheurNettoyageLogs`).
 
-## 4. Mode debug
+## 4. Période de rodage (7 premiers jours d'un nouvel utilisateur)
+
+Les mails de recrutement ne se ressemblent pas d'un domaine à l'autre (marketing, RH, ingénierie…) : les motifs et les poids du tri sans IA (`src/pipeline/triage.js`) doivent être **validés sur chaque nouveau compte** avant que l'app ne propose quoi que ce soit.
+
+À la création de son espace, chaque utilisateur démarre donc automatiquement une **période de rodage de 7 jours** :
+
+- `DRY_RUN` est activé et `RODAGE_DEBUT` est renseigné (onglet `Reglages`) ;
+- chaque scan automatique tourne normalement (y compris l'IA) mais **n'écrit rien** dans `A_valider` ni `Offres`, ne pose **aucun label** Gmail et n'avance pas le curseur ;
+- chaque mail analysé est ajouté à l'onglet **Echantillons** (anonymisé, avec niveau de sortie, score, motifs, catégorie, et pour les mails passés à l'IA : catégorie, confiance et preuve renvoyées par Gemini). Un mail déjà présent n'est pas réanalysé (pas de second appel IA) ;
+- le détail par mail est aussi écrit dans `logs` (lignes `pipelineSuivi [TEST]` / `pipelineOffres [TEST]`).
+
+Pendant ces 7 jours, l'utilisateur (ou le développeur, avec lui) relit l'onglet Echantillons et remplit la colonne **attendu** quand la catégorie est fausse. `test_exporterFixturesEchantillons` (éditeur) transforme les lignes annotées en fixtures JSON pour ajuster les poids.
+
+**Fin du rodage :** le mode test n'est **jamais** désactivé automatiquement. À partir du 8e jour, l'app affiche un rappel (Accueil et **Réglages > Avancé**) : « Ta période de rodage est terminée… désactive le mode test ». Le bouton appelle `apiTerminerRodage()` (DRY_RUN → false). Les mails de la période de rodage n'ayant reçu aucun label, le curseur est placé au début du rodage : les scans réels suivants reprennent tous ces mails (40 conversations par requête et par passage) et créent les propositions correspondantes.
+
+Autres cas :
+
+- **compte créé avant cette fonctionnalité** : lancer `test_demarrerRodage` depuis l'éditeur (ou Réglages > Avancé > « Relancer une période de rodage », `apiDemarrerRodage()`) ;
+- **changement important de critères** (nouveau domaine) : relancer une période de rodage de la même façon ;
+- l'état est exposé par `apiEtat().data.rodage` : `{enCours, termine, jour, joursRestants, fin, message}`.
+
+## 5. IA : modèles, quotas, mode test
+
+- **Modèles** : `MODELE_SUIVI` (défaut `gemini-2.5-flash-lite`) et `MODELE_SOURCING` (défaut `gemini-2.5-flash`) dans `Reglages`, modifiables sans toucher au code. Si Google répond « modèle introuvable », l'analyse IA s'arrête proprement, le message « Le modèle d'IA « … » n'existe pas ou n'est plus disponible. Choisis un autre modèle dans Réglages > Avancé » est écrit dans `logs` et exposé à l'app (`apiEtat().data.ia.erreur`) jusqu'au prochain appel réussi. Les mails concernés sont repris au passage suivant.
+- **Quota quotidien** : `APPELS_IA_MAX_JOUR` (défaut 40) par utilisateur. Au-delà, seul le tri sans IA tourne ; les mails qui avaient besoin de l'IA attendent le lendemain (`REPRISE_SUIVI`) et l'app affiche « Analyse IA en pause jusqu'à demain ».
+- **Cadence** : `RPM_MAX` (défaut 8) → au moins 8 s entre deux appels. En cas de 429 / 503 : nouvel essai après 20 s puis 40 s, si le budget de 4 min 30 le permet.
+- **Lots** : 5 à 8 mails par appel pour le Suivi (un lot de moins de 4 mails récents attend le passage suivant, sauf indice d'entretien ou d'offre, ou scan manuel) ; 15 blocs d'offres maximum par appel.
+- **Aucune URL ne passe par l'IA** : les liens sont remplacés par `[L1]`, `[L2]`… et le code retrouve l'URL ; pour les offres, le lien vient toujours du bloc.
+- **Tests depuis l'éditeur** : `test_phase3_etat`, `test_phase3_gemini` (1 appel sur 3 mails fictifs), `test_phase3_modeleIntrouvable`, `test_phase3_suivi`, `test_phase3_offres`.
+
+## 6. Mode debug
 
 Une page technique (`?page=debug`) permet de tester l'onboarding et les appels serveur. Elle n'est servie qu'aux comptes ayant `DEBUG=true` dans **leurs** UserProperties :
 
@@ -69,10 +99,10 @@ Une page technique (`?page=debug`) permet de tester l'onboarding et les appels s
 
 Pour tous les autres utilisateurs, le paramètre `?page=debug` est ignoré.
 
-## 5. Tests
+## 7. Tests
 
 ```bash
 node tests/run-tests.js
 ```
 
-Tests Node des fonctions pures (nettoyage, tri, extraction, rapprochement, import) et contrôles du scope global Apps Script (aucun nom en double entre fichiers, aucun code au chargement dépendant d'un autre fichier, aucune fonction interne appelable depuis le navigateur).
+Tests Node des fonctions pures (nettoyage, tri, extraction, rapprochement, import, prompts, lecture des réponses Gemini, découpage des alertes), simulation complète des deux pipelines avec des services Google factices, et contrôles du scope global Apps Script (aucun nom en double entre fichiers, aucun code au chargement dépendant d'un autre fichier, aucune fonction interne appelable depuis le navigateur).

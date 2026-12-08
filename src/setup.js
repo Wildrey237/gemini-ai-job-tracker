@@ -51,6 +51,8 @@ function creerEspace_(prenom) {
     assurerSchema_(ss);
     setPropUtilisateur_("SCHEMA_VERSION", JT_SCHEMA_VERSION);
     if (prenom) setReglage_("PRENOM", String(prenom).trim().substring(0, 60));
+    // Nouvel utilisateur : période de rodage de 7 jours (mode test + échantillons).
+    if (cree) demarrerRodage_();
     avancerOnboarding_("CLE");
     writeLog_("creerEspace", cree ? "Espace créé." : "Espace déjà existant : vérifié.", "Non", "");
     return {id: ss.getId(), url: ss.getUrl(), cree: cree};

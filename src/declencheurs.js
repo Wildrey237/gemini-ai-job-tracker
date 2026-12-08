@@ -8,11 +8,11 @@
  */
 
 function declencheurSuivi() {
-    executerDeclencheur_("declencheurSuivi", () => appelerSiDisponible_("pipelineSuivi_"), {scan: true});
+    executerDeclencheur_("declencheurSuivi", () => pipelineSuivi_(), {scan: true});
 }
 
 function declencheurOffres() {
-    executerDeclencheur_("declencheurOffres", () => appelerSiDisponible_("pipelineOffres_"), {scan: true});
+    executerDeclencheur_("declencheurOffres", () => pipelineOffres_(), {scan: true});
 }
 
 function declencheurDetectionSources() {

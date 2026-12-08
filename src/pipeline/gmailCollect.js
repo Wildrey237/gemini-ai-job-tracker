@@ -16,6 +16,9 @@ const JT_BUDGET_MS = 270000;
 /** Recouvrement du curseur (évite de rater un mail arrivé pendant le scan précédent). */
 const JT_RECOUVREMENT_CURSEUR_S = 15 * 60;
 
+/** Nombre max d'expéditeurs dans un même from:(…) (au-delà : requête A découpée en A, A2, A3…). */
+const JT_MAX_FROM_PAR_REQUETE = 40;
+
 /** Requête B : mots-clés (accolades = OU dans Gmail). */
 const JT_MOTS_CLES_SUIVI = '{candidature application postuler "votre profil" entretien interview "your application"}';
 
@@ -35,21 +38,33 @@ function filtreFrom_(liste, exclure) {
  * ctx : {domainesConnus, sourcesNewsletters, domainesIgnores}
  * periode : "after:1733650000" (curseur) ou "newer_than:14d" (échantillons)
  * exclureVus : true en fonctionnement normal
- *  A (sources sûres) : outils de recrutement + domaines des candidatures actives, sans exclusion de catégorie
- *    (les mails d'ATS finissent souvent dans « Promotions »).
+ *  A (sources sûres) : domaines complets des outils de recrutement + domaines des candidatures actives,
+ *    sans exclusion de catégorie (les mails d'ATS finissent souvent dans « Promotions »).
+ *    Découpée en A, A2, A3… au-delà de JT_MAX_FROM_PAR_REQUETE expéditeurs.
  *  B (mots-clés) : hors Promotions / Réseaux sociaux, hors newsletters et expéditeurs ignorés.
+ * Renvoie {A, A2?, …, B} (ordre d'exécution = ordre des clés).
  */
 function requetesSuivi_(ctx, periode, exclureVus) {
     const c = ctx || {};
     const vu = exclureVus === false ? "" : "-label:" + JT_LABELS.VU;
     const communs = [periode, "-from:me", "-in:chats", vu].filter(Boolean).join(" ");
-    const sures = JT_ATS.concat(JT_ATS_ADRESSES, c.domainesConnus || []);
-    const a = [communs, filtreFrom_(sures)].join(" ");
-    const b = [
+    const vus = {};
+    const sures = JT_ATS.concat(JT_ATS_ADRESSES, c.domainesConnus || []).filter(d => {
+        const k = String(d).toLowerCase();
+        if (vus[k]) return false;
+        vus[k] = true;
+        return true;
+    });
+    const res = {};
+    for (let i = 0; i < sures.length; i += JT_MAX_FROM_PAR_REQUETE) {
+        const n = i / JT_MAX_FROM_PAR_REQUETE;
+        res[n === 0 ? "A" : "A" + (n + 1)] = [communs, filtreFrom_(sures.slice(i, i + JT_MAX_FROM_PAR_REQUETE))].join(" ");
+    }
+    res.B = [
         communs, JT_MOTS_CLES_SUIVI, "-category:promotions", "-category:social",
         filtreFrom_((c.sourcesNewsletters || []).concat(c.domainesIgnores || []), true)
     ].filter(Boolean).join(" ");
-    return {A: a, B: b};
+    return res;
 }
 
 /** Requête du pipeline Offres (newsletters suivies). Vide si aucune source. */
@@ -119,8 +134,9 @@ function creerBudget_(ms) {
 
 /**
  * Exécute les requêtes et renvoie, par conversation, le DERNIER message reçu (pas envoyé par l'utilisateur).
- * options : {max (par requête), apresEpoch (ignore les messages plus anciens), budget}
+ * options : {max (par requête), apresEpoch (ignore les messages plus anciens), budget, stats}
  * Renvoie [{message, thread, requete}] sans doublon de conversation.
+ * options.stats.plafond = true si une requête a renvoyé le maximum de conversations (il en reste peut-être).
  */
 function collecterMessages_(requetes, options) {
     const o = options || {};
@@ -131,7 +147,9 @@ function collecterMessages_(requetes, options) {
     Object.keys(requetes).forEach(nom => {
         const q = requetes[nom];
         if (!q || (o.budget && o.budget.epuise())) return;
-        GmailApp.search(q, 0, max).forEach(thread => {
+        const threads = GmailApp.search(q, 0, max);
+        if (threads.length >= max && o.stats) o.stats.plafond = true;
+        threads.forEach(thread => {
             if (vus[thread.getId()]) return;
             vus[thread.getId()] = true;
             const messages = thread.getMessages();

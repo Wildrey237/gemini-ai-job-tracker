@@ -171,7 +171,7 @@ function entrepriseDepuisExpediteur_(de) {
     if (estAts_(de)) {
         const segments = domaine.split(".");
         const premier = segments[0];
-        if (segments.length > 2 && JT_SEGMENTS_GENERIQUES.indexOf(premier) === -1 && !JT_ATS.some(a => premier.indexOf(a) !== -1)) {
+        if (segments.length > 2 && JT_SEGMENTS_GENERIQUES.indexOf(premier) === -1 && !Object.keys(JT_ATS_DOMAINES).some(a => premier.indexOf(a) !== -1)) {
             const e = nettoyerEntreprise_(capitaliser_(premier.replace(/-/g, " ")));
             if (e) return {entreprise: e, source: "sous_domaine_ats"};
         }

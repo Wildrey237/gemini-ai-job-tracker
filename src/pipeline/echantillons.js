@@ -7,12 +7,15 @@
  * motifs touchés, catégorie. Tu complètes ensuite la colonne « attendu ».
  *
  * Aucun label posé, aucun curseur avancé, aucune écriture dans les onglets métier.
+ *
+ * Le pipeline Suivi en DRY_RUN (période de rodage) écrit AUSSI ici, avec le résultat de l'IA
+ * pour les mails N4 (colonnes categorie / confiance / preuve, origine = « suivi »).
  */
 
 const JT_ONGLET_ECHANTILLONS = "Echantillons";
 const JT_COLONNES_ECHANTILLONS = [
     "message_id", "recu_le", "expediteur", "sujet", "extrait", "niveau", "decision", "score",
-    "motifs", "categorie", "entreprise", "poste", "attendu", "commentaire"
+    "motifs", "categorie", "entreprise", "poste", "attendu", "commentaire", "confiance", "preuve", "origine"
 ];
 
 /**
@@ -42,13 +45,9 @@ function exporterEchantillons_(jours, max) {
     const requetes = requetesSuivi_(ctx, "newer_than:" + jours + "d", false);
     const collectes = collecterMessages_(requetes, {max: max, budget: budget});
 
-    const f = feuilleEchantillons_();
-    const deja = {};
-    if (f.getLastRow() > 1) {
-        f.getRange(2, 1, f.getLastRow() - 1, 1).getValues().forEach(r => { deja[String(r[0])] = true; });
-    }
+    const deja = idsEchantillons_();
     const noms = nomsAAnonymiser_();
-    const lignes = [];
+    const objets = [];
     const stats = {vus: 0, deja: 0, N1: 0, N2: 0, N3: 0, N4: 0, arretBudget: false};
 
     for (let i = 0; i < collectes.length; i++) {
@@ -62,21 +61,12 @@ function exporterEchantillons_(jours, max) {
             continue;
         }
         const mail = messageVersMail_(collectes[i].message, collectes[i].thread);
-        const r = analyserMessage_(mail, ctx);
+        mail.analyse = analyserMessage_(mail, ctx);
         stats.vus++;
-        stats[r.niveau]++;
-        const nomsMail = noms.concat(nomExpediteurPersonne_(mail.de));
-        const texte = r.texte || nettoyerCorps_(mail.corps, mail.html, JT_TAILLE_MAX_TEXTE).texte;
-        lignes.push([
-            id, mail.date, anonymiserExpediteur_(mail.de), anonymiser_(mail.sujet, nomsMail),
-            anonymiser_(texte.substring(0, JT_TAILLE_TEXTE_SCORE), nomsMail),
-            r.niveau, r.decision, r.score, r.motifs.join(" ; "), r.categorie || "",
-            anonymiser_(r.entreprise || "", nomsMail), anonymiser_(r.poste || "", nomsMail), "", ""
-        ]);
+        stats[mail.analyse.niveau]++;
+        objets.push(objetEchantillon_(mail, null, noms, "export"));
     }
-    if (lignes.length > 0) {
-        f.getRange(f.getLastRow() + 1, 1, lignes.length, JT_COLONNES_ECHANTILLONS.length).setValues(lignes);
-    }
+    ecrireEchantillons_(objets);
     const sansIA = stats.N1 + stats.N2 + stats.N3;
     stats.pctSansIA = stats.vus ? Math.round(100 * sansIA / stats.vus) : 0;
     writeLog_("exporterEchantillonsDryRun",
@@ -85,7 +75,67 @@ function exporterEchantillons_(jours, max) {
     return stats;
 }
 
-/** Onglet Echantillons (créé au besoin, avec en-têtes et liste déroulante sur « attendu »). */
+/**
+ * Ligne d'échantillon (objet par nom de colonne) pour un mail analysé.
+ * info : résultat IA normalisé (pipeline Suivi en DRY_RUN), sinon null.
+ * Tout ce qui vient du mail est anonymisé.
+ */
+function objetEchantillon_(mail, info, noms, origine) {
+    const r = mail.analyse;
+    const nomsMail = noms.concat(nomExpediteurPersonne_(mail.de));
+    const texte = r.texte || nettoyerCorps_(mail.corps, mail.html, JT_TAILLE_MAX_TEXTE).texte;
+    const source = info || r;
+    return {
+        message_id: mail.id,
+        recu_le: mail.date,
+        expediteur: anonymiserExpediteur_(mail.de),
+        sujet: anonymiser_(mail.sujet, nomsMail),
+        extrait: anonymiser_(texte.substring(0, JT_TAILLE_TEXTE_SCORE), nomsMail),
+        niveau: r.niveau,
+        decision: r.decision,
+        score: r.score,
+        motifs: r.motifs.join(" ; "),
+        categorie: source.categorie || "",
+        entreprise: anonymiser_(source.entreprise || "", nomsMail),
+        poste: anonymiser_(source.poste || "", nomsMail),
+        attendu: "",
+        commentaire: "",
+        confiance: source.confiance === null || source.confiance === undefined ? "" : source.confiance,
+        preuve: anonymiser_(source.preuve || "", nomsMail),
+        origine: origine
+    };
+}
+
+/** Écrit des lignes d'échantillons en une fois, colonne par colonne selon l'en-tête réel de l'onglet. */
+function ecrireEchantillons_(objets) {
+    if (!objets || objets.length === 0) return;
+    const f = feuilleEchantillons_();
+    const entetes = f.getRange(1, 1, 1, f.getLastColumn()).getValues()[0].map(h => String(h).trim());
+    const lignes = objets.map(o => entetes.map(h => (o[h] === undefined || o[h] === null ? "" : o[h])));
+    f.getRange(f.getLastRow() + 1, 1, lignes.length, entetes.length).setValues(lignes);
+}
+
+/** Pipeline Suivi en DRY_RUN : une ligne par mail terminé (IA comprise). */
+function ecrireEchantillonsSuivi_(termines) {
+    if (!termines || termines.length === 0) return;
+    const noms = nomsAAnonymiser_();
+    ecrireEchantillons_(termines.map(t => objetEchantillon_(t.mail, t.info, noms, "suivi")));
+}
+
+/** Ensemble des message_id déjà présents dans l'onglet Echantillons. */
+function idsEchantillons_() {
+    const deja = {};
+    const f = sheetUtilisateur_().getSheetByName(JT_ONGLET_ECHANTILLONS);
+    if (f && f.getLastRow() > 1) {
+        f.getRange(2, 1, f.getLastRow() - 1, 1).getValues().forEach(r => { deja[String(r[0])] = true; });
+    }
+    return deja;
+}
+
+/**
+ * Onglet Echantillons (créé au besoin, avec en-têtes et liste déroulante sur « attendu »).
+ * Les colonnes ajoutées depuis sont créées en fin d'onglet (la lecture se fait par en-tête).
+ */
 function feuilleEchantillons_() {
     const ss = sheetUtilisateur_();
     let f = ss.getSheetByName(JT_ONGLET_ECHANTILLONS);
@@ -100,6 +150,14 @@ function feuilleEchantillons_() {
             SpreadsheetApp.newDataValidation().requireValueInList(JT_ENUMS.CATEGORIE, true).setAllowInvalid(true).build()
         );
         f.setColumnWidth(5, 420);
+        return f;
+    }
+    const actuelles = f.getRange(1, 1, 1, Math.max(1, f.getLastColumn())).getValues()[0].map(h => String(h).trim());
+    const manquantes = JT_COLONNES_ECHANTILLONS.filter(c => actuelles.indexOf(c) === -1);
+    if (manquantes.length > 0) {
+        const debut = f.getLastColumn() + 1;
+        if (f.getMaxColumns() < debut + manquantes.length - 1) f.insertColumnsAfter(f.getMaxColumns(), manquantes.length);
+        f.getRange(1, debut, 1, manquantes.length).setValues([manquantes]).setFontWeight("bold").setBackground("#f3f3f3");
     }
     return f;
 }
@@ -138,7 +196,11 @@ function test_exporterFixturesEchantillons() {
         sujet: r[idx.sujet],
         corps: r[idx.extrait],
         attendu: {categorie: r[idx.attendu]},
-        obtenu: {niveau: r[idx.niveau], categorie: r[idx.categorie] || null, score: r[idx.score]},
+        obtenu: {
+            niveau: r[idx.niveau], categorie: r[idx.categorie] || null, score: r[idx.score],
+            confiance: idx.confiance !== undefined && r[idx.confiance] !== "" ? r[idx.confiance] : undefined,
+            origine: idx.origine !== undefined ? r[idx.origine] || undefined : undefined
+        },
         commentaire: r[idx.commentaire] || undefined
     }));
     console.log(`${fixtures.length} échantillon(s) annoté(s) :`);

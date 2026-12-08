@@ -27,6 +27,25 @@ function writeLog_(nomFonction, message, aEuErreur, msgErreur) {
 }
 
 /**
+ * Écrit plusieurs lignes de logs en UNE écriture (détail par mail en DRY_RUN).
+ * lignes : [[nomFonction, message], ...]
+ */
+function writeLogs_(lignes) {
+    if (!lignes || lignes.length === 0) return;
+    const maintenant = new Date();
+    const heure = Utilities.formatDate(maintenant, Session.getScriptTimeZone(), "HH:mm:ss");
+    const valeurs = lignes.map(l => [maintenant, heure, l[0], String(l[1] || "").substring(0, 45000), "Non", ""]);
+    valeurs.forEach(v => console.log(`[${v[2]}] ${v[3]}`));
+    try {
+        const f = sheetUtilisateur_().getSheetByName("logs");
+        if (!f) return;
+        f.getRange(f.getLastRow() + 1, 1, valeurs.length, 6).setValues(valeurs);
+    } catch (e) {
+        // Console uniquement.
+    }
+}
+
+/**
  * Supprime les logs de plus de 30 jours (ex maintenance.js).
  * Réécrit le bloc des lignes conservées en une seule opération.
  */

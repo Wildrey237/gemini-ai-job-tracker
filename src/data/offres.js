@@ -12,6 +12,15 @@ function clesOffresExistantes_() {
     return set;
 }
 
+/** Ensemble des liens canoniques déjà présents (dédoublonnage avant l'IA, voir canonLien_). */
+function liensOffresExistants_() {
+    const set = {};
+    lireTable_("Offres").lignes.forEach(o => {
+        if (o.lien) set[canonLien_(o.lien)] = true;
+    });
+    return set;
+}
+
 /**
  * Ajoute des offres en une seule écriture, sans doublon (clé entreprise|poste).
  * Renvoie {ajoutees, doublons}.

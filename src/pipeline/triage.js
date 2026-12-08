@@ -13,13 +13,42 @@
  * DONNÉES
  * ------------------------------------------------------------------------- */
 
-/** Morceaux de domaine des outils de recrutement (ATS). Comparés aux segments du domaine (séparés par . ou -). */
-const JT_ATS = [
-    "workday", "myworkday", "myworkdayjobs", "greenhouse", "lever", "smartrecruiters", "teamtailor", "recruitee",
-    "workable", "workablemail", "ashbyhq", "icims", "taleo", "successfactors", "jobvite", "jazzhr", "personio",
-    "flatchr", "beetween", "digitalrecruiters", "talentsoft", "cornerstoneondemand", "csod", "jobteaser",
-    "welcometothejungle", "hellowork", "indeedemail"
-];
+/**
+ * Outils de recrutement (ATS) : domaines COMPLETS d'envoi, groupés par outil.
+ * Un sous-domaine est couvert (« hire.lever.co » par « lever.co »). Ajouter un domaine ici suffit :
+ * la requête Gmail A, le score N1 et l'extraction de l'entreprise l'utilisent.
+ */
+const JT_ATS_DOMAINES = {
+    workday: ["myworkday.com", "myworkdayjobs.com", "workday.com"],
+    greenhouse: ["greenhouse.io", "greenhouse-mail.io"],
+    lever: ["lever.co"],
+    smartrecruiters: ["smartrecruiters.com", "smartrecruitersmail.com"],
+    teamtailor: ["teamtailor.com", "teamtailor-mail.com"],
+    recruitee: ["recruitee.com"],
+    workable: ["workable.com", "workablemail.com"],
+    ashby: ["ashbyhq.com"],
+    icims: ["icims.com"],
+    taleo: ["taleo.net"],
+    successfactors: ["successfactors.com", "successfactors.eu"],
+    jobvite: ["jobvite.com"],
+    jazzhr: ["jazzhr.com", "applytojob.com"],
+    personio: ["personio.de", "personio.com", "personio.fr"],
+    flatchr: ["flatchr.io"],
+    beetween: ["beetween.com"],
+    digitalrecruiters: ["digitalrecruiters.com"],
+    talentsoft: ["talentsoft.com"],
+    cornerstone: ["cornerstoneondemand.com", "csod.com"],
+    breezy: ["breezy.hr"],
+    bamboohr: ["bamboohr.com"],
+    join: ["join.com"],
+    jobteaser: ["jobteaser.com"],
+    welcometothejungle: ["welcometothejungle.com", "wttj.co"],
+    hellowork: ["hellowork.com"],
+    indeed: ["indeedemail.com"]
+};
+
+/** Liste à plat des domaines ATS. */
+const JT_ATS = Object.keys(JT_ATS_DOMAINES).reduce((acc, k) => acc.concat(JT_ATS_DOMAINES[k]), []);
 
 /** Adresses LinkedIn liées aux candidatures (le reste de LinkedIn n'est pas un ATS). */
 const JT_ATS_ADRESSES = ["jobs-noreply@linkedin.com", "hit-reply@linkedin.com"];
@@ -179,8 +208,7 @@ function adresseSeule_(de) {
 function estAts_(de) {
     const adresse = adresseSeule_(de);
     if (JT_ATS_ADRESSES.indexOf(adresse) !== -1) return true;
-    const segments = extraireDomaine_(adresse).split(/[.-]/);
-    return segments.some(s => JT_ATS.indexOf(s) !== -1);
+    return correspondListe_(adresse, JT_ATS);
 }
 
 /**
@@ -223,7 +251,8 @@ function trierMetadonnees_(de, sujet, ctx) {
     if (correspondListe_(de, c.domainesIgnores)) return {decision: "IGNORE", score: 0, motifs: ["expediteur_ignore"]};
     if (correspondListe_(de, c.sourcesNewsletters)) return {decision: "OFFRES", score: 0, motifs: ["source_newsletter"]};
     const ats = estAts_(de);
-    const connu = (c.domainesConnus || []).indexOf(extraireDomaine_(adresseSeule_(de))) !== -1;
+    // domainesConnus : domaines OU adresses appris sur les candidatures actives (voir cleExpediteur_)
+    const connu = correspondListe_(de, c.domainesConnus);
     const negatif = JT_SUJETS_NEGATIFS.exec(normaliserPourMotifs_(sujet));
     const motifs = [];
     let score = 0;
@@ -416,7 +445,7 @@ function completerN3_(res, categorie, infos, preuve, sujet, motifs) {
 
 if (typeof module !== "undefined") {
     module.exports = {
-        JT_ATS, JT_FAMILLES, normaliserPourMotifs_, adresseSeule_, estAts_, correspondListe_,
+        JT_ATS, JT_ATS_DOMAINES, JT_FAMILLES, normaliserPourMotifs_, adresseSeule_, estAts_, correspondListe_,
         trierMetadonnees_, scorerTexte_, citation_, analyserMessage_
     };
 }

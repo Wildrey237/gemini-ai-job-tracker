@@ -1,0 +1,431 @@
+/**
+ * SOURCING — pipeline Offres (ex S3) : alertes emploi des sources suivies -> onglet Offres.
+ *
+ *  1. HTML/texte -> blocs : un bloc = un lien d'offre + ses 2-3 lignes autour
+ *  2. LinkedIn, Indeed, Welcome to the Jungle, HelloWork : parseur dédié (poste, entreprise, lieu) -> PAS d'IA
+ *  3. pré-filtre mots-clés : au moins un terme de TYPES_CONTRAT (synonymes inclus) ou de DOMAINES
+ *  4. dédoublonnage AVANT l'IA : lien canonique + clé entreprise|poste sur TOUT l'onglet Offres
+ *  5. l'IA ne fait que noter la pertinence des blocs restants (15 par appel) et compléter les champs
+ *  6. le lien vient TOUJOURS du bloc, jamais de l'IA
+ *
+ * DRY_RUN : rien dans Offres, aucun label ; offres trouvées détaillées dans les logs.
+ */
+
+const JT_CURSEUR_OFFRES = "DERNIER_SCAN_OFFRES";
+const JT_PROP_TEST_OFFRES_VUS = "TEST_OFFRES_VUS";
+const JT_MAX_BLOCS_PAR_MAIL = 40;
+const JT_TAILLE_BLOC = 300;
+
+/** Synonymes des types de contrat (texte normalisé : minuscules, sans accents). */
+const JT_SYNONYMES_CONTRAT = {
+    STAGE: ["stage", "stages", "stagiaire", "internship", "intern", "interns", "stage de fin d'etudes"],
+    ALTERNANCE: ["alternance", "alternant", "alternante", "apprentissage", "apprenti", "apprentie", "apprenticeship",
+        "work-study", "work study", "contrat pro", "contrat de professionnalisation"],
+    CDI: ["cdi", "full-time", "full time", "permanent", "temps plein"],
+    CDD: ["cdd", "fixed-term", "fixed term", "contrat a duree determinee", "mission temporaire"],
+    JOB: ["job etudiant", "job d'ete", "student job", "part-time", "temps partiel", "saisonnier"],
+    AUTRE: ["freelance", "independant", "v.i.e", "vie"]
+};
+
+/** Libellés de liens sans contenu (« Voir l'offre », « Apply »). */
+const JT_LIBELLES_LIEN = /^(voir (l'|cette |les )?offres?|voir le poste|view (job|details|all jobs)|see (job|more|all jobs)|apply( now)?|postuler( maintenant)?|candidater|en savoir plus|learn more|decouvrir|découvrir|details?|détails?|ici|here|>+|→|»)[\s:.!]*$/i;
+
+/** Liens qui ne sont jamais une offre. */
+const JT_LIENS_EXCLUS = /(unsubscribe|desinscri|désinscri|desabonn|désabonn|opt-?out|preferences|préférences|privacy|confidentialit|mentions-legales|\/legal|\/cgu|\/terms|\/help|\/aide|\/support|\/settings|parametres|facebook\.com|twitter\.com|\/\/x\.com|instagram\.com|youtube\.com|tiktok\.com|apps\.apple\.com|play\.google\.com|\.(png|jpe?g|gif|svg|webp)(\?|$)|^mailto:|^tel:|\/(feed|blog|login|signin|sign-in|account|mynetwork|notifications|messaging|search|recherche)(\/|\?|$)|linkedin\.com\/(comm\/)?in\/)/i;
+
+/** Sources avec parseur dédié (domaine d'envoi -> nom). */
+const JT_SOURCES_STRUCTUREES = {
+    "linkedin.com": "LinkedIn", "indeed.com": "Indeed", "indeedemail.com": "Indeed",
+    "welcometothejungle.com": "Welcome to the Jungle", "wttj.co": "Welcome to the Jungle", "hellowork.com": "HelloWork"
+};
+
+/* ---------------------------------------------------------------------------
+ * PARTIE PURE (testée dans Node)
+ * ------------------------------------------------------------------------- */
+
+/** Nom de la source structurée de l'expéditeur, ou null. */
+function sourceStructuree_(de) {
+    const domaine = extraireDomaine_(adresseSeule_(de));
+    const cle = Object.keys(JT_SOURCES_STRUCTUREES).find(d => domaine === d || domaine.slice(-(d.length + 1)) === "." + d);
+    return cle ? JT_SOURCES_STRUCTUREES[cle] : null;
+}
+
+/** Lien canonique pour le dédoublonnage (hôte + chemin + identifiant d'offre éventuel). */
+function canonLien_(url) {
+    const m = /^https?:\/\/([^/?#]+)([^?#]*)(\?[^#]*)?/i.exec(String(url || "").trim());
+    if (!m) return String(url || "").trim().toLowerCase();
+    const hote = m[1].toLowerCase().replace(/^www\./, "");
+    const chemin = m[2].replace(/\/+$/, "");
+    const id = /[?&](jk|jobid|job_id|currentjobid|offerid|id)=([^&]+)/i.exec(m[3] || "");
+    return hote + chemin + (id ? "?" + id[1].toLowerCase() + "=" + id[2] : "");
+}
+
+/** Le lien peut-il être une offre ? */
+function lienOffrePlausible_(url) {
+    if (!/^https?:\/\//i.test(url) || JT_LIENS_EXCLUS.test(url)) return false;
+    const u = url.toLowerCase();
+    // Sources connues : on exige la forme d'un lien d'offre quand elle est lisible.
+    if (/\/\/([a-z]+\.)?linkedin\.com\//.test(u)) return /\/jobs\/view\//.test(u);
+    if (/\/\/([a-z]+\.)?indeed\.[a-z.]+\//.test(u)) return /(\/rc\/clk|\/viewjob|\/pagead\/clk|[?&]jk=)/.test(u);
+    return true;
+}
+
+/** Coupe le pied de mail d'une alerte (désinscription, « vous recevez cet e-mail… »). */
+function couperPiedAlerte_(t) {
+    const m = /\n[^\n]*(se desinscrire|se désinscrire|unsubscribe|vous recevez cet e-?mail|you are receiving|you received this|this email was (intended|sent)|gérer (vos|mes) alertes|manage (your )?alerts)/i.exec(t);
+    return m ? t.substring(0, m.index) : t;
+}
+
+/**
+ * Découpe le texte d'une alerte en blocs d'offres.
+ * texte : texte brut AVEC les URL (texte du mail ou HTML converti par htmlVersTexte_).
+ * Renvoie [{lien, lignes: [...], texte}] (texte sans URL, 300 caractères max).
+ *  - lien porté par un libellé vide ou générique (« Voir l'offre ») : le bloc prend les lignes AVANT
+ *  - lien porté par un titre (« Chargée de communication https://… ») : le bloc prend les lignes APRÈS
+ *  - plusieurs liens vers la même offre à la suite : un seul bloc
+ */
+function decouperBlocs_(texte) {
+    const lignes = compacter_(couperPiedAlerte_(String(texte || ""))).split("\n").map(l => l.trim()).filter(Boolean);
+    const reUrl = /https?:\/\/[^\s<>"'()\[\]]+/gi;
+    const infos = lignes.map(l => {
+        const urls = (l.match(reUrl) || []).map(u => u.replace(/[.,;:!?]+$/, ""));
+        const offre = urls.find(lienOffrePlausible_) || null;
+        const sansUrl = l.replace(reUrl, " ").replace(/\[\s*\]|\(\s*\)|<\s*>/g, " ").replace(/\s+/g, " ").trim();
+        return {texte: sansUrl, lien: offre};
+    });
+    const consommee = infos.map(() => false);
+    const blocs = [];
+    const ajouterLigne = (bloc, t) => {
+        if (t && !JT_LIBELLES_LIEN.test(t) && bloc.lignes.indexOf(t) === -1) bloc.lignes.push(t);
+    };
+    for (let i = 0; i < infos.length; i++) {
+        const info = infos[i];
+        if (!info.lien) continue;
+        const canon = canonLien_(info.lien);
+        const precedent = blocs[blocs.length - 1];
+        if (precedent && precedent.canon === canon) {
+            // Même offre : on rattache les lignes intermédiaires et le libellé.
+            for (let k = precedent.fin + 1; k <= i; k++) {
+                if (!consommee[k]) ajouterLigne(precedent, infos[k].texte);
+                consommee[k] = true;
+            }
+            precedent.fin = i;
+            continue;
+        }
+        const bloc = {lien: info.lien, canon: canon, lignes: [], fin: i};
+        consommee[i] = true;
+        const libelle = info.texte;
+        if (!libelle || JT_LIBELLES_LIEN.test(libelle) || libelle.length < 4) {
+            const avant = [];
+            for (let k = i - 1; k >= 0 && avant.length < 3 && !consommee[k] && !infos[k].lien; k--) {
+                avant.unshift(infos[k].texte);
+                consommee[k] = true;
+            }
+            avant.forEach(t => ajouterLigne(bloc, t));
+        } else {
+            ajouterLigne(bloc, libelle);
+            for (let k = i + 1; k < infos.length && bloc.lignes.length < 4 && !infos[k].lien; k++) {
+                // Ligne suivie d'un lien générique vers la même offre : elle sera prise par la fusion.
+                ajouterLigne(bloc, infos[k].texte);
+                consommee[k] = true;
+                bloc.fin = k;
+            }
+        }
+        blocs.push(bloc);
+    }
+    return blocs
+        .map(b => ({lien: b.lien, lignes: b.lignes, texte: b.lignes.join("\n").substring(0, JT_TAILLE_BLOC)}))
+        .filter(b => b.texte.replace(/\s/g, "").length >= 8)
+        .slice(0, JT_MAX_BLOCS_PAR_MAIL);
+}
+
+/** La ligne ressemble-t-elle à un lieu ? */
+function ressembleLieu_(l) {
+    return /,|\(\d{2,3}\)|\b\d{5}\b|france|paris|lyon|lille|marseille|toulouse|bordeaux|nantes|rennes|strasbourg|montpellier|nice|remote|t[ée]l[ée]travail|hybride|hybrid|on-?site|sur site|[îi]le-de-france/i.test(l);
+}
+
+/**
+ * Parseur des alertes structurées : 2 à 4 lignes courtes -> {poste, entreprise, lieu}, sinon null.
+ *  « Chargée de communication » / « Acme » / « Paris, Île-de-France »
+ *  « Stage Marketing H/F » / « Acme - Lyon (69) »
+ */
+function parserBlocStructure_(bloc) {
+    const l = bloc.lignes.filter(x => !/^(nouveau|new|promu|promoted|actively recruiting|recrute activement|candidature simplifi[ée]e|easy apply|il y a .*|\d+ (jours?|heures?|days?|hours?) ago|publi[ée] .*|be an early applicant|.*candidats?$|.*applicants?$)$/i.test(x));
+    if (l.length < 2 || l.length > 4 || l.some(x => x.length > 90)) return null;
+    const poste = nettoyerPoste_(l[0]);
+    if (!poste || poste.split(" ").length > 14) return null;
+    let entreprise = l[1];
+    let lieu = l[2] || "";
+    const sep = /\s+[-–·|•]\s+/.exec(l[1]);
+    if (sep) {
+        entreprise = l[1].substring(0, sep.index);
+        lieu = l[1].substring(sep.index + sep[0].length);
+    }
+    entreprise = nettoyerEntreprise_(entreprise);
+    if (!entreprise || ressembleLieu_(entreprise)) return null;
+    if (lieu && !ressembleLieu_(lieu) && lieu.length > 50) lieu = "";
+    return {poste: poste, entreprise: entreprise, lieu: lieu || null};
+}
+
+/** Critères de recherche prêts pour la comparaison. */
+function criteresDepuisReglages_(r) {
+    const norm = s => normaliserPourMotifs_(String(s || "")).trim();
+    const motsContrat = [];
+    (r.TYPES_CONTRAT || []).forEach(t => {
+        const code = String(t).toUpperCase();
+        (JT_SYNONYMES_CONTRAT[code] || [String(t)]).forEach(s => motsContrat.push({code: code, terme: norm(s)}));
+    });
+    return {
+        typesContrat: r.TYPES_CONTRAT || [],
+        domaines: r.DOMAINES || [],
+        villes: r.VILLES || [],
+        motsContrat: motsContrat,
+        motsDomaine: (r.DOMAINES || []).map(norm).filter(Boolean)
+    };
+}
+
+/** Terme présent en mot entier dans un texte normalisé ? */
+function contientTerme_(n, terme) {
+    if (!terme) return false;
+    return new RegExp("(?<![a-z0-9])" + echapperRegex_(terme) + "(?![a-z0-9])").test(n);
+}
+
+/**
+ * Le bloc correspond-il aux critères ?
+ * Renvoie {contrat: code|null, domaine: bool, garde: bool}
+ * garde = au moins un terme de contrat OU de domaine (un critère vide ne filtre pas).
+ */
+function correspondanceCriteres_(texte, crit) {
+    const n = normaliserPourMotifs_(texte);
+    const c = crit.motsContrat.find(m => contientTerme_(n, m.terme));
+    // Domaine « marketing digital » : expression entière, ou tous ses mots significatifs présents.
+    const domaine = crit.motsDomaine.some(d => contientTerme_(n, d) ||
+        (d.indexOf(" ") !== -1 && d.split(" ").filter(w => w.length >= 4).every(w => contientTerme_(n, w))));
+    const contrat = c ? c.code : null;
+    const filtreContrat = crit.motsContrat.length > 0;
+    const filtreDomaine = crit.motsDomaine.length > 0;
+    const garde = (!filtreContrat && !filtreDomaine) || !!contrat || domaine;
+    return {contrat: contrat, domaine: domaine, garde: garde};
+}
+
+/** Pertinence SANS IA d'un bloc structuré (contrat et domaine -> FORTE ; un seul -> MOYENNE). */
+function pertinenceSansIA_(corr, crit) {
+    const okContrat = !!corr.contrat || crit.motsContrat.length === 0;
+    const okDomaine = corr.domaine || crit.motsDomaine.length === 0;
+    if (okContrat && okDomaine) return {pertinence: "FORTE", raison: "Contrat et domaine correspondent à tes critères"};
+    if (okContrat) return {pertinence: "MOYENNE", raison: "Contrat correspondant, domaine à vérifier"};
+    return {pertinence: "MOYENNE", raison: "Domaine correspondant, contrat non précisé"};
+}
+
+/** Contrat renvoyé par l'IA -> code connu si possible. */
+function contratNormalise_(texte, defaut) {
+    if (!texte) return defaut || "";
+    const n = normaliserPourMotifs_(texte);
+    const code = Object.keys(JT_SYNONYMES_CONTRAT).find(k => k === String(texte).toUpperCase() ||
+        JT_SYNONYMES_CONTRAT[k].some(s => contientTerme_(n, s)));
+    return code || String(texte).substring(0, 40);
+}
+
+/* ---------------------------------------------------------------------------
+ * PIPELINE
+ * ------------------------------------------------------------------------- */
+
+/** Texte d'une alerte : texte brut s'il contient des liens, sinon HTML converti. */
+function texteAlerte_(message) {
+    const plain = message.getPlainBody() || "";
+    if ((plain.match(/https?:\/\//g) || []).length >= 3) return plain;
+    return htmlVersTexte_(message.getBody() || "") || plain;
+}
+
+/** Liste d'ids (DRY_RUN) déjà analysés, pour ne pas rappeler l'IA sur la même alerte. */
+function lireIdsTestOffres_() {
+    const v = jsonSur_(propUtilisateur_(JT_PROP_TEST_OFFRES_VUS), []);
+    return Array.isArray(v) ? v : [];
+}
+
+/**
+ * Pipeline Offres. Renvoie le bilan.
+ */
+function pipelineOffres_() {
+    const nom = "pipelineOffres";
+    const r = reglages_();
+    const dryRun = r.DRY_RUN;
+    const budget = creerBudget_(JT_BUDGET_MS);
+    const debutEpoch = Math.floor(Date.now() / 1000);
+    const ctx = contexteTri_();
+    const apres = lireCurseur_(JT_CURSEUR_OFFRES) - JT_RECOUVREMENT_CURSEUR_S;
+    const q = requeteOffres_(ctx, "after:" + apres, true);
+    const stats = {
+        dryRun: dryRun, alertes: 0, blocs: 0, ecartesMotsCles: 0, doublons: 0, sansIA: 0, envoyesIA: 0, appelsIA: 0,
+        horsCible: 0, ajoutees: 0, arretBudget: false, plafondGmail: false, arretIA: ""
+    };
+    if (!q) {
+        writeLog_(nom, "Aucune source d'alertes emploi suivie : rien à analyser (ajoute-en dans Réglages).", "Non", "");
+        return stats;
+    }
+
+    // N0 : tous les messages reçus après le curseur (une alerte quotidienne peut s'empiler dans la même conversation)
+    const moi = utilisateurCourant_();
+    const vusTest = dryRun ? lireIdsTestOffres_() : [];
+    const threads = GmailApp.search(q, 0, JT_MAX_THREADS_REQUETE);
+    stats.plafondGmail = threads.length >= JT_MAX_THREADS_REQUETE;
+    const mails = [];
+    threads.forEach(t => {
+        t.getMessages().forEach(m => {
+            if (m.getDate().getTime() / 1000 < apres || adresseSeule_(m.getFrom()) === moi) return;
+            if (vusTest.indexOf(m.getId()) !== -1) return;
+            mails.push({message: m, thread: t, de: m.getFrom(), date: m.getDate(), enAttente: 0, fini: false});
+        });
+    });
+
+    const crit = criteresDepuisReglages_(r);
+    const cles = clesOffresExistantes_();
+    const liens = liensOffresExistants_();
+    const offres = [];
+    const aIA = [];
+
+    for (let i = 0; i < mails.length; i++) {
+        if (budget.epuise()) {
+            stats.arretBudget = true;
+            break;
+        }
+        const mail = mails[i];
+        stats.alertes++;
+        const structuree = sourceStructuree_(mail.de);
+        const source = structuree || nomAffichage_(mail.de) || extraireDomaine_(adresseSeule_(mail.de));
+        decouperBlocs_(texteAlerte_(mail.message)).forEach(bloc => {
+            stats.blocs++;
+            const corr = correspondanceCriteres_(bloc.texte, crit);
+            if (!corr.garde) {
+                stats.ecartesMotsCles++;
+                return;
+            }
+            const canon = canonLien_(bloc.lien);
+            if (liens[canon]) {
+                stats.doublons++;
+                return;
+            }
+            liens[canon] = true;
+            const p = structuree ? parserBlocStructure_(bloc) : null;
+            if (p) {
+                const cle = cleOffre_(p.entreprise, p.poste);
+                if (cles[cle]) {
+                    stats.doublons++;
+                    return;
+                }
+                cles[cle] = true;
+                const pert = pertinenceSansIA_(corr, crit);
+                stats.sansIA++;
+                offres.push({
+                    entreprise: p.entreprise, poste: p.poste, lieu: p.lieu || "", contrat: corr.contrat || "",
+                    pertinence: pert.pertinence, raison: pert.raison, lien: bloc.lien, source: source, recu_le: mail.date, cle: cle
+                });
+                return;
+            }
+            mail.enAttente++;
+            aIA.push({bloc: bloc, mail: mail, corr: corr, source: source});
+        });
+        mail.fini = true;
+    }
+
+    // N4 : l'IA note les blocs restants, 15 par appel
+    let arret = null;
+    for (let i = 0; i < aIA.length; i += JT_TAILLE_LOT_OFFRES) {
+        const lot = aIA.slice(i, i + JT_TAILLE_LOT_OFFRES);
+        if (arret) break;
+        lot.forEach((e, k) => { e.idIA = "b" + (k + 1); });
+        let data;
+        try {
+            stats.appelsIA++;
+            data = appelerGemini_({
+                modele: r.MODELE_SOURCING,
+                systemInstruction: promptOffres_(crit),
+                contenu: contenuOffres_(lot.map(e => ({idIA: e.idIA, texte: e.bloc.texte}))),
+                schema: JT_SCHEMA_OFFRES,
+                maxTokens: jetonsOffres_(lot.length),
+                budget: budget
+            });
+        } catch (e) {
+            if (!e.ia) throw e;
+            if (JT_ERREURS_IA_BLOQUANTES.indexOf(e.code) !== -1) {
+                arret = {code: e.code, message: e.message};
+                break;
+            }
+            writeLog_(nom, `Lot de ${lot.length} bloc(s) non analysé.`, "Oui", e.message);
+            lot.forEach(x => { x.mail.enAttente--; });
+            continue;
+        }
+        stats.envoyesIA += lot.length;
+        const parId = {};
+        ((data && data.offres) || []).forEach(o => { if (o && o.bloc_id) parId[String(o.bloc_id)] = o; });
+        lot.forEach(e => {
+            e.mail.enAttente--;
+            const o = parId[e.idIA];
+            if (!o || o.pertinence === "HORS_CIBLE" || JT_ENUMS.PERTINENCE.indexOf(o.pertinence) === -1) {
+                stats.horsCible++;
+                return;
+            }
+            const entreprise = nettoyerEntreprise_(o.entreprise);
+            const poste = nettoyerPoste_(o.poste);
+            offres.push({
+                entreprise: entreprise || "", poste: poste || "", lieu: o.lieu ? String(o.lieu).substring(0, 100) : "",
+                contrat: contratNormalise_(o.contrat, e.corr.contrat),
+                pertinence: o.pertinence, raison: couperMots_(o.raison, 12),
+                lien: e.bloc.lien, source: e.source, recu_le: e.mail.date,
+                cle: entreprise || poste ? cleOffre_(entreprise, poste) : "lien|" + canonLien_(e.bloc.lien)
+            });
+        });
+    }
+    if (arret) {
+        stats.arretIA = arret.code;
+        writeLog_(nom, "Analyse IA des offres interrompue : les alertes concernées seront reprises au prochain passage.",
+            arret.code === "QUOTA_JOUR" ? "Non" : "Oui", arret.message);
+    }
+
+    // Une alerte est terminée si tous ses blocs ont été traités.
+    const finis = mails.filter(m => m.fini && m.enAttente <= 0);
+    if (dryRun) {
+        stats.ajoutees = offres.length;
+        writeLogs_(offres.map(o => [nom + " [TEST]", `${o.pertinence} · ${o.poste || "?"} · ${o.entreprise || "?"} · ${o.lieu || "-"} · ${o.contrat || "-"} · ${o.raison} · ${o.source}`]));
+        const ids = lireIdsTestOffres_().concat(finis.map(m => m.message.getId())).slice(-300);
+        setPropUtilisateur_(JT_PROP_TEST_OFFRES_VUS, JSON.stringify(ids));
+    } else {
+        const res = ajouterOffres_(offres);
+        stats.ajoutees = res.ajoutees;
+        stats.doublons += res.doublons;
+        poserLabelsOffres_(finis, mails, r.ARCHIVER_NEWSLETTERS);
+        if (!stats.arretBudget && !stats.plafondGmail && !arret && finis.length === mails.length) avancerCurseur_(JT_CURSEUR_OFFRES, debutEpoch);
+    }
+
+    writeLog_(nom + (dryRun ? " [TEST]" : ""),
+        `${stats.alertes} alerte(s) | ${stats.blocs} bloc(s) | ${stats.ecartesMotsCles} écarté(s) par mots-clés | ${stats.doublons} doublon(s) | ` +
+        `${stats.sansIA} offre(s) lue(s) sans IA | ${stats.envoyesIA} bloc(s) notés par l'IA en ${stats.appelsIA} appel(s) | ` +
+        `${stats.horsCible} hors cible | ${stats.ajoutees} offre(s) ${dryRun ? "trouvée(s) (non enregistrées)" : "ajoutée(s)"}` +
+        (stats.arretBudget ? " | arrêt budget temps" : "") + (stats.plafondGmail ? " | plafond Gmail atteint" : ""),
+        "Non", "");
+    return stats;
+}
+
+/** JT/vu + JT/offres sur les conversations dont toutes les alertes lues sont terminées ; archivage en option. */
+function poserLabelsOffres_(finis, tous, archiver) {
+    const incomplets = {};
+    tous.filter(m => finis.indexOf(m) === -1).forEach(m => { incomplets[m.thread.getId()] = true; });
+    const threads = {};
+    finis.forEach(m => {
+        if (!incomplets[m.thread.getId()]) threads[m.thread.getId()] = m.thread;
+    });
+    const liste = Object.keys(threads).map(k => threads[k]);
+    for (let i = 0; i < liste.length; i += 100) {
+        const part = liste.slice(i, i + 100);
+        labelJT_(JT_LABELS.VU).addToThreads(part);
+        labelJT_(JT_LABELS.OFFRES).addToThreads(part);
+        if (archiver) GmailApp.moveThreadsToArchive(part);
+    }
+}
+
+if (typeof module !== "undefined") {
+    module.exports = {
+        canonLien_, lienOffrePlausible_, decouperBlocs_, parserBlocStructure_, criteresDepuisReglages_,
+        correspondanceCriteres_, pertinenceSansIA_, contratNormalise_, sourceStructuree_
+    };
+}
