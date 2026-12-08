@@ -1,0 +1,211 @@
+/**
+ * CONFIG — Réglages (onglet "Reglages" du Sheet utilisateur) et secrets (UserProperties).
+ *
+ * Rien de secret dans le Sheet. La clé Gemini vit uniquement dans
+ * les UserProperties de l'utilisateur et n'est JAMAIS renvoyée au navigateur.
+ */
+
+/**
+ * Valeurs par défaut et types des réglages.
+ * Types : texte, bool, entier, liste (séparée par des virgules dans le Sheet), json.
+ */
+const JT_REGLAGES_DEFAUT = {
+    PRENOM: ["texte", ""],
+    EMAIL_RAPPEL: ["texte", ""],
+    GUIDE_VISITE_FAITE: ["bool", false],
+    ASTUCES_VUES: ["liste", []],
+    CHECKLIST: ["json", {}],
+    CHECKLIST_MASQUEE: ["bool", false],
+    THEME: ["texte", "CLASSIQUE"],
+    MODE_SOMBRE: ["bool", false],
+    RAPPEL_ACTIF: ["bool", false],
+    RAPPEL_HEURE: ["entier", 18],
+    RAPPEL_WEEKEND: ["bool", false],
+    OBJECTIF_JOUR: ["entier", 2],
+    RELANCE_JOURS: ["entier", 14],
+    SCAN_PAR_JOUR: ["entier", 2],
+    TYPES_CONTRAT: ["liste", []],
+    DOMAINES: ["liste", []],
+    VILLES: ["liste", []],
+    SOURCES_NEWSLETTERS: ["liste", []],
+    DOMAINES_IGNORES: ["liste", []],
+    ARCHIVER_NEWSLETTERS: ["bool", false],
+    MODELE_SUIVI: ["texte", "gemini-2.5-flash-lite"],
+    MODELE_SOURCING: ["texte", "gemini-2.5-flash"],
+    RPM_MAX: ["entier", 8],
+    APPELS_IA_MAX_JOUR: ["entier", 40],
+    DRY_RUN: ["bool", false]
+};
+
+const JT_CACHE_REGLAGES = "JT_REGLAGES_V1";
+
+/** Convertit une valeur brute du Sheet selon le type du réglage. */
+function convertirReglage_(type, brut, defaut) {
+    if (brut === null || brut === undefined || brut === "") {
+        return Array.isArray(defaut) ? defaut.slice() : (typeof defaut === "object" && defaut !== null ? JSON.parse(JSON.stringify(defaut)) : defaut);
+    }
+    switch (type) {
+        case "bool":
+            return brut === true || String(brut).toLowerCase() === "true" || String(brut).toLowerCase() === "oui";
+        case "entier": {
+            const n = parseInt(brut, 10);
+            return isNaN(n) ? defaut : n;
+        }
+        case "liste":
+            return decouperListe_(brut);
+        case "json":
+            return jsonSur_(brut, defaut);
+        default:
+            return String(brut);
+    }
+}
+
+/** Valeur à écrire dans le Sheet pour un réglage. */
+function reglageVersCellule_(type, valeur) {
+    if (type === "liste") return decouperListe_(valeur).join(", ");
+    if (type === "json") return typeof valeur === "string" ? valeur : JSON.stringify(valeur || {});
+    if (type === "bool") return valeur === true || String(valeur).toLowerCase() === "true";
+    if (type === "entier") return parseInt(valeur, 10) || 0;
+    return valeur === null || valeur === undefined ? "" : String(valeur);
+}
+
+/** Lit l'onglet Reglages brut ({cle: valeurBrute}), via le cache utilisateur (5 min). */
+function reglagesBruts_() {
+    const cache = CacheService.getUserCache();
+    const enCache = cache.get(JT_CACHE_REGLAGES);
+    if (enCache) {
+        const obj = jsonSur_(enCache, null);
+        if (obj) return obj;
+    }
+    const brut = {};
+    lireTable_("Reglages").lignes.forEach(l => {
+        if (l.cle) brut[String(l.cle)] = estDate_(l.valeur) ? l.valeur.toISOString() : l.valeur;
+    });
+    try {
+        cache.put(JT_CACHE_REGLAGES, JSON.stringify(brut), 300);
+    } catch (e) {
+        // Cache plein ou valeur trop grosse : on s'en passe.
+    }
+    return brut;
+}
+
+/** Tous les réglages typés (valeurs par défaut pour les clés absentes). */
+function reglages_() {
+    const brut = reglagesBruts_();
+    const res = {};
+    Object.keys(JT_REGLAGES_DEFAUT).forEach(cle => {
+        const def = JT_REGLAGES_DEFAUT[cle];
+        res[cle] = convertirReglage_(def[0], brut[cle], def[1]);
+    });
+    return res;
+}
+
+/** Un réglage typé. */
+function reglage_(cle) {
+    const def = JT_REGLAGES_DEFAUT[cle];
+    if (!def) throw new Error(`Réglage inconnu : ${cle}`);
+    return convertirReglage_(def[0], reglagesBruts_()[cle], def[1]);
+}
+
+/**
+ * Écrit plusieurs réglages d'un coup ({cle: valeur}). Les clés inconnues sont refusées.
+ * Une seule lecture de l'onglet, puis écriture des lignes modifiées et ajout des nouvelles en bloc.
+ */
+function setReglages_(valeurs) {
+    const cles = Object.keys(valeurs || {});
+    if (cles.length === 0) return;
+    cles.forEach(cle => {
+        if (!JT_REGLAGES_DEFAUT[cle]) throw new Error(`Réglage inconnu : ${cle}`);
+    });
+    const table = lireTable_("Reglages");
+    const parCle = {};
+    table.lignes.forEach(l => { parCle[String(l.cle)] = l; });
+    const aModifier = [];
+    const aAjouter = [];
+    cles.forEach(cle => {
+        const cellule = reglageVersCellule_(JT_REGLAGES_DEFAUT[cle][0], valeurs[cle]);
+        if (parCle[cle]) {
+            parCle[cle].valeur = cellule;
+            aModifier.push(parCle[cle]);
+        } else {
+            aAjouter.push({cle: cle, valeur: cellule});
+        }
+    });
+    majObjets_("Reglages", aModifier);
+    ajouterObjets_("Reglages", aAjouter);
+    CacheService.getUserCache().remove(JT_CACHE_REGLAGES);
+}
+
+function setReglage_(cle, valeur) {
+    const o = {};
+    o[cle] = valeur;
+    setReglages_(o);
+}
+
+/* ---------------------------------------------------------------------------
+ * SECRETS (UserProperties)
+ * ------------------------------------------------------------------------- */
+
+/** Clé Gemini de l'utilisateur courant (usage serveur uniquement). */
+function cleGemini_() {
+    return propUtilisateur_("GEMINI_KEY") || "";
+}
+
+/** Indique au front si une clé est enregistrée, sans jamais la renvoyer. */
+function aCleGemini_() {
+    return !!cleGemini_();
+}
+
+/**
+ * Vérifie une clé Gemini SANS consommer de quota de génération :
+ * on interroge la fiche du modèle (GET models/{modele}).
+ * Renvoie {ok, code, message} avec un message compréhensible pour l'utilisatrice.
+ */
+function testerCleGemini_(cle, modele) {
+    const nomModele = modele || JT_REGLAGES_DEFAUT.MODELE_SUIVI[1];
+    if (!cle || !/^[A-Za-z0-9_\-]{20,}$/.test(cle.trim())) {
+        return {ok: false, code: "FORMAT", message: "Cette clé ne ressemble pas à une clé Google AI Studio. Copie-la à nouveau."};
+    }
+    let rep;
+    try {
+        rep = UrlFetchApp.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(nomModele)}`, {
+            method: "get",
+            headers: {"x-goog-api-key": cle.trim()},
+            muteHttpExceptions: true
+        });
+    } catch (e) {
+        return {ok: false, code: "RESEAU", message: "Impossible de joindre Google pour vérifier la clé. Réessaie dans un instant."};
+    }
+    const code = rep.getResponseCode();
+    if (code === 200) return {ok: true, code: "OK", message: "Clé valide."};
+    const texte = rep.getContentText() || "";
+    if (code === 404) {
+        return {ok: false, code: "MODELE_INTROUVABLE", message: `Le modèle d'IA « ${nomModele} » n'existe pas ou n'est plus disponible. Change-le dans Réglages > Avancé.`};
+    }
+    if (code === 400 && /API_KEY_INVALID|API key not valid/i.test(texte)) {
+        return {ok: false, code: "CLE_INVALIDE", message: "Google indique que cette clé n'est pas valide. Vérifie que tu l'as copiée en entier."};
+    }
+    if (code === 403) {
+        return {ok: false, code: "CLE_REFUSEE", message: "Cette clé est refusée (désactivée ou sans accès à Gemini). Crée une nouvelle clé dans Google AI Studio."};
+    }
+    if (code === 429) {
+        // La clé est reconnue, seul le quota est atteint : on l'accepte.
+        return {ok: true, code: "QUOTA", message: "Clé valide (quota momentanément atteint)."};
+    }
+    return {ok: false, code: "HTTP_" + code, message: "La vérification de la clé a échoué. Réessaie plus tard."};
+}
+
+/** Teste puis enregistre la clé dans les UserProperties. Ne renvoie jamais la clé. */
+function enregistrerCleGemini_(cle) {
+    let modele = JT_REGLAGES_DEFAUT.MODELE_SUIVI[1];
+    try {
+        modele = reglage_("MODELE_SUIVI");
+    } catch (e) {
+        // Espace pas encore créé : modèle par défaut.
+    }
+    const test = testerCleGemini_(cle, modele);
+    // Un 404 sur le modèle signifie que la clé a été acceptée : on l'enregistre et on garde l'avertissement.
+    if (!test.ok && test.code !== "MODELE_INTROUVABLE") return test;
+    setPropUtilisateur_("GEMINI_KEY", cle.trim());
+    return {ok: true, code: test.code, message: test.message};
+}

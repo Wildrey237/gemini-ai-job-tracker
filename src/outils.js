@@ -1,0 +1,103 @@
+/**
+ * OUTILS — fonctions pures, sans aucun service Google.
+ * Testables dans Node (voir tests/run-tests.js).
+ *
+ * Convention du projet : toute fonction qui ne doit PAS être appelable
+ * depuis le navigateur (google.script.run) se termine par "_".
+ */
+
+/**
+ * Normalise un texte pour comparaison : minuscules, sans accents,
+ * sans formes juridiques ni préfixes de réponse, sans ponctuation.
+ * Les mots retirés le sont uniquement en mots entiers
+ * ("Groupama" reste "groupama", "Teamtailor" reste "teamtailor").
+ */
+function normaliserTexte_(t) {
+    if (t === null || t === undefined) return "";
+    return t.toString().toLowerCase()
+        .normalize("NFD").replace(/[̀-ͯ]/g, "")
+        .replace(/\b(re|fwd|tr|fw)\s*:/g, " ")
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\b(hiring team|team|group|groupe|sas|sasu|sa|inc|corp|ltd|llc|gmbh|sarl|eurl)\b/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+/**
+ * Extrait le domaine d'une adresse ("Talents X <no-reply@x.teamtailor-mail.com>" -> "x.teamtailor-mail.com").
+ */
+function extraireDomaine_(adresse) {
+    if (!adresse) return "";
+    const m = adresse.toString().toLowerCase().match(/@([a-z0-9.-]+)/);
+    return m ? m[1].replace(/\.$/, "") : "";
+}
+
+/**
+ * Domaine "racine" : les deux derniers segments (gère .co.uk / .com.fr simplement).
+ */
+function domaineRacine_(domaine) {
+    if (!domaine) return "";
+    const p = domaine.split(".");
+    if (p.length <= 2) return domaine;
+    const avantDernier = p[p.length - 2];
+    if (["co", "com", "gouv", "org", "ac"].indexOf(avantDernier) !== -1 && p.length >= 3) {
+        return p.slice(-3).join(".");
+    }
+    return p.slice(-2).join(".");
+}
+
+/** Nom d'affichage d'un expéditeur ("Talents Decathlon <no-reply@...>" -> "Talents Decathlon"). */
+function nomAffichage_(adresse) {
+    if (!adresse) return "";
+    const m = adresse.toString().match(/^\s*"?([^"<]*?)"?\s*</);
+    return m ? m[1].trim() : "";
+}
+
+/** Découpe une liste saisie librement ("a, b; c\nd") en tableau propre et sans doublon. */
+function decouperListe_(valeur) {
+    if (Array.isArray(valeur)) return valeur.map(v => String(v).trim()).filter(Boolean);
+    if (valeur === null || valeur === undefined) return [];
+    const vus = {};
+    return String(valeur).split(/[,;\n]/).map(s => s.trim()).filter(s => {
+        if (!s) return false;
+        const k = s.toLowerCase();
+        if (vus[k]) return false;
+        vus[k] = true;
+        return true;
+    });
+}
+
+/** Clé de dédoublonnage d'une offre : entreprise|poste normalisés. */
+function cleOffre_(entreprise, poste) {
+    return normaliserTexte_(entreprise) + "|" + normaliserTexte_(poste);
+}
+
+/** Petit hash entier stable (djb2) — sert à décaler les horaires des déclencheurs. */
+function hashTexte_(texte) {
+    let h = 5381;
+    const s = String(texte || "");
+    for (let i = 0; i < s.length; i++) {
+        h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    }
+    return Math.abs(h);
+}
+
+/** true pour un objet Date valide (fonctionne aussi pour une Date venant d'un autre contexte). */
+function estDate_(v) {
+    return Object.prototype.toString.call(v) === "[object Date]" && !isNaN(v.getTime());
+}
+
+/** Lit un JSON sans planter. */
+function jsonSur_(texte, defaut) {
+    if (texte === null || texte === undefined || texte === "") return defaut;
+    if (typeof texte !== "string") return texte;
+    try {
+        return JSON.parse(texte);
+    } catch (e) {
+        return defaut;
+    }
+}
+
+if (typeof module !== "undefined") {
+    module.exports = {normaliserTexte_, extraireDomaine_, domaineRacine_, nomAffichage_, decouperListe_, cleOffre_, hashTexte_, estDate_, jsonSur_};
+}

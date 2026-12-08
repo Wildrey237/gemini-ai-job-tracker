@@ -1,0 +1,64 @@
+/**
+ * DÉCLENCHEURS — points d'entrée appelés par les déclencheurs horaires de chaque utilisateur.
+ * Ils s'exécutent avec le compte de l'utilisateur qui les a créés.
+ *
+ * Chaque déclencheur : contrôle d'accès, espace présent, migration, verrou utilisateur.
+ * Les pipelines sont ajoutés phase par phase ; tant qu'un pipeline n'existe pas,
+ * le déclencheur se contente de le noter dans les logs.
+ */
+
+function declencheurSuivi() {
+    executerDeclencheur_("declencheurSuivi", () => appelerSiDisponible_("pipelineSuivi_"));
+}
+
+function declencheurOffres() {
+    executerDeclencheur_("declencheurOffres", () => appelerSiDisponible_("pipelineOffres_"));
+}
+
+function declencheurDetectionSources() {
+    executerDeclencheur_("declencheurDetectionSources", () => appelerSiDisponible_("detecterSources_"));
+}
+
+function declencheurRappel() {
+    executerDeclencheur_("declencheurRappel", () => appelerSiDisponible_("verifierRappel_"));
+}
+
+function declencheurNettoyageLogs() {
+    executerDeclencheur_("declencheurNettoyageLogs", () => nettoyerLogs_());
+}
+
+/** Appelle une fonction globale par son nom si elle existe déjà dans le projet. */
+function appelerSiDisponible_(nom) {
+    const fn = globalThis[nom];
+    if (typeof fn !== "function") {
+        writeLog_(nom, "Pas encore disponible dans cette version de l'app.", "Non", "");
+        return null;
+    }
+    return fn();
+}
+
+/** Enveloppe commune à tous les déclencheurs. */
+function executerDeclencheur_(nom, fn) {
+    if (!estAutorise_()) {
+        // L'utilisateur a été retiré de la liste : on arrête proprement ses déclencheurs.
+        console.warn(`[${nom}] Utilisateur non autorisé (${utilisateurCourant_()}) : suppression de ses déclencheurs.`);
+        try {
+            mesDeclencheurs_().forEach(t => ScriptApp.deleteTrigger(t));
+        } catch (e) {
+            console.error(e);
+        }
+        return;
+    }
+    try {
+        sheetUtilisateur_();
+        migrerSiBesoin_();
+    } catch (e) {
+        console.error(`[${nom}] Espace indisponible : ${e.message}`);
+        return;
+    }
+    try {
+        avecVerrouUtilisateur_(nom, fn, 30000);
+    } catch (e) {
+        writeLog_(nom, "Erreur pendant l'exécution automatique.", "Oui", e && e.stack ? e.stack : String(e));
+    }
+}

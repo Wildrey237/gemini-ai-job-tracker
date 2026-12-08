@@ -1,0 +1,7 @@
+{
+  "scriptId": "<ID_DU_PROJET_APPS_SCRIPT_AUTONOME>",
+  "rootDir": "src",
+  "scriptExtensions": [".js", ".gs"],
+  "htmlExtensions": [".html"],
+  "jsonExtensions": [".json"]
+}
