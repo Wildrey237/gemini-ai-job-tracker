@@ -8,15 +8,15 @@
  */
 
 function declencheurSuivi() {
-    executerDeclencheur_("declencheurSuivi", () => appelerSiDisponible_("pipelineSuivi_"));
+    executerDeclencheur_("declencheurSuivi", () => appelerSiDisponible_("pipelineSuivi_"), {scan: true});
 }
 
 function declencheurOffres() {
-    executerDeclencheur_("declencheurOffres", () => appelerSiDisponible_("pipelineOffres_"));
+    executerDeclencheur_("declencheurOffres", () => appelerSiDisponible_("pipelineOffres_"), {scan: true});
 }
 
 function declencheurDetectionSources() {
-    executerDeclencheur_("declencheurDetectionSources", () => appelerSiDisponible_("detecterSources_"));
+    executerDeclencheur_("declencheurDetectionSources", () => appelerSiDisponible_("detecterSources_"), {scan: true});
 }
 
 function declencheurRappel() {
@@ -37,8 +37,11 @@ function appelerSiDisponible_(nom) {
     return fn();
 }
 
-/** Enveloppe commune à tous les déclencheurs. */
-function executerDeclencheur_(nom, fn) {
+/**
+ * Enveloppe commune à tous les déclencheurs.
+ * options.scan : analyse de mails -> refus propre (log) si clé Gemini ou critères manquants.
+ */
+function executerDeclencheur_(nom, fn, options) {
     if (!estAutorise_()) {
         // L'utilisateur a été retiré de la liste : on arrête proprement ses déclencheurs.
         console.warn(`[${nom}] Utilisateur non autorisé (${utilisateurCourant_()}) : suppression de ses déclencheurs.`);
@@ -55,6 +58,14 @@ function executerDeclencheur_(nom, fn) {
     } catch (e) {
         console.error(`[${nom}] Espace indisponible : ${e.message}`);
         return;
+    }
+    if (options && options.scan) {
+        try {
+            verifierPrerequisScan_();
+        } catch (e) {
+            writeLog_(nom, "Analyse automatique non lancée.", "Oui", e.message);
+            return;
+        }
     }
     try {
         avecVerrouUtilisateur_(nom, fn, 30000);

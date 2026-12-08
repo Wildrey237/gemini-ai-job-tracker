@@ -74,6 +74,19 @@ function test_phase1_cleAbsenteDuSheet() {
     console.log("Réponse apiEtat (ne doit contenir que aCleGemini) : " + JSON.stringify(apiEtat().data));
 }
 
+/** Active le mode debug pour TON compte uniquement (UserProperties) : page ?page=debug accessible. */
+function test_activerDebug() {
+    verifierAcces_();
+    setPropUtilisateur_("DEBUG", "true");
+    console.log("Mode debug activé pour " + utilisateurCourant_() + ". Page : " + ScriptApp.getService().getUrl() + "?page=debug");
+}
+
+function test_desactiverDebug() {
+    verifierAcces_();
+    setPropUtilisateur_("DEBUG", "");
+    console.log("Mode debug désactivé.");
+}
+
 /**
  * Remet l'onboarding à zéro pour l'utilisateur courant SANS supprimer de fichier
  * (le Sheet reste dans le Drive). La clé Gemini est conservée.

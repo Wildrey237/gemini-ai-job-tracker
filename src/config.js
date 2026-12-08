@@ -195,6 +195,30 @@ function testerCleGemini_(cle, modele) {
     return {ok: false, code: "HTTP_" + code, message: "La vérification de la clé a échoué. Réessaie plus tard."};
 }
 
+/**
+ * Prérequis d'une analyse de mails (scan manuel ou automatique) :
+ * clé Gemini enregistrée ET critères renseignés (types de contrat ou domaines).
+ * Lève PREREQUIS_MANQUANTS avec un message lisible par l'utilisatrice.
+ */
+function verifierPrerequisScan_() {
+    const manques = [];
+    if (!aCleGemini_()) manques.push("ta clé Gemini");
+    const r = reglages_();
+    if (r.TYPES_CONTRAT.length === 0 && r.DOMAINES.length === 0) {
+        manques.push("tes critères de recherche (types de contrat ou domaines)");
+    }
+    if (manques.length > 0) {
+        const err = new Error(`Analyse impossible : il manque ${manques.join(" et ")}. Tu peux les compléter dans Réglages.`);
+        err.code = "PREREQUIS_MANQUANTS";
+        throw err;
+    }
+}
+
+/** Mode debug : réservé aux utilisateurs ayant DEBUG=true dans leurs UserProperties. */
+function debugActif_() {
+    return propUtilisateur_("DEBUG") === "true";
+}
+
 /** Teste puis enregistre la clé dans les UserProperties. Ne renvoie jamais la clé. */
 function enregistrerCleGemini_(cle) {
     let modele = JT_REGLAGES_DEFAUT.MODELE_SUIVI[1];

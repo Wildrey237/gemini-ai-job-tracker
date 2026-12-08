@@ -6,13 +6,18 @@
  * et toutes vérifient l'accès. Tout le reste se termine par "_".
  */
 
-/** Page servie à l'ouverture du lien. */
-function doGet() {
+/**
+ * Page servie à l'ouverture du lien.
+ * ?page=debug n'est servi qu'aux utilisateurs ayant DEBUG=true dans LEURS UserProperties ;
+ * pour tous les autres, le paramètre est ignoré et l'app normale s'affiche.
+ */
+function doGet(e) {
     if (!estAutorise_()) {
         // Aucun appel au Sheet ni à Gmail pour un compte non autorisé.
         return pageAccesRefuse_();
     }
-    const t = HtmlService.createTemplateFromFile("ui/index");
+    const demandeDebug = e && e.parameter && e.parameter.page === "debug";
+    const t = HtmlService.createTemplateFromFile(demandeDebug && debugActif_() ? "ui/debug" : "ui/index");
     return t.evaluate()
         .setTitle("Mes candidatures")
         .addMetaTag("viewport", "width=device-width, initial-scale=1, viewport-fit=cover")
@@ -78,7 +83,9 @@ function apiEtat() {
             etape: etapeOnboarding_(),
             espace: {existe: false, introuvable: false, url: ""},
             aCleGemini: aCleGemini_(),
-            automatisationActive: false
+            automatisationActive: false,
+            // Lien vers la page de debug, uniquement pour les utilisateurs en mode debug (Réglages > Avancé).
+            lienDebug: debugActif_() ? ScriptApp.getService().getUrl() + "?page=debug" : ""
         };
         if (propUtilisateur_("SHEET_ID")) {
             try {

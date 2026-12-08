@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <!-- PAGE DE DEBUG : servie uniquement via ?page=debug ET si DEBUG=true dans les UserProperties.
+       Lien affiché dans Réglages > Avancé (phase 5) seulement pour ces utilisateurs. -->
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; background: #F6F5F1; color: #1C1B22; margin: 0; padding: 20px; font-size: 16px; }
+    .carte { background: #fff; border: 1px solid #E7E5DF; border-radius: 16px; padding: 20px; max-width: 560px; margin: 0 auto 16px; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { color: #5E5C66; margin: 0 0 12px; line-height: 1.45; }
+    input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 12px; border: 1px solid #E7E5DF; border-radius: 10px; margin-bottom: 10px; }
+    button { min-height: 44px; font-size: 16px; padding: 0 16px; border-radius: 10px; border: 0; background: #4338CA; color: #fff; margin: 0 8px 8px 0; cursor: pointer; }
+    button.sec { background: #ECEBEF; color: #1C1B22; }
+    pre { background: #F6F5F1; border-radius: 10px; padding: 12px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="carte">
+    <h1>Mes candidatures — page de debug</h1>
+    <p>Page technique, visible uniquement en mode debug.</p>
+    <button onclick="etat()">Rafraîchir l'état</button>
+    <pre id="etat">Chargement…</pre>
+  </div>
+
+  <div class="carte">
+    <h1>1-2. Créer mon espace</h1>
+    <input id="prenom" placeholder="Ton prénom">
+    <button onclick="appel('apiCreerEspace', val('prenom'))">Créer mon espace</button>
+    <input id="url" placeholder="Lien de l'ancien Google Sheet (pour importer)">
+    <button class="sec" onclick="appel('apiImporterSheet', val('url'), val('prenom'))">Importer un Sheet existant</button>
+    <button class="sec" onclick="appel('apiReprendreCleImport', val('url'))">Reprendre la clé de l'ancien Sheet</button>
+  </div>
+
+  <div class="carte">
+    <h1>3. Clé Gemini</h1>
+    <p>À créer sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
+    <input id="cle" type="password" autocomplete="off" placeholder="Colle ta clé ici">
+    <button onclick="appel('apiEnregistrerCleGemini', val('cle')); document.getElementById('cle').value='';">Vérifier et enregistrer</button>
+  </div>
+
+  <div class="carte">
+    <h1>4-5. Critères et automatisation</h1>
+    <input id="types" placeholder="Types de contrat (ex. STAGE, ALTERNANCE)">
+    <input id="domaines" placeholder="Domaines (ex. marketing, communication)">
+    <input id="villes" placeholder="Villes (ex. Lille, Paris)">
+    <button onclick="appel('apiEnregistrerCriteres', {TYPES_CONTRAT: val('types'), DOMAINES: val('domaines'), VILLES: val('villes')})">Enregistrer</button>
+    <button class="sec" onclick="appel('apiActiverAutomatisation', true)">Activer</button>
+    <button class="sec" onclick="appel('apiActiverAutomatisation', false)">Désactiver</button>
+    <pre id="resultat"></pre>
+  </div>
+
+  <script>
+    function val(id) { return document.getElementById(id).value; }
+    function afficher(id, obj) { document.getElementById(id).textContent = JSON.stringify(obj, null, 2); }
+    function etat() {
+      google.script.run.withSuccessHandler(r => afficher('etat', r)).withFailureHandler(e => afficher('etat', String(e))).apiEtat();
+    }
+    function appel(nom, ...args) {
+      afficher('resultat', 'En cours…');
+      google.script.run
+        .withSuccessHandler(r => { afficher('resultat', r); etat(); })
+        .withFailureHandler(e => afficher('resultat', String(e)))[nom](...args);
+    }
+    etat();
+  </script>
+</body>
+</html>
