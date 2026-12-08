@@ -266,5 +266,275 @@ test("chaque réglage par défaut a un type connu", () => {
     Object.keys(D).forEach(k => assert.ok(["texte", "bool", "entier", "liste", "json"].indexOf(D[k][0]) !== -1, k));
 });
 
+/* --------------------------------------------------------------------------
+ * 5. Nettoyage
+ * ------------------------------------------------------------------------ */
+section("pipeline/nettoyage.js");
+const nettoyerCorps_ = g("nettoyerCorps_");
+
+test("coupe la citation « Le … a écrit : » (même sur deux lignes)", () => {
+    const r = nettoyerCorps_("Merci, c'est noté.\n\nLe lun. 8 déc. 2026 à 10:00, RH Acme <rh@acme.fr>\na écrit :\n> Bonjour, votre candidature…", "");
+    assert.strictEqual(r.texte, "Merci, c'est noté.");
+});
+test("coupe « On … wrote: », « De : … Envoyé : » et les lignes « > »", () => {
+    assert.strictEqual(nettoyerCorps_("Thanks!\nOn Mon, Dec 8, 2026 at 10:00 AM HR <hr@x.io> wrote:\n> old", "").texte, "Thanks!");
+    assert.strictEqual(nettoyerCorps_("Ok merci.\nDe : RH <rh@x.fr>\nEnvoyé : lundi\nObjet : test", "").texte, "Ok merci.");
+    assert.strictEqual(nettoyerCorps_("Texte\n> cité\nSuite", "").texte, "Texte\nSuite");
+});
+test("signature : garde 2 lignes après « Cordialement », coupe le pied de mail", () => {
+    const r = nettoyerCorps_("Bonjour,\nVotre candidature est refusée.\n\nCordialement,\nL'équipe RH\nAcme\n12 rue X\nParis\n\nSe désinscrire : https://x", "");
+    assert.strictEqual(r.texte, "Bonjour,\nVotre candidature est refusée.\n\nCordialement,\nL'équipe RH\nAcme");
+});
+test("URL remplacées par [L1], [L2], même URL = même identifiant, ponctuation conservée", () => {
+    const r = nettoyerCorps_("Voir https://a.fr/1, puis <https://b.fr/2> et encore https://a.fr/1.", "");
+    assert.strictEqual(r.texte, "Voir [L1], puis [L2] et encore [L1].");
+    assert.strictEqual(r.liens.L1, "https://a.fr/1");
+    assert.strictEqual(r.liens.L2, "https://b.fr/2");
+});
+test("HTML utilisé si le texte brut fait moins de 100 caractères (style supprimé, entités décodées, liens gardés)", () => {
+    const r = nettoyerCorps_("", "<style>p{color:red}</style><p>Bonjour&nbsp;Camille,</p><p>Voir <a href=\"https://x.fr/o\">l&apos;offre</a> &eacute;t&eacute;</p>");
+    assert.strictEqual(r.texte, "Bonjour Camille,\n\nVoir l'offre [L1] été");
+    assert.strictEqual(r.liens.L1, "https://x.fr/o");
+});
+test("tronque à 1 200 caractères en gardant le début", () => {
+    const long = "mot ".repeat(600);
+    const r = nettoyerCorps_(long, "");
+    assert.ok(r.texte.length <= 1202, "longueur " + r.texte.length);
+    assert.ok(r.texte.startsWith("mot mot"));
+});
+test("anonymiser_ : e-mails, téléphones, noms connus, salutation, signature", () => {
+    const t = g("anonymiser_")("Bonjour Camille,\nAppelez le 06 12 34 56 78 ou +33 6 12 34 56 78, écrivez à julie.moreau@acme.fr.\nCordialement,\nJulie Moreau\nAcme", ["camille"]);
+    assert.ok(!/Camille|Julie|Moreau|06 12|julie\.moreau/.test(t), t);
+    assert.ok(/Acme/.test(t), "le nom d'entreprise doit rester");
+    assert.ok(/Bonjour \[nom\]/.test(t), t);
+});
+test("anonymiser_ ne touche pas « Bonjour Madame » ni « Hello team »", () => {
+    assert.strictEqual(g("anonymiser_")("Bonjour Madame,", []), "Bonjour Madame,");
+    assert.strictEqual(g("anonymiser_")("Hello team", []), "Hello team");
+});
+test("anonymiserExpediteur_ : personne masquée, domaine gardé, adresse générique gardée", () => {
+    const a = g("anonymiserExpediteur_");
+    assert.strictEqual(a("Julie Moreau <julie.moreau@acme.fr>"), "[nom] <***@acme.fr>");
+    assert.strictEqual(a("Talents Decathlon <no-reply@decathlon.teamtailor-mail.com>"), "Talents Decathlon <no-reply@decathlon.teamtailor-mail.com>");
+    assert.strictEqual(a("Julie Moreau via LinkedIn <hit-reply@linkedin.com>"), "[nom] via LinkedIn <hit-reply@linkedin.com>");
+});
+
+/* --------------------------------------------------------------------------
+ * 6. Triage
+ * ------------------------------------------------------------------------ */
+section("pipeline/triage.js");
+test("normaliserPourMotifs_ garde la même longueur", () => {
+    const s = "Écrit à l’équipe : « Déjà reçu » 😀";
+    assert.strictEqual(g("normaliserPourMotifs_")(s).length, s.length);
+    assert.strictEqual(g("normaliserPourMotifs_")("Été’"), "ete'");
+});
+test("estAts_ : segments de domaine, adresses LinkedIn précises", () => {
+    const a = g("estAts_");
+    assert.ok(a("X <no-reply@decathlon.teamtailor-mail.com>"));
+    assert.ok(a("no-reply@hire.lever.co"));
+    assert.ok(a("LinkedIn <jobs-noreply@linkedin.com>"));
+    assert.ok(!a("LinkedIn <notifications-noreply@linkedin.com>"));
+    assert.ok(!a("rh@clever-cloud.com"), "« clever » ne doit pas être pris pour « lever »");
+});
+test("correspondListe_ : adresse exacte, domaine et sous-domaine", () => {
+    const c = g("correspondListe_");
+    assert.ok(c("Alerte <alert@indeed.com>", ["alert@indeed.com"]));
+    assert.ok(c("x@e.linkedin.com", ["linkedin.com"]));
+    assert.ok(!c("x@notlinkedin.com", ["linkedin.com"]));
+    assert.ok(!c("x@a.fr", []));
+});
+test("N1 : expéditeur ignoré / newsletter / sujet négatif hors ATS", () => {
+    const t = g("trierMetadonnees_");
+    assert.strictEqual(t("a@spam.fr", "Bonjour", {domainesIgnores: ["spam.fr"]}).decision, "IGNORE");
+    assert.strictEqual(t("Indeed <alert@indeed.com>", "Offres", {sourcesNewsletters: ["indeed.com"]}).decision, "OFFRES");
+    assert.strictEqual(t("shop@x.fr", "Votre facture", {}).decision, "IGNORE");
+    const ats = t("no-reply@greenhouse-mail.io", "Survey about your application", {});
+    assert.strictEqual(ats.decision, "CONTINUER");
+    assert.strictEqual(ats.score, 1);
+    assert.strictEqual(t("rh@acme.fr", "Bonjour", {domainesConnus: ["acme.fr"]}).score, 3);
+});
+test("N2 : phrase conditionnelle « sans réponse sous 3 semaines… pas retenue » ≠ refus", () => {
+    const r = g("scorerTexte_")("Nous avons bien reçu votre candidature. Sans réponse de notre part sous 3 semaines, considérez que votre candidature n'a pas été retenue.");
+    assert.deepStrictEqual(Array.from(r.familles), ["ACCUSE_RECEPTION"]);
+});
+test("N2 : « suite à votre entretien » dans un refus ≠ entretien", () => {
+    const r = g("scorerTexte_")("Suite à votre entretien, nous ne donnerons pas suite à votre candidature.");
+    assert.deepStrictEqual(Array.from(r.familles), ["REFUS"]);
+});
+test("N2 : « nous allons donner suite » n'est pas un refus", () => {
+    const r = g("scorerTexte_")("Bonne nouvelle, nous allons donner suite à votre candidature.");
+    assert.ok(Array.from(r.familles).indexOf("REFUS") === -1, JSON.stringify(r.motifs));
+});
+test("N2 : contexte RH plafonné à +2, notification -4", () => {
+    assert.strictEqual(g("scorerTexte_")("candidature poste stage alternance recrutement").score, 2);
+    assert.strictEqual(g("scorerTexte_")("Un recruteur a consulté votre profil").score, -4);
+});
+
+/* --------------------------------------------------------------------------
+ * 7. Extracteurs
+ * ------------------------------------------------------------------------ */
+section("pipeline/extracteurs.js");
+const sujet = (s, de) => {
+    const r = g("extraireDepuisSujet_")(s, de || "rh@x.fr");
+    return r ? {entreprise: r.entreprise, poste: r.poste, categorie: r.categorie || null} : null;
+};
+test("sujets types FR", () => {
+    assert.deepStrictEqual(sujet("Votre candidature au poste de Chargée de com chez Acme"), {entreprise: "Acme", poste: "Chargée de com", categorie: null});
+    assert.deepStrictEqual(sujet("Candidature Stage RH - Decathlon"), {entreprise: "Decathlon", poste: "Stage RH", categorie: null});
+    assert.deepStrictEqual(sujet("Acme : votre candidature"), {entreprise: "Acme", poste: null, categorie: null});
+    assert.deepStrictEqual(sujet("RE: Votre candidature chez Verdi Conseil"), {entreprise: "Verdi Conseil", poste: null, categorie: null});
+    assert.deepStrictEqual(sujet("Votre candidature au poste de Comptable"), {entreprise: null, poste: "Comptable", categorie: null});
+    assert.deepStrictEqual(sujet("Stage marketing : votre candidature"), {entreprise: null, poste: "Stage marketing", categorie: null});
+});
+test("sujets types EN", () => {
+    assert.deepStrictEqual(sujet("Your application to Data Analyst at Northwind"), {entreprise: "Northwind", poste: "Data Analyst", categorie: null});
+    assert.deepStrictEqual(sujet("Thank you for applying to Orbital Labs!"), {entreprise: "Orbital Labs", poste: null, categorie: null});
+});
+test("« Votre candidature pour le poste de … » : jamais pris pour une entreprise", () => {
+    const r = sujet("Votre candidature pour le poste de Chef de projet");
+    assert.strictEqual(r.entreprise, null);
+    assert.strictEqual(r.poste, "Chef de projet");
+});
+test("LinkedIn : accusé de réception sans IA, prénom retiré", () => {
+    assert.deepStrictEqual(sujet("Camille, your application was sent to Acme", "LinkedIn <jobs-noreply@linkedin.com>"), {entreprise: "Acme", poste: null, categorie: "ACCUSE_RECEPTION"});
+    assert.deepStrictEqual(sujet("Votre candidature a été envoyée à Beta", "LinkedIn <jobs-noreply@linkedin.com>"), {entreprise: "Beta", poste: null, categorie: "ACCUSE_RECEPTION"});
+});
+test("une plateforme n'est jamais une entreprise", () => {
+    assert.strictEqual(sujet("Thank you for applying to Workday").entreprise, null);
+    assert.strictEqual(g("nettoyerEntreprise_")("Welcome to the Jungle"), null);
+    assert.strictEqual(g("nettoyerEntreprise_")("LinkedIn"), null);
+});
+test("entreprise depuis l'expéditeur : nom d'affichage, sous-domaine ATS, partie locale, domaine", () => {
+    const e = de => (g("entrepriseDepuisExpediteur_")(de) || {}).entreprise || null;
+    assert.strictEqual(e("Talents Decathlon <no-reply@decathlon.teamtailor-mail.com>"), "Decathlon");
+    assert.strictEqual(e("Équipe Recrutement Kalia <rh@kalia.fr>"), "Kalia");
+    assert.strictEqual(e("Hexa Robotics <no-reply@hire.lever.co>"), "Hexa Robotics");
+    assert.strictEqual(e("Notifications <no-reply@decathlon.teamtailor-mail.com>"), "Decathlon");
+    assert.strictEqual(e("Workday <kalia@myworkday.com>"), "Kalia");
+    assert.strictEqual(e("Workday <noreply@myworkday.com>"), null);
+    assert.strictEqual(e("Julie Moreau <julie@maison-corail.fr>"), "Maison Corail");
+    assert.strictEqual(e("Julie Moreau <julie.moreau@gmail.com>"), null);
+    assert.strictEqual(e("Acme via LinkedIn <hit-reply@linkedin.com>"), "Acme");
+});
+
+/* --------------------------------------------------------------------------
+ * 8. Matching
+ * ------------------------------------------------------------------------ */
+section("pipeline/matching.js");
+const maintenant = new Date(2026, 11, 8);
+const candA = {id: "A", entreprise: "Decathlon", poste: "Stage Assistant RH", statut: "ENVOYEE", thread_ids: "", domaine_expediteur: ""};
+const candB = {id: "B", entreprise: "Decathlon", poste: "Alternance Vendeur", statut: "ENVOYEE", thread_ids: "", domaine_expediteur: ""};
+test("même conversation : rattachement sûr", () => {
+    const r = g("rapprocher_")({thread_id: "t1", entreprise: "Decathlon"}, [Object.assign({}, candA, {thread_ids: "t0,t1"}), candB], maintenant);
+    assert.strictEqual(r.candidature_id, "A");
+});
+test("deux candidatures chez la même entreprise sans autre indice : pas de choix arbitraire", () => {
+    const r = g("rapprocher_")({entreprise: "Decathlon"}, [candA, candB], maintenant);
+    assert.strictEqual(r.candidature_id, null);
+    assert.strictEqual(r.candidats.length, 2);
+});
+test("entreprise + poste proche : rattachement sûr (3 + 2 = 5, écart 2)", () => {
+    const r = g("rapprocher_")({entreprise: "DECATHLON SAS", poste: "Assistant RH (stage)"}, [candA, candB], maintenant);
+    assert.strictEqual(r.candidature_id, "A");
+});
+test("domaine appris : rattachement sûr", () => {
+    const r = g("rapprocher_")({domaine: "decathlon.teamtailor-mail.com", entreprise: "Decathlon"},
+        [Object.assign({}, candA, {domaine_expediteur: "decathlon.teamtailor-mail.com"}), candB], maintenant);
+    assert.strictEqual(r.candidature_id, "A");
+});
+test("inclusion courte (< 4 caractères) ignorée ; candidature close depuis > 30 jours pénalisée", () => {
+    const s = g("scoreRapprochement_");
+    assert.strictEqual(s({entreprise: "Axa"}, {entreprise: "Axa Banque"}, maintenant).score, 0);
+    assert.strictEqual(s({entreprise: "Kalia"}, {entreprise: "Kalia Santé"}, maintenant).score, 1);
+    const close = {entreprise: "Acme", statut: "REFUS", date_derniere_activite: new Date(2026, 9, 1)};
+    assert.strictEqual(s({entreprise: "Acme"}, close, maintenant).score, 0);
+});
+test("aucun candidat : null et liste vide", () => {
+    const r = g("rapprocher_")({entreprise: "Inconnue"}, [candA], maintenant);
+    assert.strictEqual(r.candidature_id, null);
+    assert.strictEqual(r.candidats.length, 0);
+});
+
+/* --------------------------------------------------------------------------
+ * 9. Requêtes Gmail
+ * ------------------------------------------------------------------------ */
+section("pipeline/gmailCollect.js (requêtes)");
+test("requêtes Suivi : A sans exclusion de catégorie, B avec exclusions ; JT/vu exclu", () => {
+    const r = g("requetesSuivi_")({domainesConnus: ["acme.fr"], sourcesNewsletters: ["alert@indeed.com"], domainesIgnores: ["spam.fr"]}, "after:1700000000");
+    assert.ok(r.A.indexOf("after:1700000000") === 0);
+    assert.ok(/from:\(workday OR .*acme\.fr\)/.test(r.A), r.A);
+    assert.ok(r.A.indexOf("category") === -1);
+    assert.ok(r.A.indexOf("-label:JT/vu") !== -1);
+    assert.ok(r.B.indexOf("-category:promotions -category:social") !== -1);
+    assert.ok(r.B.indexOf("-from:(alert@indeed.com OR spam.fr)") !== -1, r.B);
+    assert.ok(r.B.indexOf("-from:me") !== -1);
+});
+test("requêtes en mode échantillons : sans exclusion JT/vu", () => {
+    const r = g("requetesSuivi_")({}, "newer_than:30d", false);
+    assert.ok(r.A.indexOf("JT/vu") === -1 && r.B.indexOf("JT/vu") === -1);
+    assert.ok(r.B.indexOf("-from:(") === -1, "pas d'exclusion vide");
+});
+test("requête Offres vide sans source", () => {
+    assert.strictEqual(g("requeteOffres_")({sourcesNewsletters: []}, "after:1"), "");
+    assert.strictEqual(g("requeteOffres_")({sourcesNewsletters: ["a@b.fr"]}, "after:1"), "after:1 from:(a@b.fr) -label:JT/vu");
+});
+
+/* --------------------------------------------------------------------------
+ * 10. Fixtures : entonnoir complet sans IA + critères d'acceptation phase 2
+ * ------------------------------------------------------------------------ */
+section("Fixtures (entonnoir N1 → N3)");
+const DIR_FIXTURES = path.join(__dirname, "fixtures");
+const fixtures = fs.readdirSync(DIR_FIXTURES).filter(f => f.endsWith(".json")).sort()
+    .flatMap(f => JSON.parse(fs.readFileSync(path.join(DIR_FIXTURES, f), "utf8")).map(x => Object.assign({fichier: f}, x)));
+const analyser = g("analyserMessage_");
+const compact = s => g("normaliserTexte_")(s).replace(/\s/g, "");
+const bilan = {pertinents: 0, resolusSansIA: 0, evidents: 0, evidentsEcartes: 0, n4: 0};
+const tableau = [];
+
+fixtures.forEach(fx => {
+    const r = analyser({de: fx.de, sujet: fx.sujet, corps: fx.corps || "", html: fx.html || ""}, fx.ctx || {});
+    const a = fx.attendu;
+    const pertinent = a.categorie !== "NON_PERTINENT";
+    if (r.niveau === "N4") bilan.n4++;
+    tableau.push(`${fx.id.padEnd(30)} ${r.niveau} ${r.decision.padEnd(11)} score ${String(r.score).padStart(3)}  ${(r.categorie || "-").padEnd(16)} ${r.entreprise || ""}`);
+    test(`${fx.id} (${a.categorie})`, () => {
+        if (pertinent) {
+            bilan.pertinents++;
+            assert.notStrictEqual(r.decision, "IGNORE", "mail pertinent écarté sans IA : " + r.motifs.join(" ; "));
+            if (r.niveau === "N3") {
+                assert.strictEqual(r.categorie, a.categorie, "mauvaise catégorie sans IA : " + r.motifs.join(" ; "));
+                if (a.entreprise) assert.strictEqual(compact(r.entreprise), compact(a.entreprise), "entreprise");
+                if (a.poste) assert.strictEqual(r.poste, a.poste, "poste");
+                assert.strictEqual(r.confiance, 0.8);
+                assert.ok(r.preuve && r.preuve.split(" ").length <= 21, "preuve courte attendue");
+                bilan.resolusSansIA++;
+            }
+        } else if (a.evident) {
+            bilan.evidents++;
+            assert.strictEqual(r.decision, "IGNORE", `non pertinent évident non écarté (${r.niveau}, score ${r.score}) : ${r.motifs.join(" ; ")}`);
+            assert.ok(r.niveau === "N1" || r.niveau === "N2");
+            bilan.evidentsEcartes++;
+        }
+        if (a.niveau) assert.strictEqual(r.niveau, a.niveau, "niveau de sortie : " + r.motifs.join(" ; "));
+        assert.ok(r.texte.length <= 1202 || r.decision === "IGNORE", "texte pour l'IA ≤ 1 200 caractères");
+    });
+});
+
+test(`critère : ≥ 40 % des mails pertinents résolus sans IA`, () => {
+    const pct = Math.round(100 * bilan.resolusSansIA / bilan.pertinents);
+    console.log(`      → ${bilan.resolusSansIA}/${bilan.pertinents} = ${pct} %`);
+    assert.ok(pct >= 40);
+});
+test(`critère : 100 % des non pertinents évidents écartés sans IA`, () => {
+    console.log(`      → ${bilan.evidentsEcartes}/${bilan.evidents}`);
+    assert.strictEqual(bilan.evidentsEcartes, bilan.evidents);
+});
+test("au moins 25 fixtures (5 AR, 5 refus, 4 entretiens, 2 offres, 2 actions, 7 non pertinents)", () => {
+    const n = c => fixtures.filter(f => f.attendu.categorie === c).length;
+    assert.ok(fixtures.length >= 25);
+    assert.ok(n("ACCUSE_RECEPTION") >= 5 && n("REFUS") >= 5 && n("ENTRETIEN") >= 4 && n("OFFRE") >= 2 && n("ACTION_REQUISE") >= 2 && n("NON_PERTINENT") >= 7);
+});
+console.log("\n  Sortie de l'entonnoir par fixture :\n  " + tableau.join("\n  "));
+
 console.log(`\n${reussis} réussi(s), ${echecs} échec(s)`);
 process.exit(echecs ? 1 : 0);

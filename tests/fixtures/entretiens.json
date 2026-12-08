@@ -1,0 +1,30 @@
+[
+  {
+    "id": "en-01-disponibilites",
+    "de": "Kalia Santé - Recrutement <recrutement@kalia-sante.fr>",
+    "sujet": "Invitation à un entretien - Assistante marketing",
+    "corps": "Bonjour Camille,\n\nSuite à l'étude de votre candidature, nous serions ravis d'échanger avec vous lors d'un entretien en visio.\n\nPourriez-vous nous indiquer vos disponibilités pour la semaine du 14 décembre ?\n\nBien cordialement,\nService Recrutement\nKalia Santé",
+    "attendu": {"categorie": "ENTRETIEN", "niveau": "N3", "entreprise": "Kalia Santé"}
+  },
+  {
+    "id": "en-02-calendly-en",
+    "de": "Orbital Labs <talent@orbitallabs.com>",
+    "sujet": "Next steps - Marketing Intern",
+    "corps": "Hi Camille,\n\nWe enjoyed reviewing your profile and would like to invite you to a 30-minute phone screen with our Head of Marketing.\n\nPlease pick a slot that works for you here: https://calendly.com/orbital-labs/30min\n\nLooking forward to speaking with you,\nOrbital Labs",
+    "attendu": {"categorie": "ENTRETIEN", "niveau": "N3", "entreprise": "Orbital Labs"}
+  },
+  {
+    "id": "en-03-confirmation-date",
+    "de": "Atelier Nova <rh@ateliernova.fr>",
+    "sujet": "Confirmation de votre entretien",
+    "corps": "Bonjour Camille,\n\nJe vous confirme notre entretien le jeudi 11 décembre à 14h00 dans nos locaux, 12 rue des Arts à Lyon.\n\nMerci de vous munir d'une pièce d'identité à l'accueil.\n\nÀ jeudi,\nJulie Moreau",
+    "attendu": {"categorie": "ENTRETIEN", "niveau": "N3", "entreprise": "Atelier Nova"}
+  },
+  {
+    "id": "en-04-test-en-ligne-ambigu",
+    "de": "Hexa Robotics <no-reply@hire.lever.co>",
+    "sujet": "Hexa Robotics : prochaine étape",
+    "corps": "Bonjour Camille,\n\nMerci pour votre candidature ! Pour la prochaine étape, nous vous invitons à réaliser un test en ligne (45 minutes) avant le 15 décembre via le lien suivant : https://assess.hexa-robotics.com/t/98765\n\nBonne chance,\nL'équipe Hexa Robotics",
+    "attendu": {"categorie": "ENTRETIEN", "niveau": "N4"}
+  }
+]

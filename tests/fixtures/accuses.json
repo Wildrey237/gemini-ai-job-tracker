@@ -1,0 +1,37 @@
+[
+  {
+    "id": "ar-01-teamtailor-fr",
+    "de": "Talents Decathlon <no-reply@decathlon.teamtailor-mail.com>",
+    "sujet": "Votre candidature - Stage Assistant RH",
+    "corps": "Bonjour Camille,\n\nNous avons bien reçu votre candidature pour le stage Assistant RH à Lille et nous vous en remercions.\n\nNotre équipe l'étudie avec attention. Si votre profil est retenu, nous vous contacterons pour un entretien.\n\nCordialement,\nL'équipe Talents\nDecathlon\n\nSe désinscrire : https://decathlon.teamtailor.com/unsubscribe?t=abc",
+    "attendu": {"categorie": "ACCUSE_RECEPTION", "niveau": "N3", "entreprise": "Decathlon", "poste": "Stage Assistant RH"}
+  },
+  {
+    "id": "ar-02-greenhouse-en",
+    "de": "Orbital Labs <no-reply@us.greenhouse-mail.io>",
+    "sujet": "Thank you for applying to Orbital Labs",
+    "corps": "Hi Camille,\n\nThank you for your interest in Orbital Labs! We have received your application for the Marketing Intern position and our team will review it shortly.\n\nIf your experience matches our needs, we will be in touch to schedule a call.\n\nBest regards,\nOrbital Labs Recruiting\n\nThis email was sent by Greenhouse on behalf of Orbital Labs.",
+    "attendu": {"categorie": "ACCUSE_RECEPTION", "niveau": "N3", "entreprise": "Orbital Labs"}
+  },
+  {
+    "id": "ar-03-linkedin-envoyee",
+    "de": "LinkedIn <jobs-noreply@linkedin.com>",
+    "sujet": "Camille, your application was sent to Northwind Studio",
+    "corps": "Your application was sent to Northwind Studio\n\nChargée de communication\nNorthwind Studio · Paris (Hybride)\nApplied on 8 Dec 2026\n\nView job: https://www.linkedin.com/jobs/view/123456/\n\nYou are receiving LinkedIn notification emails.",
+    "attendu": {"categorie": "ACCUSE_RECEPTION", "niveau": "N3", "entreprise": "Northwind Studio"}
+  },
+  {
+    "id": "ar-04-workday-local",
+    "de": "Workday <kalia@myworkday.com>",
+    "sujet": "Candidature reçue",
+    "corps": "Bonjour Camille,\n\nMerci pour votre candidature au poste d'Assistante marketing (H/F). Votre candidature a bien été enregistrée dans notre système.\n\nNous reviendrons vers vous dans les meilleurs délais.\n\nL'équipe Recrutement\n\nCe message est généré automatiquement, merci de ne pas y répondre.",
+    "attendu": {"categorie": "ACCUSE_RECEPTION", "niveau": "N3", "entreprise": "Kalia"}
+  },
+  {
+    "id": "ar-05-workday-sans-entreprise",
+    "de": "Workday <noreply@myworkday.com>",
+    "sujet": "Thank you for your application",
+    "corps": "Dear Camille,\n\nThank you for your application for the role of Junior Buyer at Maison Corail. We have received your application and it is now being reviewed by our team.\n\nPlease do not reply to this email.",
+    "attendu": {"categorie": "ACCUSE_RECEPTION", "niveau": "N4"}
+  }
+]

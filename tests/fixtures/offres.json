@@ -1,0 +1,16 @@
+[
+  {
+    "id": "of-01-alternance-fr",
+    "de": "Maison Corail <direction@maison-corail.fr>",
+    "sujet": "Proposition d'alternance",
+    "corps": "Bonjour Camille,\n\nSuite à nos échanges, nous sommes ravis de vous proposer un contrat d'alternance au sein de Maison Corail à compter du 5 janvier.\n\nVous trouverez ci-joint la promesse d'embauche à nous retourner signée.\n\nBien à vous,\nAntoine Lefèvre\nDirecteur",
+    "attendu": {"categorie": "OFFRE", "niveau": "N3", "entreprise": "Maison Corail"}
+  },
+  {
+    "id": "of-02-offer-letter-en",
+    "de": "Northwind <people@northwind.io>",
+    "sujet": "Your offer from Northwind",
+    "corps": "Hi Camille,\n\nWe're delighted to offer you the position of Growth Analyst Intern starting in February.\n\nPlease find attached your offer letter. Let us know if you have any questions.\n\nWarm regards,\nNorthwind People Team",
+    "attendu": {"categorie": "OFFRE", "niveau": "N3", "entreprise": "Northwind"}
+  }
+]

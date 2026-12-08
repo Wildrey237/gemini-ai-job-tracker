@@ -1,0 +1,422 @@
+/**
+ * TRIAGE — niveaux N1 (métadonnées) et N2 (score texte), sans IA. Fonctions pures.
+ *
+ * Les motifs s'appliquent à un texte normalisé (minuscules, sans accents, apostrophes droites)
+ * de MÊME LONGUEUR que l'original : un indice trouvé dans le texte normalisé
+ * pointe au même endroit dans l'original (utile pour citer la « preuve »).
+ *
+ * Toutes les listes et tous les poids sont des DONNÉES : on les ajuste à partir
+ * de l'onglet Echantillons sans toucher à la logique.
+ */
+
+/* ---------------------------------------------------------------------------
+ * DONNÉES
+ * ------------------------------------------------------------------------- */
+
+/** Morceaux de domaine des outils de recrutement (ATS). Comparés aux segments du domaine (séparés par . ou -). */
+const JT_ATS = [
+    "workday", "myworkday", "myworkdayjobs", "greenhouse", "lever", "smartrecruiters", "teamtailor", "recruitee",
+    "workable", "workablemail", "ashbyhq", "icims", "taleo", "successfactors", "jobvite", "jazzhr", "personio",
+    "flatchr", "beetween", "digitalrecruiters", "talentsoft", "cornerstoneondemand", "csod", "jobteaser",
+    "welcometothejungle", "hellowork", "indeedemail"
+];
+
+/** Adresses LinkedIn liées aux candidatures (le reste de LinkedIn n'est pas un ATS). */
+const JT_ATS_ADRESSES = ["jobs-noreply@linkedin.com", "hit-reply@linkedin.com"];
+
+/** Sujets qui ne sont jamais une réponse de recruteur (sauf expéditeur ATS : simple malus). */
+const JT_SUJETS_NEGATIFS = /\b(facture|commande|livraison|promo|soldes|webinar|webinaire|newsletter|security alert|alerte de securite|nouvelle connexion|code de verification|verification code|verify your email|verifiez votre (adresse|e-?mail)|mot de passe|password|sondage|survey|feedback on your|votre avis)\b/;
+
+/**
+ * Familles « décision » : une seule famille dominante => catégorie connue sans IA.
+ * Poids appliqué une fois par famille touchée.
+ */
+const JT_FAMILLES = {
+    ACCUSE_RECEPTION: {
+        poids: 4,
+        motifs: [
+            /bien recu (votre|ta) candidature/,
+            /candidature (a |a bien |a ete |est |a bien ete |vient d.etre )?(bien )?(enregistree|recue|transmise|envoyee|prise en compte)/,
+            /nous accusons (bonne )?reception/,
+            /accuse de reception/,
+            /merci (pour|de) (votre|ta) candidature/,
+            /merci d.avoir postule/,
+            /thank(s| you) for (your )?appl(ying|ication)/,
+            /we (have |ve )?received your application/,
+            /application (was |has been )?(successfully )?(submitted|received)/,
+            /your application (was|has been) sent/
+        ]
+    },
+    REFUS: {
+        poids: 4,
+        motifs: [
+            /\bpas (pu |pouvoir )?(y )?donner (de |une )?suite/,
+            /\bne (pouvons|pourrons|sommes en mesure de) (\w+ )?(y )?donner (une )?suite/,
+            /\bne donnerons pas (de )?suite/,
+            /\bpas (ete )?retenue?s?\b/,
+            /\bne pas retenir\b/,
+            /\bne correspond(ait)? pas\b/,
+            /\bautres? (profils?|candidat)/,
+            /\b(avons le|au) regret\b/,
+            /\bregrettons de\b/,
+            /\bmalheureusement\b/,
+            /\bunfortunately\b/,
+            /not (to )?(move|moving|proceed|proceeding) forward/,
+            /move forward with (other|another)/,
+            /regret to inform/,
+            /(won.t|will not|not) be (progressing|moving forward|proceeding|taking .{0,20} further)/,
+            /(not been|were not|was not|not) selected/,
+            /decided (not to|to pursue other)/
+        ]
+    },
+    ENTRETIEN: {
+        poids: 4,
+        motifs: [
+            /\bentretien/,
+            /\binterview/,
+            /(prendre|fixer|convenir d.|planifier) (un )?rendez.vous/,
+            /\bdisponibilites\b/,
+            /\bcalendly\b/,
+            /schedule (a |an )?(call|time|meeting|interview)/,
+            /\bhirevue\b/,
+            /test (technique|en ligne)/,
+            /etude de cas/,
+            /\bassessment\b/,
+            /(echange|appel) telephonique/,
+            /phone screen/
+        ]
+    },
+    OFFRE: {
+        poids: 4,
+        motifs: [
+            /promesse d.embauche/,
+            /offer letter/,
+            /(heureux|heureuse|ravis?|ravies?) de vous (proposer|annoncer)/,
+            /convention de stage/,
+            /(pleased|happy|delighted) to (offer|extend)/,
+            /offer you the (position|role)/
+        ]
+    }
+};
+
+/** Contexte RH faible : +1 par motif touché, plafonné à +2. */
+const JT_CONTEXTE_RH = {
+    poids: 1,
+    plafond: 2,
+    motifs: [/\bcandidature/, /\bposte\b/, /\bstage\b/, /\balternance\b/, /\brecrutement/, /\bposition\b/, /\brole\b/, /\binternship/, /\bhiring\b/]
+};
+
+/** Notifications de plateforme sans décision, sondages, alertes : -4 (une fois). */
+const JT_NOTIFICATIONS = {
+    poids: -4,
+    motifs: [
+        /a consulte (votre|ton) profil/,
+        /viewed your profile/,
+        /offres? (d.emploi )?(similaires|recommandees)/,
+        /jobs you may be interested/,
+        /completez (votre|ton) profil/,
+        /\bsondage\b/,
+        /\bsurvey\b/,
+        /questionnaire de satisfaction/,
+        /(votre|ton) avis sur (votre|ton) experience/,
+        /feedback on your/,
+        /rate your (experience|application)/,
+        /(nouvelles?|new) (offres?|jobs?) (pour|for|qui|that|matching)/,
+        /alerte(s)? (emploi|e-?mail)/,
+        /job alert/,
+        /\bwebinai?re?\b/,
+        /\b(inscris.toi|inscrivez.vous|register now|save your seat)\b/
+    ]
+};
+
+/**
+ * Phrases conditionnelles ou de politesse : elles ne comptent pas pour REFUS / ENTRETIEN / OFFRE.
+ * Ex. « Sans réponse de notre part sous 3 semaines, considérez que votre candidature n'a pas été retenue. »
+ */
+const JT_CONDITIONNEL = [
+    /\bsans (reponse|nouvelles?|retour)\b/,
+    /\bfaute de (reponse|retour)/,
+    /\bsi (vous ne recevez|vous n.avez|nous ne (revenons|reviendrons)|votre (profil|candidature)|ton (profil|candidature)|tel est le cas|c.est le cas)/,
+    /\ben cas de (reponse positive|retour positif|preselection)/,
+    /\bdans le cas ou\b/,
+    /\bif (you (do not|don.t) hear|your (profile|application|background|experience)|we (feel|think|decide|believe)|selected|shortlisted)/,
+    /\bshould (your|you|we)\b/,
+    /\bnous (vous )?(re)?contacterons\b/,
+    /\b(nous )?reviendrons vers vous\b/,
+    /\bwe (will|ll) (be in touch|contact you|reach out)/
+];
+
+/** Évocation d'un entretien PASSÉ (ne vaut pas invitation). */
+const JT_ENTRETIEN_PASSE = /\b(suite a|apres|merci pour|lors de|pendant|durant) (votre|notre|nos|ton|l.)(\s\w+)? (entretien|echange|interview|rencontre)|\bmerci pour le temps\b|\bafter (your|our) (interview|conversation|call)|\bthank you for (your time|interviewing|taking the time)/;
+
+/* ---------------------------------------------------------------------------
+ * OUTILS
+ * ------------------------------------------------------------------------- */
+
+/** Minuscules, sans accents, apostrophes droites — longueur IDENTIQUE à l'original. */
+function normaliserPourMotifs_(t) {
+    const s = String(t || "");
+    let out = "";
+    for (let i = 0; i < s.length; i++) {
+        const c = s.charAt(i);
+        if (c === "’" || c === "‘" || c === "`") {
+            out += "'";
+            continue;
+        }
+        const n = c.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+        out += n.length === 1 ? n : (n.charAt(0) || " ");
+    }
+    return out;
+}
+
+/** Adresse e-mail seule, en minuscules. */
+function adresseSeule_(de) {
+    const m = String(de || "").match(/<([^>]+)>/);
+    return (m ? m[1] : String(de || "")).trim().toLowerCase();
+}
+
+/** L'expéditeur est-il un outil de recrutement ? */
+function estAts_(de) {
+    const adresse = adresseSeule_(de);
+    if (JT_ATS_ADRESSES.indexOf(adresse) !== -1) return true;
+    const segments = extraireDomaine_(adresse).split(/[.-]/);
+    return segments.some(s => JT_ATS.indexOf(s) !== -1);
+}
+
+/**
+ * L'adresse correspond-elle à une entrée de liste ?
+ * Entrée avec @ : adresse exacte. Sinon : domaine égal ou sous-domaine (« linkedin.com » couvre « e.linkedin.com »).
+ */
+function correspondListe_(de, liste) {
+    const adresse = adresseSeule_(de);
+    const domaine = extraireDomaine_(adresse);
+    return (liste || []).some(entree => {
+        const e = String(entree || "").trim().toLowerCase().replace(/^@/, "");
+        if (!e) return false;
+        if (e.indexOf("@") !== -1) return adresse === e;
+        return domaine === e || domaine.slice(-(e.length + 1)) === "." + e;
+    });
+}
+
+/** Découpe un texte en phrases {debut, fin} (indices dans le texte). */
+function phrases_(t) {
+    const res = [];
+    const re = /[^.!?\n]+[.!?]*/g;
+    let m;
+    while ((m = re.exec(t))) {
+        if (m[0].trim()) res.push({debut: m.index, fin: m.index + m[0].length});
+    }
+    return res;
+}
+
+/* ---------------------------------------------------------------------------
+ * N1 — MÉTADONNÉES
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Tri sur l'expéditeur et le sujet, sans lire le corps.
+ * ctx : {domainesIgnores, sourcesNewsletters, domainesConnus}
+ * Renvoie {decision: "IGNORE"|"OFFRES"|"CONTINUER", score, motifs}
+ */
+function trierMetadonnees_(de, sujet, ctx) {
+    const c = ctx || {};
+    if (correspondListe_(de, c.domainesIgnores)) return {decision: "IGNORE", score: 0, motifs: ["expediteur_ignore"]};
+    if (correspondListe_(de, c.sourcesNewsletters)) return {decision: "OFFRES", score: 0, motifs: ["source_newsletter"]};
+    const ats = estAts_(de);
+    const connu = (c.domainesConnus || []).indexOf(extraireDomaine_(adresseSeule_(de))) !== -1;
+    const negatif = JT_SUJETS_NEGATIFS.exec(normaliserPourMotifs_(sujet));
+    const motifs = [];
+    let score = 0;
+    if (ats) motifs.push("expediteur_ats");
+    if (connu) motifs.push("domaine_connu");
+    if (ats || connu) score += 3;
+    if (negatif) {
+        motifs.push("sujet_negatif:" + negatif[0]);
+        if (!ats && !connu) return {decision: "IGNORE", score: 0, motifs: motifs};
+        score -= 2;
+    }
+    return {decision: "CONTINUER", score: score, motifs: motifs};
+}
+
+/* ---------------------------------------------------------------------------
+ * N2 — SCORE TEXTE
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Score du texte (sujet + début du corps nettoyé).
+ * Renvoie {score, familles: [noms], motifs: [...], preuves: {FAMILLE: {debut, fin}}}
+ * preuves = phrase où la famille a été trouvée (indices dans le texte fourni).
+ */
+function scorerTexte_(texte) {
+    const n = normaliserPourMotifs_(texte);
+    const ph = phrases_(n);
+    const phraseDe = i => ph.find(p => i >= p.debut && i < p.fin) || {debut: i, fin: i};
+    const conditionnelle = p => JT_CONDITIONNEL.some(re => re.test(n.substring(p.debut, p.fin)));
+
+    let score = 0;
+    const familles = [];
+    const motifs = [];
+    const preuves = {};
+
+    // Repère les phrases contenant un refus (pour neutraliser un « entretien » cité dans un refus)
+    const phrasesRefus = [];
+
+    ["REFUS", "OFFRE", "ACCUSE_RECEPTION", "ENTRETIEN"].forEach(fam => {
+        const def = JT_FAMILLES[fam];
+        for (let k = 0; k < def.motifs.length; k++) {
+            const re = new RegExp(def.motifs[k].source, "g");
+            let m;
+            let trouve = null;
+            while ((m = re.exec(n))) {
+                const p = phraseDe(m.index);
+                const decision = fam !== "ACCUSE_RECEPTION";
+                if (decision && conditionnelle(p)) continue;
+                const texteP = n.substring(p.debut, p.fin);
+                if (fam === "ENTRETIEN" && (JT_ENTRETIEN_PASSE.test(texteP) || phrasesRefus.some(r => r.debut === p.debut))) continue;
+                trouve = {m: m, p: p};
+                break;
+            }
+            if (trouve) {
+                if (familles.indexOf(fam) === -1) {
+                    familles.push(fam);
+                    score += def.poids;
+                    preuves[fam] = trouve.p;
+                }
+                motifs.push(fam + ":" + trouve.m[0].trim());
+                if (fam === "REFUS") phrasesRefus.push(trouve.p);
+            }
+        }
+    });
+
+    let faible = 0;
+    JT_CONTEXTE_RH.motifs.forEach(re => {
+        const m = re.exec(n);
+        if (m) {
+            faible++;
+            motifs.push("contexte:" + m[0].trim());
+        }
+    });
+    score += Math.min(faible, JT_CONTEXTE_RH.plafond) * JT_CONTEXTE_RH.poids;
+
+    const notif = JT_NOTIFICATIONS.motifs.map(re => re.exec(n)).find(Boolean);
+    if (notif) {
+        score += JT_NOTIFICATIONS.poids;
+        motifs.push("notification:" + notif[0].trim());
+    }
+    return {score: score, familles: familles, motifs: motifs, preuves: preuves};
+}
+
+/** Extrait une citation courte (20 mots max) de l'original autour d'une phrase. */
+function citation_(texteOriginal, p) {
+    if (!p) return "";
+    const mots = texteOriginal.substring(p.debut, p.fin).replace(/\s+/g, " ").trim().split(" ");
+    return mots.slice(0, 20).join(" ") + (mots.length > 20 ? " …" : "");
+}
+
+/* ---------------------------------------------------------------------------
+ * ENTONNOIR N1 -> N3 (un mail)
+ * ------------------------------------------------------------------------- */
+
+/** Taille du début de texte utilisé pour le score N2. */
+const JT_TAILLE_TEXTE_SCORE = 600;
+
+/**
+ * Fait passer un mail dans l'entonnoir sans IA.
+ * mail : {de, sujet, corps (texte brut), html}
+ * ctx  : {domainesIgnores, sourcesNewsletters, domainesConnus}
+ *
+ * Renvoie :
+ *  niveau     N1 | N2 | N3 | N4  (niveau où le mail sort de l'entonnoir ; N4 = doit aller à l'IA)
+ *  decision   IGNORE | OFFRES | PROPOSITION | IA
+ *  score, motifs, familles
+ *  categorie  catégorie connue sans IA (N3), ou indice pour l'IA (N4), sinon null
+ *  entreprise, poste, preuve, confiance
+ *  texte, liens  texte nettoyé (1 200 car. max) et table [Ln] -> URL, prêts pour l'IA
+ */
+function analyserMessage_(mail, ctx) {
+    const res = {
+        niveau: "N1", decision: "IGNORE", score: 0, motifs: [], familles: [], categorie: null,
+        entreprise: null, poste: null, preuve: "", confiance: null, texte: "", liens: {}
+    };
+    const n1 = trierMetadonnees_(mail.de, mail.sujet, ctx);
+    res.score = n1.score;
+    res.motifs = n1.motifs.slice();
+    if (n1.decision !== "CONTINUER") {
+        res.decision = n1.decision;
+        return res;
+    }
+
+    const propre = nettoyerCorps_(mail.corps, mail.html, JT_TAILLE_MAX_TEXTE);
+    res.texte = propre.texte;
+    res.liens = propre.liens;
+
+    // N3 prioritaire : notification sans ambiguïté (LinkedIn « candidature envoyée »)
+    const sujetExtrait = extraireDepuisSujet_(mail.sujet, mail.de);
+    if (sujetExtrait && sujetExtrait.categorie && sujetExtrait.entreprise) {
+        return completerN3_(res, sujetExtrait.categorie, sujetExtrait, null, mail.sujet, [sujetExtrait.motif]);
+    }
+
+    // N2 : score sur sujet + début du texte nettoyé
+    // Les URL deviennent [L1]… : on ajoute leurs domaines pour garder des signaux comme calendly.com ou hirevue.com.
+    const domainesLiens = Object.keys(propre.liens).map(k => extraireDomaine_("x@" + String(propre.liens[k]).replace(/^https?:\/\//i, "").split(/[/?#]/)[0]));
+    const texteScore = String(mail.sujet || "") + "\n" + propre.texte.substring(0, JT_TAILLE_TEXTE_SCORE) +
+        (domainesLiens.length ? "\n" + domainesLiens.join(" ") : "");
+    const n2 = scorerTexte_(texteScore);
+    res.niveau = "N2";
+    res.score += n2.score;
+    res.motifs = res.motifs.concat(n2.motifs);
+    res.familles = n2.familles;
+    // Deux signaux négatifs indépendants (sujet de type webinar/sondage ET notification dans le texte) : ignoré,
+    // même si l'expéditeur est un outil de recrutement.
+    const sujetNegatif = n1.motifs.some(m => m.indexOf("sujet_negatif") === 0);
+    const notification = n2.motifs.some(m => m.indexOf("notification:") === 0);
+    if (res.score <= 1 || (sujetNegatif && notification)) {
+        res.decision = "IGNORE";
+        return res;
+    }
+
+    // Une seule famille dominante : catégorie connue, on tente l'extraction sans IA
+    if (n2.familles.length === 1 && res.score >= 4) {
+        const categorie = n2.familles[0];
+        const preuve = citation_(texteScore, n2.preuves[categorie]);
+        let infos = sujetExtrait ? {entreprise: sujetExtrait.entreprise, poste: sujetExtrait.poste} : {entreprise: null, poste: null};
+        const motifsN3 = sujetExtrait ? [sujetExtrait.motif] : [];
+        if (!infos.entreprise) {
+            const exp = entrepriseDepuisExpediteur_(mail.de);
+            if (exp) {
+                infos.entreprise = exp.entreprise;
+                motifsN3.push("expediteur:" + exp.source);
+            }
+        }
+        if (infos.entreprise) return completerN3_(res, categorie, infos, preuve, mail.sujet, motifsN3);
+        res.categorie = categorie; // indice pour l'IA
+    }
+
+    res.niveau = "N4";
+    res.decision = "IA";
+    if (sujetExtrait) {
+        res.entreprise = sujetExtrait.entreprise;
+        res.poste = sujetExtrait.poste;
+    }
+    return res;
+}
+
+/** Remplit le résultat d'une sortie N3 (proposition sans IA, confiance 0.8). */
+function completerN3_(res, categorie, infos, preuve, sujet, motifs) {
+    res.niveau = "N3";
+    res.decision = "PROPOSITION";
+    res.categorie = categorie;
+    res.entreprise = infos.entreprise;
+    res.poste = infos.poste || null;
+    res.preuve = preuve || String(sujet || "").substring(0, 150);
+    res.confiance = 0.8;
+    res.motifs = res.motifs.concat(motifs.filter(Boolean));
+    return res;
+}
+
+if (typeof module !== "undefined") {
+    module.exports = {
+        JT_ATS, JT_FAMILLES, normaliserPourMotifs_, adresseSeule_, estAts_, correspondListe_,
+        trierMetadonnees_, scorerTexte_, citation_, analyserMessage_
+    };
+}

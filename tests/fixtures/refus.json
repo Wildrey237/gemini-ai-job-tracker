@@ -1,0 +1,38 @@
+[
+  {
+    "id": "rf-01-sujet-chez",
+    "de": "Verdi Conseil <talents@verdi-conseil.com>",
+    "sujet": "Votre candidature chez Verdi Conseil",
+    "corps": "Bonjour Camille,\n\nNous vous remercions de l'intérêt porté à Verdi Conseil.\n\nAprès une étude attentive de votre dossier, nous sommes au regret de vous informer que votre candidature n'a pas été retenue pour le poste de Chargée d'études.\n\nNous conservons votre profil et vous souhaitons une belle réussite dans vos recherches.\n\nBien cordialement,\nL'équipe RH\nVerdi Conseil\n06 12 34 56 78",
+    "attendu": {"categorie": "REFUS", "niveau": "N3", "entreprise": "Verdi Conseil"}
+  },
+  {
+    "id": "rf-02-lever-en",
+    "de": "Hexa Robotics <no-reply@hire.lever.co>",
+    "sujet": "Your application to Hexa Robotics",
+    "corps": "Hi Camille,\n\nThank you for taking the time to apply for the Business Developer Intern role.\n\nUnfortunately, we have decided to move forward with other candidates whose experience more closely matches our needs at this time.\n\nWe wish you the best of luck in your search.\n\nThe Hexa Robotics Team",
+    "attendu": {"categorie": "REFUS", "niveau": "N3", "entreprise": "Hexa Robotics"}
+  },
+  {
+    "id": "rf-03-apres-entretien",
+    "de": "Atelier Nova <rh@ateliernova.fr>",
+    "sujet": "Suite à votre entretien",
+    "corps": "Bonjour Camille,\n\nMerci pour le temps que vous nous avez accordé lors de notre entretien de mardi. Nous avons beaucoup apprécié notre échange.\n\nMalheureusement, nous avons choisi un autre profil, plus expérimenté sur ce poste.\n\nNous vous souhaitons pleine réussite pour la suite.\n\nCordialement,\nJulie Moreau\nResponsable RH",
+    "attendu": {"categorie": "REFUS", "niveau": "N3", "entreprise": "Atelier Nova"}
+  },
+  {
+    "id": "rf-04-html-seul",
+    "de": "Brasserie Lumen <jobs@smartrecruiters.com>",
+    "sujet": "Brasserie Lumen - Votre candidature",
+    "corps": "",
+    "html": "<html><head><style>p{margin:0}</style></head><body><p>Bonjour Camille,</p><p>Nous vous remercions pour votre candidature au poste de <b>Responsable de salle</b>.</p><p>Nous ne pouvons malheureusement pas y donner suite, d&apos;autres profils correspondant davantage &agrave; nos besoins.</p><p>Bien &agrave; vous,<br>L&#39;&eacute;quipe Brasserie Lumen</p><p><a href=\"https://www.smartrecruiters.com/unsubscribe/xyz\">Se d&eacute;sinscrire</a></p></body></html>",
+    "attendu": {"categorie": "REFUS", "niveau": "N3", "entreprise": "Brasserie Lumen"}
+  },
+  {
+    "id": "rf-05-progressing-en",
+    "de": "Talent Team <careers@northwind.io>",
+    "sujet": "Update on your application",
+    "corps": "Hi Camille,\n\nThanks for your interest in the Growth Analyst role.\n\nWe've reviewed your application carefully and, while your background is impressive, we won't be progressing your application at this stage.\n\nKind regards,\nNorthwind Talent Team",
+    "attendu": {"categorie": "REFUS", "niveau": "N3", "entreprise": "Northwind"}
+  }
+]
