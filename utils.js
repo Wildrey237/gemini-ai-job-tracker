@@ -2,19 +2,18 @@
  * UTILS : Fonctions partagées pour le Matching, Nettoyage et Labels
  */
 
+// Cache config chargé une seule fois par exécution
+let _configCache = null;
+
 /**
  * Normalise un texte pour comparaison (Matching souple)
- * - Passage en minuscules
- * - Suppression des accents (décomposition NFD)
- * - Retrait des suffixes d'entreprise (SAS, LTD, Team...)
- * - Retrait des caractères spéciaux
  */
 function normaliserTexte(t) {
     if (!t) return "";
     return t.toString().toLowerCase()
-        .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // Supprime les accents
-        .replace(/(hiring team|team|group|sas|inc|corp|ltd|sarl|re:|fwd:)/gi, "") // Supprime les suffixes
-        .replace(/[^\w\s]/gi, "") // Supprime la ponctuation
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/(hiring team|team|group|sas|inc|corp|ltd|sarl|re:|fwd:)/gi, "")
+        .replace(/[^\w\s]/gi, "")
         .trim();
 }
 
@@ -26,22 +25,6 @@ function safeValue(val) {
         return "Inconnu";
     }
     return val.toString().trim();
-}
-
-/**
- * Applique le label Gmail correspondant au verdict détecté
- */
-function appliquerLabelVerdict(thread, verdict) {
-    let nomLabel = "IA-Réponse-En-Cours"; // Par défaut
-
-    const v = verdict.toLowerCase();
-    if (v.includes("refus")) nomLabel = "IA-Réponse-Refusée";
-    if (v.includes("entretien") || v.includes("interview")) nomLabel = "IA-Réponse-Entretien";
-    if (v.includes("accepte") || v.includes("offre")) nomLabel = "IA-Réponse-Acceptée";
-
-    const label = GmailApp.getUserLabelByName(nomLabel) || GmailApp.createLabel(nomLabel);
-    thread.addLabel(label);
-    return nomLabel;
 }
 
 /**
@@ -102,32 +85,33 @@ function creerEvenementCalendrier(entreprise, rdv, mailLink) {
 }
 
 /**
- * Récupère une configuration depuis l'onglet "config" (Tableau Clé/Valeur)
+ * Récupère un paramètre depuis l'onglet "config" — chargé une seule fois par exécution.
  */
 function getParam(cle) {
-    try {
-        const ss = SpreadsheetApp.getActiveSpreadsheet();
-        const sheetConfig = ss.getSheetByName('config');
-        if (!sheetConfig) return null;
-
-        const data = sheetConfig.getDataRange().getValues();
-        // On parcourt la colonne A pour trouver la clé et on renvoie la colonne B
-        for (let i = 0; i < data.length; i++) {
-            if (data[i][0] === cle) {
-                return data[i][1];
+    if (!_configCache) {
+        try {
+            const ss = SpreadsheetApp.getActiveSpreadsheet();
+            const sheetConfig = ss.getSheetByName('config');
+            _configCache = {};
+            if (!sheetConfig) return null;
+            const data = sheetConfig.getDataRange().getValues();
+            for (let i = 0; i < data.length; i++) {
+                if (data[i][0]) _configCache[String(data[i][0])] = data[i][1];
             }
+        } catch (e) {
+            console.error("Erreur chargement config : " + e);
+            return null;
         }
-    } catch (e) {
-        console.error("Erreur lecture Param : " + cle);
     }
-    return null;
+    const val = _configCache[cle];
+    return val !== undefined ? val : null;
 }
 
 /**
- * ÉCRITURE D'UN PARAMÈTRE (setParam)
- * Cherche la clé en colonne A et écrit la valeur en colonne B
+ * Écrit un paramètre dans l'onglet "config" et invalide le cache.
  */
 function setParam(cle, valeur) {
+    _configCache = null;
     try {
         const ss = SpreadsheetApp.getActiveSpreadsheet();
         const sheetConfig = ss.getSheetByName('config');
@@ -140,7 +124,6 @@ function setParam(cle, valeur) {
                 return;
             }
         }
-        // Si la clé n'existe pas encore, on l'ajoute
         sheetConfig.appendRow([cle, valeur]);
     } catch (e) {
         console.error("Erreur setParam : " + e.toString());
@@ -148,11 +131,7 @@ function setParam(cle, valeur) {
 }
 
 function normaliserS1(t) {
-  if (!t) return "";
-  return t.toLowerCase()
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/(hiring team|team|group|sas|inc|corp|ltd)/gi, "")
-    .trim();
+    return normaliserTexte(t);
 }
 
 function appliquerLabelVerdict(thread, statut) {

@@ -169,7 +169,43 @@ If your menu does not include numbering, use:
 
 Create a Gemini API key: [https://aistudio.google.com/api-keys](https://aistudio.google.com/api-keys)
 
-Note: the current onboarding prompt still displays `https://aistudio.google.com/app/apikey`.
+---
+
+## 🖥 Development — Push code with clasp
+
+This project uses [clasp](https://github.com/google/clasp) to sync local code with Google Apps Script.
+
+**Install clasp (once):**
+
+```bash
+npm install -g @google/clasp
+```
+
+**Login to your Google account (once):**
+
+```bash
+clasp login
+```
+
+**Push local changes to Apps Script:**
+
+```bash
+clasp push
+```
+
+**Pull remote changes from Apps Script:**
+
+```bash
+clasp pull
+```
+
+The project ID is stored in `.clasp.json`. To open the Apps Script editor directly from the terminal:
+
+```bash
+clasp open
+```
+
+> After pushing, test functions manually from the Apps Script editor (`Extensions > Apps Script`), or trigger them from the `🚀 AI Job Tracker` menu in Google Sheets.
 
 ---
 

@@ -168,7 +168,43 @@ Si votre menu n'affiche pas de numerotation, utilisez :
 
 Creer une cle Gemini : [https://aistudio.google.com/api-keys](https://aistudio.google.com/api-keys)
 
-Note : le prompt d'onboarding affiche actuellement `https://aistudio.google.com/app/apikey`.
+---
+
+## 🖥 Développement — Pousser le code avec clasp
+
+Ce projet utilise [clasp](https://github.com/google/clasp) pour synchroniser le code local avec Google Apps Script.
+
+**Installer clasp (une seule fois) :**
+
+```bash
+npm install -g @google/clasp
+```
+
+**Se connecter à son compte Google (une seule fois) :**
+
+```bash
+clasp login
+```
+
+**Envoyer les modifications locales vers Apps Script :**
+
+```bash
+clasp push
+```
+
+**Récupérer le code depuis Apps Script :**
+
+```bash
+clasp pull
+```
+
+L'identifiant du projet est stocké dans `.clasp.json`. Pour ouvrir l'éditeur Apps Script directement depuis le terminal :
+
+```bash
+clasp open
+```
+
+> Après un `clasp push`, testez les fonctions manuellement depuis l'éditeur Apps Script (`Extensions > Apps Script`), ou déclenchez-les depuis le menu `🚀 AI Job Tracker` dans Google Sheets.
 
 ---
 
