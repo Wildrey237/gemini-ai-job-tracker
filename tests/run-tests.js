@@ -351,6 +351,8 @@ test("N1 : expéditeur ignoré / newsletter / sujet négatif hors ATS", () => {
     assert.strictEqual(t("a@spam.fr", "Bonjour", {domainesIgnores: ["spam.fr"]}).decision, "IGNORE");
     assert.strictEqual(t("Indeed <alert@indeed.com>", "Offres", {sourcesNewsletters: ["indeed.com"]}).decision, "OFFRES");
     assert.strictEqual(t("shop@x.fr", "Votre facture", {}).decision, "IGNORE");
+    assert.strictEqual(t("LinkedIn <jobs-noreply@linkedin.com>", "Votre candidature a été envoyée à Acme", {sourcesNewsletters: ["linkedin.com"]}).decision, "CONTINUER",
+        "source déclarée par domaine : l'adresse de candidature LinkedIn reste dans le Suivi");
     const ats = t("no-reply@greenhouse-mail.io", "Survey about your application", {});
     assert.strictEqual(ats.decision, "CONTINUER");
     assert.strictEqual(ats.score, 1);

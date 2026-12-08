@@ -249,7 +249,10 @@ function phrases_(t) {
 function trierMetadonnees_(de, sujet, ctx) {
     const c = ctx || {};
     if (correspondListe_(de, c.domainesIgnores)) return {decision: "IGNORE", score: 0, motifs: ["expediteur_ignore"]};
-    if (correspondListe_(de, c.sourcesNewsletters)) return {decision: "OFFRES", score: 0, motifs: ["source_newsletter"]};
+    // Une source déclarée par domaine (« linkedin.com ») ne doit pas avaler les adresses de candidature
+    // (jobs-noreply@linkedin.com : « votre candidature a été envoyée »).
+    const adresseCandidature = JT_ATS_ADRESSES.indexOf(adresseSeule_(de)) !== -1;
+    if (!adresseCandidature && correspondListe_(de, c.sourcesNewsletters)) return {decision: "OFFRES", score: 0, motifs: ["source_newsletter"]};
     const ats = estAts_(de);
     // domainesConnus : domaines OU adresses appris sur les candidatures actives (voir cleExpediteur_)
     const connu = correspondListe_(de, c.domainesConnus);
