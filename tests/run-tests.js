@@ -1063,6 +1063,11 @@ test("évaluation d'une offre : expérimenté -> HORS_CIBLE ; débutant + domain
     const corr = g("correspondanceCriteres_")("Senior AI Engineer", critCdi);
     assert.ok(g("evaluerOffre_")({titre: "Senior AI Engineer", corr: corr, crit: critCdi, pertinence: null, contrat: null, modeSansContrat: "AFFICHER"}).garder);
 });
+test("expéditeur « Entreprise - Recrutement » : l'entreprise n'est pas prise pour une personne", () => {
+    const e = g("entrepriseDepuisExpediteur_");
+    assert.strictEqual(e("Kalia Santé - Recrutement <recrutement@kalia-sante.fr>").entreprise, "Kalia Santé");
+    assert.strictEqual(e("Aurélien MONIER - AfterData <a.monier@afterdata.fr>").entreprise, "AfterData");
+});
 test("source structurée reconnue par le domaine d'envoi", () => {
     const s = g("sourceStructuree_");
     assert.strictEqual(s("LinkedIn <jobalerts-noreply@linkedin.com>"), "LinkedIn");

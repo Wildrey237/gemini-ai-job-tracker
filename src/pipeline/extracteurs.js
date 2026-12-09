@@ -183,7 +183,10 @@ function entrepriseDepuisExpediteur_(de) {
         .replace(/^\s*(?:no[- ]?reply|do not reply|ne pas r[ée]pondre)\s*[|:–-]\s*/i, "");
     // « Aurélien MONIER - AfterData » : personne puis entreprise
     const personneEntreprise = nom.match(/^(.+?)\s+[-–|]\s+(.+)$/);
-    if (personneEntreprise && ressembleNomPersonne_(personneEntreprise[1].trim()) && !ressembleNomPersonne_(personneEntreprise[2].trim())) {
+    // La partie droite doit contenir un vrai nom une fois les mots génériques retirés :
+    // « Kalia Santé - Recrutement » n'est pas « personne - entreprise ».
+    const droiteUtile = personneEntreprise && personneEntreprise[2].replace(JT_MOTS_GENERIQUES_EXPEDITEUR, " ").replace(/[|:,–-]+/g, " ").trim();
+    if (personneEntreprise && droiteUtile && ressembleNomPersonne_(personneEntreprise[1].trim()) && !ressembleNomPersonne_(personneEntreprise[2].trim())) {
         nom = personneEntreprise[2].trim();
     }
     if (nom) {
