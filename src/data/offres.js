@@ -111,3 +111,58 @@ function changerEtatOffre_(id, etat) {
     majObjets_("Offres", [o]);
     return {offre: o, candidature: candidature};
 }
+
+/* ---------------------------------------------------------------------------
+ * PURGE DES OFFRES PÉRIMÉES
+ * Les offres non gardées (NOUVELLE ou IGNOREE) reçues il y a plus de OFFRES_PURGE_JOURS jours
+ * (réglage, 90 par défaut, 0 = jamais) sont supprimées physiquement, une fois par jour.
+ * Les offres GARDEE (liées à une candidature) ne sont jamais supprimées.
+ * C'est une demande explicite de l'utilisatrice : une offre de plus de 3 mois est périmée.
+ * ------------------------------------------------------------------------- */
+
+const JT_PROP_DERNIERE_PURGE = "DERNIERE_PURGE_OFFRES";
+
+/** Offres à supprimer (pure) : non gardées, reçues il y a plus de `jours` jours. Sans date : conservées. */
+function offresAPurger_(offres, maintenant, jours) {
+    const j = parseInt(jours, 10) || 0;
+    if (j <= 0) return [];
+    return (offres || []).filter(o => {
+        if (o.etat === "GARDEE") return false;
+        const d = estDate_(o.recu_le) ? o.recu_le : null;
+        return !!d && (maintenant.getTime() - d.getTime()) / 86400000 > j;
+    });
+}
+
+/** Regroupe des numéros de ligne en blocs contigus, du bas vers le haut (pure) : [[debut, nombre], …]. */
+function blocsLignes_(lignes) {
+    const tri = Array.from(new Set(lignes)).sort((a, b) => b - a);
+    const blocs = [];
+    tri.forEach(n => {
+        const dernier = blocs[blocs.length - 1];
+        if (dernier && dernier[0] - 1 === n) {
+            dernier[0] = n;
+            dernier[1]++;
+        } else {
+            blocs.push([n, 1]);
+        }
+    });
+    return blocs;
+}
+
+/** Supprime les offres périmées (une fois par jour, sauf options.forcer). Renvoie {supprimees, jours}. */
+function purgerOffres_(options) {
+    const o = options || {};
+    const jours = reglage_("OFFRES_PURGE_JOURS");
+    const aujourdhui = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd");
+    if (!jours || (!o.forcer && propUtilisateur_(JT_PROP_DERNIERE_PURGE) === aujourdhui)) return {supprimees: 0, jours: jours};
+    invaliderTable_("Offres");
+    const table = lireTable_("Offres");
+    const aSupprimer = offresAPurger_(table.lignes, new Date(), jours);
+    // Du bas vers le haut, par blocs contigus : les numéros des lignes restantes ne bougent pas.
+    blocsLignes_(aSupprimer.map(x => x._ligne)).forEach(b => table.feuille.deleteRows(b[0], b[1]));
+    invaliderTable_("Offres");
+    invaliderCacheAccueil_();
+    setPropUtilisateur_(JT_PROP_DERNIERE_PURGE, aujourdhui);
+    if (aSupprimer.length) writeLog_("purgeOffres", `${aSupprimer.length} offre(s) non gardée(s) de plus de ${jours} jours supprimée(s).`, "Non", "");
+    return {supprimees: aSupprimer.length, jours: jours};
+}

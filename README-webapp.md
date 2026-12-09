@@ -179,6 +179,9 @@ Tests Node des fonctions pures (nettoyage, tri, extraction, rapprochement, impor
   - l'historique l'indique, et noter une relance remet le compteur à zéro ;
   - ces refus ne comptent pas comme des réponses dans les statistiques ;
   - quand le délai change dans Réglages, la règle est appliquée tout de suite.
+- **Purge des offres périmées** (`purgerOffres_`, une fois par jour) :
+  - les offres non gardées (nouvelles ou ignorées) reçues il y a plus de `OFFRES_PURGE_JOURS` jours sont supprimées (Réglages > Alertes d'offres, 90 par défaut, 0 = jamais) ;
+  - les offres gardées, liées à une candidature, ne sont jamais supprimées.
 
 ## 10. Pas à pas pour une nouvelle utilisatrice
 

@@ -365,6 +365,8 @@ function htmlReglages(d) {
       '<div class="champ"><label for="r-villes">Villes</label><input id="r-villes" data-reglage="VILLES" value="' + esc((r.VILLES || []).join(", ")) + '" placeholder="Paris, Lyon"></div>' +
       ligne("Offres sans contrat précisé", selection("OFFRES_SANS_CONTRAT", [["AFFICHER", "Afficher"], ["MASQUER", "Masquer"]], r.OFFRES_SANS_CONTRAT, "Offres sans contrat")) +
       ligne("Archiver les alertes lues", interrupteur("ARCHIVER_NEWSLETTERS", r.ARCHIVER_NEWSLETTERS)) +
+      ligne("Supprimer les offres non gardées après", selection("OFFRES_PURGE_JOURS", [[0, "Jamais"], [30, "1 mois"], [60, "2 mois"], [90, "3 mois"], [180, "6 mois"]]
+        .concat([0, 30, 60, 90, 180].indexOf(Number(r.OFFRES_PURGE_JOURS)) === -1 ? [[r.OFFRES_PURGE_JOURS, r.OFFRES_PURGE_JOURS + " jours"]] : []), r.OFFRES_PURGE_JOURS, "Purge des offres")) +
       ((d.sourcesProposees || []).length ? '<div class="bandeau info"><b>Alertes emploi repérées dans tes mails</b>' +
         d.sourcesProposees.map(p => '<div class="ligne-reglage" style="flex-wrap:wrap"><span>Ajouter <b>' + esc(p.nom || p.expediteur) + "</b> (" + esc(p.expediteur) +
           ") aux alertes suivies ?" + (p.raison ? '<br><span class="sous-titre">' + esc(p.raison) + "</span>" : "") + '</span><span class="rangee">' +

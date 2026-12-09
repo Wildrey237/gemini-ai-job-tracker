@@ -27,6 +27,12 @@ function declencheurRappel() {
         } catch (e) {
             writeLog_("refusAuto", "Refus automatique non appliqué.", "Oui", e && e.stack ? e.stack : String(e));
         }
+        // Offres non gardées trop anciennes (une fois par jour).
+        try {
+            purgerOffres_();
+        } catch (e) {
+            writeLog_("purgeOffres", "Purge des offres non appliquée.", "Oui", e && e.stack ? e.stack : String(e));
+        }
         return verifierRappel_();
     });
 }

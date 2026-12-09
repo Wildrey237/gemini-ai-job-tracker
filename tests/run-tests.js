@@ -1625,6 +1625,26 @@ test("refus auto : appliqué une fois par jour, historique marqué, rien si dés
     assert.strictEqual(vm.runInContext("appliquerRefusAuto_({forcer: true})", S).classees.length, 0, "désactivé");
 });
 
+section("Purge des offres et logement");
+test("purge : offres non gardées de plus de N jours, gardées et sans date conservées, 0 = jamais", () => {
+    const now = new Date(2026, 11, 9);
+    const j = n => new Date(now.getTime() - n * 86400000);
+    const offres = [
+        {id: "a", etat: "NOUVELLE", recu_le: j(100), _ligne: 2}, {id: "b", etat: "IGNOREE", recu_le: j(95), _ligne: 3},
+        {id: "c", etat: "GARDEE", recu_le: j(200), _ligne: 4}, {id: "d", etat: "NOUVELLE", recu_le: j(10), _ligne: 5},
+        {id: "e", etat: "NOUVELLE", recu_le: null, _ligne: 6}, {id: "f", etat: "NOUVELLE", recu_le: j(120), _ligne: 7}
+    ];
+    assert.deepStrictEqual(Array.from(g("offresAPurger_")(offres, now, 90).map(o => o.id)), ["a", "b", "f"]);
+    assert.strictEqual(g("offresAPurger_")(offres, now, 0).length, 0);
+    assert.strictEqual(JSON.stringify(g("blocsLignes_")([2, 3, 7, 9, 8])), JSON.stringify([[7, 3], [2, 2]]), "blocs du bas vers le haut");
+    assert.strictEqual(g("JT_REGLAGES_DEFAUT").OFFRES_PURGE_JOURS[1], 90);
+});
+test("logement : « état des lieux » d'un recruteur n'est pas du logement, celui d'un appartement l'est", () => {
+    const d = g("domaineHorsEmploi_");
+    assert.strictEqual(d("Marie Durand <m.durand@acme.fr>", "Votre candidature", "Lors de l'entretien, nous ferons un état des lieux de votre parcours."), null);
+    assert.ok(d("Agence <contact@agence-exemple.fr>", "Rendez-vous", "L'état des lieux d'entrée de l'appartement aura lieu lundi, remise des clés."));
+});
+
 section("Phase 6 : rappels et détection des alertes emploi");
 test("rappel : seulement à l'heure choisie, jamais deux fois le même jour, week-end en option", () => {
     const d = g("decisionRappel_");

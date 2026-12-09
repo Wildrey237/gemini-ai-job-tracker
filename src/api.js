@@ -292,6 +292,9 @@ function apiEnregistrerReglages(obj) {
             const ra = appliquerRefusAuto_({forcer: true});
             effets.push(ra.classees.length + " candidature(s) sans réponse classée(s) en refus");
         }
+        if (maj.OFFRES_PURGE_JOURS !== undefined && maj.OFFRES_PURGE_JOURS !== avant.OFFRES_PURGE_JOURS && maj.OFFRES_PURGE_JOURS > 0) {
+            effets.push(purgerOffres_({forcer: true}).supprimees + " offre(s) périmée(s) supprimée(s)");
+        }
         if ((maj.MODELE_SUIVI && maj.MODELE_SUIVI !== avant.MODELE_SUIVI) || (maj.MODELE_SOURCING && maj.MODELE_SOURCING !== avant.MODELE_SOURCING)) {
             memoriserErreurIA_(null);
             effets.push("modèle IA changé");

@@ -475,7 +475,9 @@ const JT_LOGEMENT_DOMAINES = [
 const JT_LOGEMENT_FORTS = [
     /\b(demande de (reservation|logement|chambre)|dossier de location|pour une location|demande d.hebergement)\b/,
     /\b(fjt|foyer de jeunes travailleurs|residence (etudiante|universitaire|sociale))\b/,
-    /\b(etat des lieux|colocation|colocataire|garantie visale)\b/
+    /\b(colocation|colocataire|garantie visale)\b/,
+    // « état des lieux » seulement avec un mot de logement : « faisons un état des lieux de votre parcours » est un recruteur.
+    /\betat des lieux\b.{0,80}\b(logement|appartement|chambre|studio|bail|locataire|residence|cles)\b|\b(logement|appartement|chambre|studio|bail|locataire|residence)\b.{0,80}\betat des lieux\b/
 ];
 const JT_LOGEMENT_FAIBLES = [
     /\blogements?\b/,
