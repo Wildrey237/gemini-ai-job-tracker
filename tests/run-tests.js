@@ -853,6 +853,78 @@ test("liens : canonique (même offre, tracking différent) et liens exclus", () 
     assert.ok(!p("https://cdn.exemple.fr/logo.png"));
     assert.ok(p("https://fr.indeed.com/rc/clk?jk=abc"));
 });
+const ALERTE_LINKEDIN_REELLE = `Vos alertes emploi : data scientist
+
+Développeur de modèles de Risques
+BNP Paribas
+Montréal, Québec, Canada (Hybride)
+Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4496828300/?trackingId=a%3D%3D
+---------------------------------------------------------
+
+Risk Model Developer
+BNP Paribas
+Montréal, Québec, Canada
+Candidature simplifiée
+Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4496828327/?trackingId=b%3D%3D
+---------------------------------------------------------
+
+Data Scientist
+Spait Infotech
+Toronto, Ontario, Canada
+3 anciens élèves travaillent ici
+Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4496807929/?trackingId=c%3D%3D
+---------------------------------------------------------
+
+Voir toutes les offres d’emploi sur LinkedIn : https://www.linkedin.com/comm/jobs/search/?keywords=data
+Gérez vos alertes : https://www.linkedin.com/comm/jobs/alerts`;
+
+test("LinkedIn réel : « Voir l’offre d’emploi : » après l'offre, séparateurs -> un bloc par offre, bien parsé", () => {
+    const b = g("decouperBlocs_")(ALERTE_LINKEDIN_REELLE);
+    assert.strictEqual(b.length, 3, JSON.stringify(b, null, 1));
+    const p = b.map(x => g("parserBlocStructure_")(x));
+    assert.strictEqual(JSON.stringify(p.map(x => x && [x.poste, x.entreprise])), JSON.stringify([
+        ["Développeur de modèles de Risques", "BNP Paribas"], ["Risk Model Developer", "BNP Paribas"], ["Data Scientist", "Spait Infotech"]
+    ]));
+    assert.ok(/4496828300/.test(b[0].lien) && /4496807929/.test(b[2].lien), "chaque offre garde SON lien");
+    assert.strictEqual(p[1].lieu, "Montréal, Québec, Canada");
+    assert.ok(b.every(x => x.lignes.every(l => !/^-+$/.test(l) && !/Voir l.offre/.test(l))));
+});
+
+const ALERTE_GLASSDOOR = `Freelance Backend Engineer at Projects by IF and 9 more jobs in London
+
+£92K - £125K (Glassdoor est.) https://www.glassdoor.com/partner/jobListing.htm?pos=101&ao=1136043&guid=0001
+Easy Apply
+21h
+Ross Mckinley Chartered Certified Accountants 2.9 ★ https://www.glassdoor.com/partner/jobListing.htm?pos=101&ao=1136043&guid=0001
+Associate AI Deployment Engineer https://www.glassdoor.com/partner/jobListing.htm?pos=101&ao=1136043&guid=0001
+London
+
+Orbital Labs 4.4 ★ https://www.glassdoor.com/partner/jobListing.htm?pos=102&ao=22&guid=0002
+Machine Learning Internship https://www.glassdoor.com/partner/jobListing.htm?pos=102&ao=22&guid=0002
+London, England
+24h
+
+See more jobs https://www.glassdoor.com/Job/london-england-machine-learning-internship-jobs-SRCH_IL.0,14_IC2671300.htm
+Similar jobs can have different titles. Create job alerts for related roles.
+machine learning engineer Create https://www.glassdoor.com/job-listing/api/rjtRedirect?loc=London
+Machine Learning Internship
+London, England
+Sent Daily Edit https://www.glassdoor.com/member/profile/emailSettings?content=jobs&JAK=r3pO`;
+
+test("Glassdoor : l'étoile repère l'entreprise ; recherche, création d'alerte et réglages écartés", () => {
+    const b = g("decouperBlocs_")(ALERTE_GLASSDOOR);
+    assert.strictEqual(b.length, 2, JSON.stringify(b, null, 1));
+    const p = b.map(x => g("parserBlocStructure_")(x));
+    assert.strictEqual(JSON.stringify(p.map(x => x && [x.poste, x.entreprise])), JSON.stringify([
+        ["Associate AI Deployment Engineer", "Ross Mckinley Chartered Certified Accountants"], ["Machine Learning Internship", "Orbital Labs"]
+    ]));
+    assert.strictEqual(g("sourceStructuree_")("Glassdoor Jobs <noreply@glassdoor.com>"), "Glassdoor");
+});
+test("N2 : recommandation d'offre LinkedIn (« recrute au poste de ») écartée sans IA", () => {
+    const r = g("analyserMessage_")({de: "LinkedIn <jobs-noreply@linkedin.com>", sujet: "NTT DATA, Inc. recrute au poste de AI Engineer - Internship",
+        corps: "NTT DATA, Inc. recrute au poste de AI Engineer - Internship. Voir l'offre https://www.linkedin.com/comm/jobs/view/1 Candidature simplifiée"}, {});
+    assert.strictEqual(r.decision, "IGNORE", r.niveau + " " + r.score + " " + r.motifs.join(" ; "));
+});
 test("source structurée reconnue par le domaine d'envoi", () => {
     const s = g("sourceStructuree_");
     assert.strictEqual(s("LinkedIn <jobalerts-noreply@linkedin.com>"), "LinkedIn");
@@ -1169,7 +1241,7 @@ test("Offres : doublon (même lien déjà dans l'onglet) écarté AVANT l'IA", (
     const S = contexteSimule({
         parThread: {n: [msg("n1", NEWSLETTER_SIM)]},
         reglages: {SOURCES_NEWSLETTERS: ["ecole-exemple.fr"]},
-        offresExistantes: [{lien: "https://carrieres.ecole-exemple.fr/o/1?utm=x"}, {lien: "https://carrieres.ecole-exemple.fr/o/3"}],
+        offresExistantes: [{lien: "https://carrieres.ecole-exemple.fr/o/1?utm_source=alerte&utm_medium=email"}, {lien: "https://carrieres.ecole-exemple.fr/o/3"}],
         ia: () => { throw new Error("l'IA ne devrait pas être appelée"); }
     });
     const stats = vm.runInContext("pipelineOffres_()", S);

@@ -28,16 +28,32 @@ const JT_SYNONYMES_CONTRAT = {
 };
 
 /** Libellés de liens sans contenu (« Voir l'offre », « Apply »). */
-const JT_LIBELLES_LIEN = /^(voir (l'|cette |les )?offres?|voir le poste|view (job|details|all jobs)|see (job|more|all jobs)|apply( now)?|postuler( maintenant)?|candidater|en savoir plus|learn more|decouvrir|découvrir|details?|détails?|ici|here|>+|→|»)[\s:.!]*$/i;
+/** Libellés de liens sans contenu (« Voir l'offre d'emploi : », « Apply »). Testés après normalisation des apostrophes. */
+const JT_LIBELLES_LIEN = /^(voir (l'|cette |les )?offres?( d'emplois?)?|voir le poste|voir (plus d'offres|toutes les offres).*|view (job|details|all jobs)|see (job|more|all jobs)( jobs)?|see more jobs|apply( now)?|postuler( maintenant)?|candidater|en savoir plus|learn more|decouvrir|découvrir|details?|détails?|ici|here|>+|→|»)[\s:.!]*$/i;
+
+/** Ligne de séparation entre deux offres (« ------- », « _____ »). */
+const JT_SEPARATEUR = /^[\s\-_=–—*·•.~]{5,}$/;
+
+/** Blocs qui ne sont pas des offres (création d'alerte, « offres similaires », « voir plus »). */
+const JT_BLOCS_SANS_OFFRE = /(create (a )?job alerts?|cr[ée]er une alerte|similar jobs|see more jobs|voir plus d'offres|voir toutes les offres|offres similaires|jobs you may (also )?like)/i;
+
+/** Lignes sans information dans un bloc d'alerte (badges, ancienneté, salaire estimé…). */
+const JT_LIGNES_BRUIT = /^(nouveau|nouvelle|new|promu\(?e?\)?|promoted|sponsoris[ée]e?|actively recruiting|recrutement actif|recrute activement|candidature simplifi[ée]e|easy apply|il y a .*|\d+ ?(h|j|d|jours?|heures?|days?|hours?)( ago)?\+?|\d+ (jours?|heures?|days?|hours?) ago|publi[ée] .*|be an early applicant|.*candidats?|.*applicants?|.*anciens? [ée]l[èe]ves?.*|.*alumni.*|.*relations? travaillent.*|.*\(glassdoor est\.?\).*|[£€$]\s?\d.*|\d[\d\s.,]*\s?k?\s?[£€$].*)$/i;
 
 /** Liens qui ne sont jamais une offre. */
-const JT_LIENS_EXCLUS = /(unsubscribe|desinscri|désinscri|desabonn|désabonn|opt-?out|preferences|préférences|privacy|confidentialit|mentions-legales|\/legal|\/cgu|\/terms|\/help|\/aide|\/support|\/settings|parametres|facebook\.com|twitter\.com|\/\/x\.com|instagram\.com|youtube\.com|tiktok\.com|apps\.apple\.com|play\.google\.com|\.(png|jpe?g|gif|svg|webp)(\?|$)|^mailto:|^tel:|\/(feed|blog|login|signin|sign-in|account|mynetwork|notifications|messaging|search|recherche)(\/|\?|$)|linkedin\.com\/(comm\/)?in\/)/i;
+const JT_LIENS_EXCLUS = /(unsubscribe|desinscri|désinscri|desabonn|désabonn|opt-?out|preferences|préférences|privacy|confidentialit|mentions-legales|\/legal|\/cgu|\/terms|\/help|\/aide|\/support|settings|parametres|srch_|rjtredirect|facebook\.com|twitter\.com|\/\/x\.com|instagram\.com|youtube\.com|tiktok\.com|apps\.apple\.com|play\.google\.com|\.(png|jpe?g|gif|svg|webp)(\?|$)|^mailto:|^tel:|\/(feed|blog|login|signin|sign-in|account|mynetwork|notifications|messaging|search|recherche)(\/|\?|$)|linkedin\.com\/(comm\/)?in\/)/i;
 
 /** Sources avec parseur dédié (domaine d'envoi -> nom). */
 const JT_SOURCES_STRUCTUREES = {
     "linkedin.com": "LinkedIn", "indeed.com": "Indeed", "indeedemail.com": "Indeed",
-    "welcometothejungle.com": "Welcome to the Jungle", "wttj.co": "Welcome to the Jungle", "hellowork.com": "HelloWork"
+    "welcometothejungle.com": "Welcome to the Jungle", "wttj.co": "Welcome to the Jungle", "hellowork.com": "HelloWork",
+    "glassdoor.com": "Glassdoor"
 };
+
+/** Libellé générique (« Voir l’offre d’emploi : ») ? Apostrophes typographiques normalisées. */
+function libelleGenerique_(t) {
+    return JT_LIBELLES_LIEN.test(String(t || "").replace(/[’‘`]/g, "'").trim());
+}
 
 /* ---------------------------------------------------------------------------
  * PARTIE PURE (testée dans Node)
@@ -50,14 +66,19 @@ function sourceStructuree_(de) {
     return cle ? JT_SOURCES_STRUCTUREES[cle] : null;
 }
 
-/** Lien canonique pour le dédoublonnage (hôte + chemin + identifiant d'offre éventuel). */
+/** Paramètres d'URL de suivi (ignorés pour reconnaître une même offre). */
+const JT_PARAMS_SUIVI = /^(utm_.*|trk.*|tracking.*|ref|refid|refId|src|source|campaign|cmp|mc_.*|e|eid|lipi|midtoken|midsig|otptoken|from|ao|s|t)$/i;
+
+/** Lien canonique pour le dédoublonnage : hôte + chemin + paramètres hors suivi (triés). */
 function canonLien_(url) {
     const m = /^https?:\/\/([^/?#]+)([^?#]*)(\?[^#]*)?/i.exec(String(url || "").trim());
     if (!m) return String(url || "").trim().toLowerCase();
     const hote = m[1].toLowerCase().replace(/^www\./, "");
     const chemin = m[2].replace(/\/+$/, "");
-    const id = /[?&](jk|jobid|job_id|currentjobid|offerid|id)=([^&]+)/i.exec(m[3] || "");
-    return hote + chemin + (id ? "?" + id[1].toLowerCase() + "=" + id[2] : "");
+    const params = (m[3] || "").replace(/^\?/, "").split("&").filter(Boolean)
+        .filter(p => !JT_PARAMS_SUIVI.test(decodeURIComponent(p.split("=")[0] || "")))
+        .sort();
+    return hote + chemin + (params.length ? "?" + params.join("&") : "");
 }
 
 /** Le lien peut-il être une offre ? */
@@ -72,7 +93,7 @@ function lienOffrePlausible_(url) {
 
 /** Coupe le pied de mail d'une alerte (désinscription, « vous recevez cet e-mail… »). */
 function couperPiedAlerte_(t) {
-    const m = /\n[^\n]*(se desinscrire|se désinscrire|unsubscribe|vous recevez cet e-?mail|you are receiving|you received this|this email was (intended|sent)|gérer (vos|mes) alertes|manage (your )?alerts)/i.exec(t);
+    const m = /\n[^\n]*(se desinscrire|se désinscrire|unsubscribe|vous recevez cet e-?mail|you are receiving|you received this|this email was (intended|sent)|g[ée]r(er|ez) (vos|mes|tes) alertes|manage (your )?alerts|voir toutes les offres d.emploi sur linkedin)/i.exec(t);
     return m ? t.substring(0, m.index) : t;
 }
 
@@ -85,18 +106,20 @@ function couperPiedAlerte_(t) {
  *  - plusieurs liens vers la même offre à la suite : un seul bloc
  */
 function decouperBlocs_(texte) {
-    const lignes = compacter_(couperPiedAlerte_(String(texte || ""))).split("\n").map(l => l.trim()).filter(Boolean);
+    // Les lignes vides sont gardées : elles séparent souvent l'en-tête de l'alerte de la première offre.
+    const lignes = compacter_(couperPiedAlerte_(String(texte || ""))).split("\n").map(l => l.trim());
     const reUrl = /https?:\/\/[^\s<>"'()\[\]]+/gi;
     const infos = lignes.map(l => {
         const urls = (l.match(reUrl) || []).map(u => u.replace(/[.,;:!?]+$/, ""));
         const offre = urls.find(lienOffrePlausible_) || null;
         const sansUrl = l.replace(reUrl, " ").replace(/\[\s*\]|\(\s*\)|<\s*>/g, " ").replace(/\s+/g, " ").trim();
-        return {texte: sansUrl, lien: offre};
+        return {texte: sansUrl, lien: offre, separateur: !offre && JT_SEPARATEUR.test(l), vide: !l};
     });
-    const consommee = infos.map(() => false);
+    // Une ligne de séparation n'appartient à aucun bloc et arrête la recherche des lignes d'une offre.
+    const consommee = infos.map(x => x.separateur);
     const blocs = [];
     const ajouterLigne = (bloc, t) => {
-        if (t && !JT_LIBELLES_LIEN.test(t) && bloc.lignes.indexOf(t) === -1) bloc.lignes.push(t);
+        if (t && !libelleGenerique_(t) && bloc.lignes.indexOf(t) === -1) bloc.lignes.push(t);
     };
     for (let i = 0; i < infos.length; i++) {
         const info = infos[i];
@@ -106,25 +129,35 @@ function decouperBlocs_(texte) {
         if (precedent && precedent.canon === canon) {
             // Même offre : on rattache les lignes intermédiaires et le libellé.
             for (let k = precedent.fin + 1; k <= i; k++) {
-                if (!consommee[k]) ajouterLigne(precedent, infos[k].texte);
+                if (!consommee[k] && !infos[k].vide) ajouterLigne(precedent, infos[k].texte);
                 consommee[k] = true;
             }
             precedent.fin = i;
             continue;
         }
-        const bloc = {lien: info.lien, canon: canon, lignes: [], fin: i};
+        const bloc = {lien: info.lien, canon: canon, lignes: [], fin: i, sens: "avant"};
         consommee[i] = true;
         const libelle = info.texte;
-        if (!libelle || JT_LIBELLES_LIEN.test(libelle) || libelle.length < 4) {
+        if (!libelle || libelleGenerique_(libelle) || libelle.length < 4) {
+            // Lien « Voir l'offre » : l'offre est dans les lignes AVANT (jusqu'au séparateur ou à l'offre précédente).
             const avant = [];
-            for (let k = i - 1; k >= 0 && avant.length < 3 && !consommee[k] && !infos[k].lien; k--) {
+            for (let k = i - 1; k >= 0 && avant.length < 7 && !consommee[k] && !infos[k].lien; k--) {
+                if (infos[k].vide) {
+                    if (avant.length >= 2) break; // ligne vide après au moins 2 lignes : début de l'offre atteint
+                    continue;
+                }
                 avant.unshift(infos[k].texte);
                 consommee[k] = true;
             }
             avant.forEach(t => ajouterLigne(bloc, t));
         } else {
+            bloc.sens = "apres";
             ajouterLigne(bloc, libelle);
-            for (let k = i + 1; k < infos.length && bloc.lignes.length < 4 && !infos[k].lien; k++) {
+            for (let k = i + 1; k < infos.length && bloc.lignes.length < 4 && !infos[k].lien && !infos[k].separateur; k++) {
+                if (infos[k].vide) {
+                    if (bloc.lignes.length >= 2) break;
+                    continue;
+                }
                 // Ligne suivie d'un lien générique vers la même offre : elle sera prise par la fusion.
                 ajouterLigne(bloc, infos[k].texte);
                 consommee[k] = true;
@@ -134,8 +167,8 @@ function decouperBlocs_(texte) {
         blocs.push(bloc);
     }
     return blocs
-        .map(b => ({lien: b.lien, lignes: b.lignes, texte: b.lignes.join("\n").substring(0, JT_TAILLE_BLOC)}))
-        .filter(b => b.texte.replace(/\s/g, "").length >= 8)
+        .map(b => ({lien: b.lien, lignes: b.lignes, sens: b.sens, texte: b.lignes.join("\n").substring(0, JT_TAILLE_BLOC)}))
+        .filter(b => b.texte.replace(/\s/g, "").length >= 8 && !JT_BLOCS_SANS_OFFRE.test(b.texte))
         .slice(0, JT_MAX_BLOCS_PAR_MAIL);
 }
 
@@ -145,22 +178,37 @@ function ressembleLieu_(l) {
 }
 
 /**
- * Parseur des alertes structurées : 2 à 4 lignes courtes -> {poste, entreprise, lieu}, sinon null.
- *  « Chargée de communication » / « Acme » / « Paris, Île-de-France »
- *  « Stage Marketing H/F » / « Acme - Lyon (69) »
+ * Parseur des alertes structurées -> {poste, entreprise, lieu}, sinon null.
+ *  LinkedIn / Indeed / WTTJ / HelloWork : « Titre » / « Entreprise » / « Lieu » (ou « Entreprise - Lieu »)
+ *  Glassdoor : « Entreprise 4,1 ★ » / « Titre » / « Lieu » (l'étoile repère l'entreprise)
+ * Les lignes de bruit (badges, ancienneté, salaire estimé) sont ignorées. Pour un bloc construit à partir
+ * des lignes AVANT le lien, seules les 3 dernières comptent (les plus proches du lien).
  */
 function parserBlocStructure_(bloc) {
-    const l = bloc.lignes.filter(x => !/^(nouveau|new|promu|promoted|actively recruiting|recrute activement|candidature simplifi[ée]e|easy apply|il y a .*|\d+ (jours?|heures?|days?|hours?) ago|publi[ée] .*|be an early applicant|.*candidats?$|.*applicants?$)$/i.test(x));
-    if (l.length < 2 || l.length > 4 || l.some(x => x.length > 90)) return null;
-    const poste = nettoyerPoste_(l[0]);
-    if (!poste || poste.split(" ").length > 14) return null;
-    let entreprise = l[1];
-    let lieu = l[2] || "";
-    const sep = /\s+[-–·|•]\s+/.exec(l[1]);
-    if (sep) {
-        entreprise = l[1].substring(0, sep.index);
-        lieu = l[1].substring(sep.index + sep[0].length);
+    let l = bloc.lignes.filter(x => !JT_LIGNES_BRUIT.test(String(x).trim()));
+    const iEtoile = l.findIndex(x => /\d([.,]\d)?\s*★\s*$/.test(x));
+    let poste;
+    let entreprise;
+    let lieu = "";
+    if (iEtoile !== -1) {
+        entreprise = l[iEtoile].replace(/\s*\d([.,]\d)?\s*★\s*$/, "");
+        poste = l[iEtoile + 1];
+        lieu = l[iEtoile + 2] && ressembleLieu_(l[iEtoile + 2]) ? l[iEtoile + 2] : "";
+    } else {
+        if (bloc.sens === "avant" && l.length > 3) l = l.slice(-3);
+        if (l.length < 2 || l.length > 4) return null;
+        poste = l[0];
+        entreprise = l[1];
+        lieu = l[2] || "";
+        const sep = /\s+[-–·|•]\s+/.exec(l[1]);
+        if (sep) {
+            entreprise = l[1].substring(0, sep.index);
+            lieu = l[1].substring(sep.index + sep[0].length);
+        }
     }
+    if (!poste || !entreprise || poste.length > 90 || entreprise.length > 90) return null;
+    poste = nettoyerPoste_(poste);
+    if (!poste || poste.split(" ").length > 14) return null;
     entreprise = nettoyerEntreprise_(entreprise);
     if (!entreprise || ressembleLieu_(entreprise)) return null;
     if (lieu && !ressembleLieu_(lieu) && lieu.length > 50) lieu = "";

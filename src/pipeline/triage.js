@@ -154,7 +154,11 @@ const JT_NOTIFICATIONS = {
         /alerte(s)? (emploi|e-?mail)/,
         /job alert/,
         /\bwebinai?re?\b/,
-        /\b(inscris.toi|inscrivez.vous|register now|save your seat)\b/
+        /\b(inscris.toi|inscrivez.vous|register now|save your seat)\b/,
+        // Recommandations d'offres (« NTT DATA recrute au poste de AI Engineer », « Acme is hiring »)
+        /\brecrute (au|pour le) poste\b/,
+        /\bis hiring\b/,
+        /\b(pourrai(en)?t vous interesser|you might be interested|recommended for you|recommandee?s? pour (vous|toi))\b/
     ]
 };
 
