@@ -244,13 +244,14 @@ function lireIdsTestOffres_() {
 }
 
 /**
- * Pipeline Offres. Renvoie le bilan.
+ * Pipeline Offres. options : {budget} (budget temps partagé). Renvoie le bilan.
  */
-function pipelineOffres_() {
+function pipelineOffres_(options) {
+    const opts = options || {};
     const nom = "pipelineOffres";
     const r = reglages_();
     const dryRun = r.DRY_RUN;
-    const budget = creerBudget_(JT_BUDGET_MS);
+    const budget = opts.budget || creerBudget_(JT_BUDGET_MS);
     const debutEpoch = Math.floor(Date.now() / 1000);
     const ctx = contexteTri_();
     const apres = lireCurseur_(JT_CURSEUR_OFFRES) - JT_RECOUVREMENT_CURSEUR_S;

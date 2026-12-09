@@ -220,6 +220,77 @@ function verifierPrerequisScan_() {
 }
 
 /* ---------------------------------------------------------------------------
+ * RÉGLAGES MODIFIABLES DEPUIS L'APP
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Réglages que l'écran Réglages peut modifier, avec leurs contraintes.
+ * Absents ici (donc refusés) : RODAGE_DEBUT (géré par l'app) et les clés du guide (apiEnregistrerGuide).
+ */
+const JT_REGLAGES_EDITABLES = {
+    PRENOM: {libelle: "Prénom", max: 60},
+    EMAIL_RAPPEL: {libelle: "Adresse des rappels", email: true},
+    THEME: {libelle: "Thème", valeurs: ["CLASSIQUE", "ROSE", "LAVANDE"]},
+    MODE_SOMBRE: {libelle: "Mode sombre"},
+    RAPPEL_ACTIF: {libelle: "Rappel quotidien"},
+    RAPPEL_HEURE: {libelle: "Heure du rappel", min: 0, max: 23},
+    RAPPEL_WEEKEND: {libelle: "Rappel le week-end"},
+    OBJECTIF_JOUR: {libelle: "Objectif du jour", min: 0, max: 20},
+    RELANCE_JOURS: {libelle: "Délai avant relance", min: 3, max: 60},
+    SCAN_PAR_JOUR: {libelle: "Analyses par jour", min: 1, max: 4},
+    TYPES_CONTRAT: {libelle: "Types de contrat", valeurs: ["STAGE", "ALTERNANCE", "CDI", "CDD", "JOB", "AUTRE"]}, // = JT_ENUMS.TYPE_CONTRAT
+    DOMAINES: {libelle: "Domaines", max: 100},
+    VILLES: {libelle: "Villes", max: 100},
+    SOURCES_NEWSLETTERS: {libelle: "Alertes emploi suivies", max: 200},
+    DOMAINES_IGNORES: {libelle: "Expéditeurs ignorés", max: 200},
+    ARCHIVER_NEWSLETTERS: {libelle: "Archiver les alertes lues"},
+    MODELE_SUIVI: {libelle: "Modèle IA (suivi)", modele: true},
+    MODELE_SOURCING: {libelle: "Modèle IA (offres)", modele: true},
+    RPM_MAX: {libelle: "Appels IA par minute", min: 1, max: 30},
+    APPELS_IA_MAX_JOUR: {libelle: "Appels IA par jour", min: 1, max: 500},
+    LOT_ATTENTE_MAX_H: {libelle: "Attente max d'un petit lot (h)", min: 0, max: 48},
+    DRY_RUN: {libelle: "Mode test"}
+};
+
+/**
+ * Valide des réglages saisis dans l'app (pure). Lève une erreur lisible au premier champ invalide.
+ * Renvoie {cle: valeur propre} prêt pour setReglages_.
+ */
+function validerReglagesSaisis_(obj) {
+    const res = {};
+    Object.keys(obj || {}).forEach(cle => {
+        const regle = JT_REGLAGES_EDITABLES[cle];
+        if (!regle) throw new Error(`Ce réglage ne peut pas être modifié ici : ${cle}`);
+        const type = JT_REGLAGES_DEFAUT[cle][0];
+        let v = obj[cle];
+        const err = m => new Error(`${regle.libelle} : ${m}`);
+        if (type === "bool") {
+            v = v === true || String(v).toLowerCase() === "true";
+        } else if (type === "entier") {
+            const n = Number(v);
+            if (!Number.isInteger(n)) throw err("nombre entier attendu.");
+            if (n < regle.min || n > regle.max) throw err(`entre ${regle.min} et ${regle.max}.`);
+            v = n;
+        } else if (type === "liste") {
+            v = decouperListe_(v).map(x => x.substring(0, regle.max || 100)).slice(0, 50);
+            if (regle.valeurs) {
+                v = v.map(x => x.toUpperCase());
+                const inconnue = v.find(x => regle.valeurs.indexOf(x) === -1);
+                if (inconnue) throw err(`valeur inconnue « ${inconnue} ».`);
+            }
+        } else {
+            v = v === null || v === undefined ? "" : String(v).trim();
+            if (regle.max && v.length > regle.max) throw err(`${regle.max} caractères maximum.`);
+            if (regle.valeurs && regle.valeurs.indexOf(v) === -1) throw err(`valeur inconnue « ${v} ».`);
+            if (regle.email && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw err("adresse e-mail invalide.");
+            if (regle.modele && !/^[a-z0-9][a-z0-9.\-]{2,60}$/i.test(v)) throw err("nom de modèle invalide (ex. gemini-2.5-flash-lite).");
+        }
+        res[cle] = v;
+    });
+    return res;
+}
+
+/* ---------------------------------------------------------------------------
  * PÉRIODE DE RODAGE
  * Les 7 premiers jours d'un nouvel utilisateur : DRY_RUN actif, chaque scan remplit l'onglet
  * Echantillons (rien dans Candidatures / A_valider, aucun label). À la fin, l'app rappelle

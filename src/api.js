@@ -1,0 +1,287 @@
+/**
+ * API DE L'APP — fonctions appelées par le front via google.script.run (section 7).
+ *
+ * Toutes passent par api_() (Code.js) : contrôle d'accès, espace présent, migration, try/catch,
+ * retour {ok, data} ou {ok:false, code, erreur}, log en cas d'erreur.
+ * Les dates partent en chaînes ISO (objetPublic_) : google.script.run ne transmet pas les objets Date.
+ * La clé Gemini n'est JAMAIS renvoyée (seulement aCleGemini).
+ * Les fonctions d'onboarding (apiEtat, apiCreerEspace…) sont dans Code.js.
+ */
+
+/* ---------------------------------------------------------------------------
+ * ACCUEIL
+ * ------------------------------------------------------------------------- */
+
+/** KPI, à valider, nouvelles offres, actions (entretiens à venir, relances), dernier scan, quota IA, rodage. */
+function apiAccueil() {
+    return api_("apiAccueil", () => {
+        const r = reglages_();
+        const res = calculerAccueil_(
+            lireTable_("Candidatures").lignes, lireTable_("A_valider").lignes, lireTable_("Offres").lignes, r, new Date()
+        );
+        const dernier = parseInt(propUtilisateur_(JT_CURSEUR_SUIVI) || "0", 10);
+        res.dernierScan = dernier ? new Date(dernier * 1000).toISOString() : null;
+        res.automatisationActive = automatisationActive_();
+        res.ia = etatIA_();
+        res.rodage = etatRodage_();
+        res.prenom = r.PRENOM;
+        return res;
+    });
+}
+
+/* ---------------------------------------------------------------------------
+ * CANDIDATURES
+ * ------------------------------------------------------------------------- */
+
+/** Liste filtrée {statut, recherche}, triée par dernière activité. */
+function apiListerCandidatures(filtre) {
+    return api_("apiListerCandidatures", () => {
+        const r = reglages_();
+        const maintenant = new Date();
+        return listerCandidatures_(filtre || {}).map(c => {
+            const o = objetPublic_(c);
+            delete o.historique;
+            o.joursSansNouvelles = joursSansNouvelles_(c, maintenant, r.RELANCE_JOURS);
+            return o;
+        });
+    });
+}
+
+/** Détail d'une candidature + historique (plus récent d'abord) + propositions en attente qui la concernent. */
+function apiCandidature(id) {
+    return api_("apiCandidature", () => {
+        const c = trouverParId_("Candidatures", id);
+        if (!c) throw new Error("Candidature introuvable.");
+        const o = objetPublic_(c);
+        o.historique = (Array.isArray(c.historique) ? c.historique.slice() : [])
+            .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+        o.joursSansNouvelles = joursSansNouvelles_(c, new Date(), reglage_("RELANCE_JOURS"));
+        o.propositionsEnAttente = listerPropositions_("EN_ATTENTE")
+            .filter(p => p.candidature_id === id || (p.candidats || []).some(x => x.id === id))
+            .map(objetPublic_);
+        return o;
+    });
+}
+
+/** Création (sans id) ou modification (avec id). Champs validés côté serveur. */
+function apiEnregistrerCandidature(obj) {
+    return api_("apiEnregistrerCandidature", () => {
+        const o = obj || {};
+        const c = o.id ? modifierCandidature_(o.id, o) : creerCandidature_(o, {source: "MANUEL"});
+        return objetPublic_(c);
+    });
+}
+
+/** Changement de statut + événement dans l'historique. */
+function apiChangerStatut(id, statut, note) {
+    return api_("apiChangerStatut", () => objetPublic_(changerStatut_(id, statut, note)));
+}
+
+/** « Relance envoyée » : événement + date de dernière activité. */
+function apiNoterRelance(id) {
+    return api_("apiNoterRelance", () => objetPublic_(noterRelance_(id)));
+}
+
+/** « Supprimer » = statut ABANDON. Aucune donnée n'est effacée. */
+function apiSupprimerCandidature(id) {
+    return api_("apiSupprimerCandidature", () => objetPublic_(abandonnerCandidature_(id)));
+}
+
+/* ---------------------------------------------------------------------------
+ * À VALIDER
+ * ------------------------------------------------------------------------- */
+
+/** Cartes « À valider » (plus récentes d'abord), avec les candidatures possibles. */
+function apiListerPropositions() {
+    return api_("apiListerPropositions", () => listerPropositions_("EN_ATTENTE").map(p => {
+        const o = objetPublic_(p);
+        o.libelle = JT_LIBELLES_CATEGORIE[p.categorie] || p.categorie;
+        o.faibleConfiance = typeof p.confiance === "number" && p.confiance < 0.7;
+        o.choixRequis = !p.candidature_id && p.type !== "NOUVELLE";
+        return o;
+    }));
+}
+
+/**
+ * Valide une proposition.
+ * corrections : champs corrigés sur la carte ; candidatureIdChoisie : id, « NOUVELLE », ou vide (= celle proposée).
+ * Renvoie {candidature, agenda}. agenda.ok = false -> message à afficher (la validation est faite quand même).
+ */
+function apiValiderProposition(id, corrections, candidatureIdChoisie) {
+    return api_("apiValiderProposition", () => {
+        const res = appliquerProposition_(id, corrections, candidatureIdChoisie);
+        return {candidature: objetPublic_(res.candidature), agenda: res.agenda};
+    });
+}
+
+function apiIgnorerProposition(id) {
+    return api_("apiIgnorerProposition", () => objetPublic_(marquerProposition_(id, "IGNOREE")));
+}
+
+/* ---------------------------------------------------------------------------
+ * OFFRES
+ * ------------------------------------------------------------------------- */
+
+function apiListerOffres(etat) {
+    return api_("apiListerOffres", () => {
+        const e = etat || "NOUVELLE";
+        if (JT_ENUMS.ETAT_OFFRE.indexOf(e) === -1) throw new Error(`État inconnu : ${e}`);
+        return listerOffres_(e).map(objetPublic_);
+    });
+}
+
+/** NOUVELLE / GARDEE / IGNOREE. GARDEE crée une candidature A_POSTULER (une seule fois). */
+function apiChangerEtatOffre(id, etat) {
+    return api_("apiChangerEtatOffre", () => {
+        const res = changerEtatOffre_(id, etat);
+        return {offre: objetPublic_(res.offre), candidature: res.candidature ? objetPublic_(res.candidature) : null};
+    });
+}
+
+/* ---------------------------------------------------------------------------
+ * GUIDE
+ * ------------------------------------------------------------------------- */
+
+/** Étapes de la checklist « Premiers pas » (les autres clés sont refusées). */
+const JT_CHECKLIST_ETAPES = ["PREMIERE_CANDIDATURE", "PROPOSITION_VALIDEE", "OFFRE_GARDEE", "STATUT_CHANGE", "THEME_CHOISI", "ECRAN_ACCUEIL"];
+
+function apiGuide() {
+    return api_("apiGuide", () => {
+        const r = reglages_();
+        return {
+            visiteFaite: r.GUIDE_VISITE_FAITE,
+            astucesVues: r.ASTUCES_VUES,
+            checklist: r.CHECKLIST || {},
+            checklistMasquee: r.CHECKLIST_MASQUEE,
+            etapesChecklist: JT_CHECKLIST_ETAPES
+        };
+    });
+}
+
+/** etat : {visiteFaite?, astucesVues? (liste), checklist? ({ETAPE: true}), checklistMasquee?} — fusionné avec l'existant. */
+function apiEnregistrerGuide(etat) {
+    return api_("apiEnregistrerGuide", () => {
+        const e = etat || {};
+        const maj = {};
+        if (e.visiteFaite !== undefined) maj.GUIDE_VISITE_FAITE = !!e.visiteFaite;
+        if (e.checklistMasquee !== undefined) maj.CHECKLIST_MASQUEE = !!e.checklistMasquee;
+        if (e.astucesVues !== undefined) {
+            const ids = decouperListe_(reglage_("ASTUCES_VUES").concat(decouperListe_(e.astucesVues)))
+                .filter(x => /^[a-z0-9_-]{1,40}$/i.test(x)).slice(0, 100);
+            maj.ASTUCES_VUES = ids;
+        }
+        if (e.checklist !== undefined) {
+            const c = Object.assign({}, reglage_("CHECKLIST") || {});
+            Object.keys(e.checklist || {}).forEach(k => {
+                if (JT_CHECKLIST_ETAPES.indexOf(k) === -1) throw new Error(`Étape de checklist inconnue : ${k}`);
+                c[k] = !!e.checklist[k];
+            });
+            maj.CHECKLIST = c;
+        }
+        setReglages_(maj);
+        return true;
+    });
+}
+
+/* ---------------------------------------------------------------------------
+ * STATISTIQUES
+ * ------------------------------------------------------------------------- */
+
+function apiStats() {
+    return api_("apiStats", () => calculerStats_(lireTable_("Candidatures").lignes, new Date()));
+}
+
+/* ---------------------------------------------------------------------------
+ * RÉGLAGES
+ * ------------------------------------------------------------------------- */
+
+/** Tous les réglages + informations utiles à l'écran. Jamais la clé : seulement aCleGemini. */
+function apiReglages() {
+    return api_("apiReglages", () => {
+        const r = reglages_();
+        if (!r.EMAIL_RAPPEL) r.EMAIL_RAPPEL = utilisateurCourant_();
+        return {
+            reglages: r,
+            modifiables: Object.keys(JT_REGLAGES_EDITABLES),
+            aCleGemini: aCleGemini_(),
+            email: utilisateurCourant_(),
+            automatisationActive: automatisationActive_(),
+            urlFichier: sheetUtilisateur_().getUrl(),
+            ia: etatIA_(),
+            rodage: etatRodage_(),
+            lienDebug: debugActif_() ? ScriptApp.getService().getUrl() + "?page=debug" : ""
+        };
+    });
+}
+
+/**
+ * Enregistre des réglages ({cle: valeur}), validés un par un (message clair au premier invalide).
+ * Effets : SCAN_PAR_JOUR modifié -> planification réinstallée ; modèle IA modifié -> ancienne erreur effacée.
+ */
+function apiEnregistrerReglages(obj) {
+    return api_("apiEnregistrerReglages", () => {
+        const avant = reglages_();
+        const maj = validerReglagesSaisis_(obj);
+        setReglages_(maj);
+        const effets = [];
+        if (maj.SCAN_PAR_JOUR !== undefined && maj.SCAN_PAR_JOUR !== avant.SCAN_PAR_JOUR && automatisationActive_()) {
+            activerAutomatisation_(true);
+            effets.push("planification mise à jour");
+        }
+        if ((maj.MODELE_SUIVI && maj.MODELE_SUIVI !== avant.MODELE_SUIVI) || (maj.MODELE_SOURCING && maj.MODELE_SOURCING !== avant.MODELE_SOURCING)) {
+            memoriserErreurIA_(null);
+            effets.push("modèle IA changé");
+        }
+        return {reglages: reglages_(), effets: effets};
+    });
+}
+
+/* ---------------------------------------------------------------------------
+ * SCAN MANUEL
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Lance une analyse maintenant : "SUIVI", "OFFRES" ou "TOUT".
+ * Refus propre (message clair + log) si la clé Gemini ou les critères manquent, ou si une analyse tourne déjà.
+ * TOUT partage un seul budget de 4 min 30 : les offres passent au prochain passage s'il ne reste pas assez de temps.
+ */
+function apiLancerScan(type) {
+    return api_("apiLancerScan", () => {
+        const t = String(type || "TOUT").toUpperCase();
+        if (["SUIVI", "OFFRES", "TOUT"].indexOf(t) === -1) throw new Error(`Type d'analyse inconnu : ${t}`);
+        verifierPrerequisScan_();
+        const res = avecVerrouUtilisateur_("apiLancerScan", () => {
+            const budget = creerBudget_(JT_BUDGET_MS);
+            const bilan = {suivi: null, offres: null, offresReportees: false};
+            if (t !== "OFFRES") bilan.suivi = pipelineSuivi_({manuel: true, budget: budget});
+            if (t !== "SUIVI") {
+                if (budget.restant() > 60000) bilan.offres = pipelineOffres_({budget: budget});
+                else bilan.offresReportees = true;
+            }
+            bilan.message = resumeScan_(bilan);
+            return bilan;
+        }, 2000);
+        if (!res.ok) {
+            const e = new Error("Une analyse est déjà en cours. Réessaie dans quelques minutes.");
+            e.code = "OCCUPE";
+            throw e;
+        }
+        return res.data;
+    });
+}
+
+/** Phrase courte affichée après un scan manuel. */
+function resumeScan_(b) {
+    const morceaux = [];
+    if (b.suivi) {
+        const n = b.suivi.propositions;
+        morceaux.push(b.suivi.dryRun
+            ? `${b.suivi.vus} mail(s) analysé(s) en mode test`
+            : (n ? `${n} nouvelle(s) réponse(s) à valider` : "Aucune nouvelle réponse"));
+    }
+    if (b.offres) morceaux.push(b.offres.dryRun ? `${b.offres.ajoutees} offre(s) trouvée(s) en mode test` : `${b.offres.ajoutees} nouvelle(s) offre(s)`);
+    if (b.offresReportees) morceaux.push("les offres seront analysées au prochain passage");
+    if (b.suivi && b.suivi.arretIA) morceaux.push(messageErreurIA_(b.suivi.arretIA, reglage_("MODELE_SUIVI")));
+    else if (b.offres && b.offres.arretIA) morceaux.push(messageErreurIA_(b.offres.arretIA, reglage_("MODELE_SOURCING")));
+    return morceaux.join(" · ") + ".";
+}

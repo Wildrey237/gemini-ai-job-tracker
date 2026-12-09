@@ -109,19 +109,25 @@ function modifierCandidature_(id, champs) {
     Object.keys(propre).forEach(k => { c[k] = propre[k]; });
     const maintenant = new Date();
     if (propre.statut && propre.statut !== ancienStatut) {
-        ajouterEvenementMemoire_(c, "STATUT", `Statut : ${libelleStatut_(ancienStatut)} → ${libelleStatut_(propre.statut)}`);
+        if (propre.statut === "ENVOYEE" && !c.date_envoi) c.date_envoi = maintenant;
+        ajouterEvenementMemoire_(c, "STATUT", `Statut : ${libelleStatut_(ancienStatut)} → ${libelleStatut_(propre.statut)}`, null, {statut: propre.statut});
     }
     c.maj_le = maintenant;
     majObjets_("Candidatures", [c]);
     return c;
 }
 
-/** Ajoute un événement à l'historique (en mémoire, sans écrire). */
-function ajouterEvenementMemoire_(c, type, texte, threadId) {
+/**
+ * Ajoute un événement à l'historique (en mémoire, sans écrire).
+ * extra : champs supplémentaires de l'événement (ex. {statut: "REFUS"} pour les statistiques de réponse,
+ * {date: ISO} pour dater l'événement à la réception du mail plutôt qu'à la validation).
+ */
+function ajouterEvenementMemoire_(c, type, texte, threadId, extra) {
     const maintenant = new Date();
     const hist = Array.isArray(c.historique) ? c.historique : [];
     const evt = {date: maintenant.toISOString(), type: type, texte: texte};
     if (threadId) evt.thread_id = threadId;
+    if (extra) Object.keys(extra).forEach(k => { if (extra[k] !== undefined && extra[k] !== null && extra[k] !== "") evt[k] = extra[k]; });
     hist.push(evt);
     c.historique = hist;
     c.date_derniere_activite = maintenant;
@@ -147,9 +153,14 @@ function changerStatut_(id, statut, note) {
     if (statut === "ENVOYEE" && !c.date_envoi) c.date_envoi = new Date();
     let texte = `Statut : ${libelleStatut_(ancien)} → ${libelleStatut_(statut)}`;
     if (note) texte += ` — ${String(note).substring(0, 500)}`;
-    ajouterEvenementMemoire_(c, "STATUT", texte);
+    ajouterEvenementMemoire_(c, "STATUT", texte, null, {statut: statut});
     majObjets_("Candidatures", [c]);
     return c;
+}
+
+/** Note une relance envoyée (événement + date de dernière activité). */
+function noterRelance_(id) {
+    return ajouterEvenement_(id, "RELANCE", "Relance envoyée");
 }
 
 /** "Suppression" = abandon (aucune donnée n'est effacée). */

@@ -90,7 +90,30 @@ Autres cas :
 - **Aucune URL ne passe par l'IA** : les liens sont remplacés par `[L1]`, `[L2]`… et le code retrouve l'URL ; pour les offres, le lien vient toujours du bloc.
 - **Tests depuis l'éditeur** : `test_phase3_etat`, `test_phase3_gemini` (1 appel sur 3 mails fictifs), `test_phase3_modeleIntrouvable`, `test_phase3_suivi`, `test_phase3_offres`.
 
-## 6. Mode debug
+## 6. API de l'app (`google.script.run`)
+
+Toutes les fonctions renvoient `{ok: true, data}` ou `{ok: false, code, erreur}` (message lisible, à afficher tel quel). Dates en chaînes ISO. La clé Gemini n'est jamais renvoyée.
+
+| Fonction | Rôle |
+|---|---|
+| `apiEtat()` | autorisé, étape d'onboarding, espace, `ia` (quota, pause, erreur), `rodage` |
+| `apiAccueil()` | KPI, à valider, nouvelles offres, objectif du jour, entretiens à venir, relances, dernier scan, IA, rodage |
+| `apiListerCandidatures({statut, recherche})` / `apiCandidature(id)` | liste (avec `joursSansNouvelles`) / détail + historique + propositions liées |
+| `apiEnregistrerCandidature(obj)` | création (sans `id`) ou modification |
+| `apiChangerStatut(id, statut, note)` / `apiNoterRelance(id)` / `apiSupprimerCandidature(id)` | historique mis à jour ; « supprimer » = ABANDON |
+| `apiListerPropositions()` | cartes « À valider » (`choixRequis`, `faibleConfiance`, `candidats`) |
+| `apiValiderProposition(id, corrections, candidatureIdChoisie)` | `candidatureIdChoisie` : id, `"NOUVELLE"` ou vide (= candidature proposée). Code `CHOIX_REQUIS` si aucune candidature n'est désignée. Apprend conversation + expéditeur ; entretien daté → événement Agenda (`agenda.ok` / `agenda.message`) |
+| `apiIgnorerProposition(id)` | |
+| `apiListerOffres(etat)` / `apiChangerEtatOffre(id, etat)` | GARDEE crée une candidature À postuler (une seule fois) |
+| `apiGuide()` / `apiEnregistrerGuide(etat)` | visite, astuces vues, checklist (étapes fixes) |
+| `apiStats()` | envois des 12 dernières semaines, répartition, taux de réponse et d'entretien, délai moyen de première réponse |
+| `apiReglages()` / `apiEnregistrerReglages(obj)` | seuls les réglages de `JT_REGLAGES_EDITABLES` sont modifiables, validés un par un |
+| `apiLancerScan("SUIVI" \| "OFFRES" \| "TOUT")` | refus clair si clé ou critères manquants (`PREREQUIS_MANQUANTS`) ou analyse en cours (`OCCUPE`) ; renvoie un bilan + `message` |
+| `apiTerminerRodage()` / `apiDemarrerRodage()` | mode test / période de rodage |
+
+Tests depuis l'éditeur : `test_api_accueil`, `test_api_candidatures`, `test_api_propositions`, `test_api_entretienAgenda` (crée un vrai événement demain 10 h, à supprimer ensuite), `test_api_offres`, `test_api_stats`, `test_api_reglages`, `test_api_guide`, `test_api_scan`. Les données de test sont préfixées `[TEST]` et finissent en ABANDON / IGNOREE (jamais supprimées).
+
+## 7. Mode debug
 
 Une page technique (`?page=debug`) permet de tester l'onboarding et les appels serveur. Elle n'est servie qu'aux comptes ayant `DEBUG=true` dans **leurs** UserProperties :
 
@@ -99,7 +122,7 @@ Une page technique (`?page=debug`) permet de tester l'onboarding et les appels s
 
 Pour tous les autres utilisateurs, le paramètre `?page=debug` est ignoré.
 
-## 7. Tests
+## 8. Tests
 
 ```bash
 node tests/run-tests.js

@@ -1063,6 +1063,208 @@ test("Offres : quota atteint -> alerte non labellisée (reprise au passage suiva
 });
 
 
+/* --------------------------------------------------------------------------
+ * 15. Phase 4 : validation, agenda, tableau de bord, réglages
+ * ------------------------------------------------------------------------ */
+section("data/validation.js");
+const recuP4 = new Date(2026, 0, 5, 10, 0);
+const propBase = (x) => Object.assign({
+    id: "p1", type: "MISE_A_JOUR", categorie: "REFUS", candidature_id: "", entreprise: "Acme", poste: "Stage marketing", lieu: "",
+    date_evenement: "", heure_evenement: "", lien_offre: "", preuve: "nous ne donnerons pas suite", resume: "Refus",
+    expediteur: "RH <rh@acme.fr>", sujet: "Votre candidature", thread_id: "t1", recu_le: recuP4, etat: "EN_ATTENTE"
+}, x || {});
+test("plan : sans candidature choisie, une mise à jour exige un choix (jamais de rattachement au hasard)", () => {
+    assert.throws(() => g("planValidation_")(propBase(), {}, null, false, new Date()), /Choisis la candidature/);
+});
+test("plan : « nouvelle » crée une candidature au bon statut, datée à la réception, expéditeur appris", () => {
+    const plan = g("planValidation_")(propBase({categorie: "ENTRETIEN", date_evenement: "2026-01-12", heure_evenement: "14:30"}), {}, null, true, new Date());
+    assert.strictEqual(plan.action, "CREER");
+    assert.strictEqual(plan.champs.statut, "ENTRETIEN");
+    assert.strictEqual(plan.champs.date_envoi.getTime(), recuP4.getTime());
+    assert.strictEqual(plan.champs.prochaine_etape, "Entretien 12/01 14h30");
+    assert.strictEqual(plan.apprendre.expediteur, "acme.fr");
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(plan.agenda)), {date: "2026-01-12", heure: "14:30"});
+});
+test("plan : accusé de réception passe A_POSTULER en ENVOYEE mais ne fait jamais reculer", () => {
+    const p = g("planValidation_");
+    const ar = propBase({categorie: "ACCUSE_RECEPTION", type: "NOUVELLE"});
+    assert.strictEqual(p(ar, {}, {statut: "A_POSTULER"}, false, new Date()).maj.statut, "ENVOYEE");
+    assert.strictEqual(p(ar, {}, {statut: "ENTRETIEN", date_envoi: recuP4}, false, new Date()).maj.statut, undefined);
+});
+test("plan : refus sur une candidature existante, corrections prises en compte, champs vides complétés seulement", () => {
+    const plan = g("planValidation_")(propBase({lien_offre: "https://x.fr/o"}), {categorie: "OFFRE", lieu: "Lyon"}, {statut: "ENTRETIEN", lieu: "Paris", lien_offre: ""}, false, new Date());
+    assert.strictEqual(plan.maj.statut, "OFFRE");
+    assert.strictEqual(plan.maj.lieu, undefined, "le lieu existant n'est pas écrasé");
+    assert.strictEqual(plan.maj.lien_offre, "https://x.fr/o");
+    assert.strictEqual(plan.evenement.extra.statut, "OFFRE");
+});
+test("corrections : formats stricts et messages clairs", () => {
+    const n = g("nettoyerCorrections_");
+    assert.throws(() => n({date_evenement: "12/01/2026"}), /AAAA-MM-JJ/);
+    assert.throws(() => n({heure_evenement: "25:00"}), /HH:MM/);
+    assert.throws(() => n({lien_offre: "javascript:alert(1)"}), /http/);
+    assert.throws(() => n({categorie: "AUTRE"}), /Catégorie inconnue/);
+    assert.strictEqual(n({entreprise: "  Acme  ", inconnu: "x"}).entreprise, "Acme");
+    assert.strictEqual(n({inconnu: "x"}).inconnu, undefined);
+});
+test("NON_PERTINENT ne peut pas être validé", () => {
+    assert.throws(() => g("planValidation_")(propBase({categorie: "NON_PERTINENT"}), {}, null, true, new Date()), /ignore-le/);
+});
+
+section("agenda.js");
+test("événement : heure -> 1 h dans le fuseau ; sans heure -> journée entière ; passage de minuit", () => {
+    const e = g("evenementAgenda_");
+    const a = e({entreprise: "Acme", poste: "Stage", date: "2026-01-12", heure: "14:30", permalink: "https://mail/x"}, "Europe/Paris");
+    assert.strictEqual(a.start.dateTime, "2026-01-12T14:30:00");
+    assert.strictEqual(a.end.dateTime, "2026-01-12T15:30:00");
+    assert.strictEqual(a.start.timeZone, "Europe/Paris");
+    assert.ok(/Entretien – Acme \(Stage\)/.test(a.summary));
+    const b = e({entreprise: "Acme", date: "2026-01-31", heure: ""}, "Europe/Paris");
+    assert.strictEqual(b.start.date, "2026-01-31");
+    assert.strictEqual(b.end.date, "2026-02-01");
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(g("ajouterMinutes_")("2026-12-31", "23:30", 60))), {date: "2027-01-01", heure: "00:30"});
+});
+
+section("data/tableauBord.js");
+const nowP4 = new Date(2026, 2, 18, 12, 0); // mercredi 18 mars 2026
+const jAvant = n => new Date(nowP4.getTime() - n * 86400000);
+const candsP4 = [
+    {id: "a", statut: "ENVOYEE", entreprise: "A", date_envoi: jAvant(20), date_derniere_activite: jAvant(20), historique: []},
+    {id: "b", statut: "ENVOYEE", entreprise: "B", date_envoi: jAvant(3), date_derniere_activite: jAvant(3), historique: []},
+    {id: "c", statut: "REFUS", entreprise: "C", date_envoi: jAvant(10), historique: [{date: jAvant(6).toISOString(), type: "REFUS", statut: "REFUS"}]},
+    {id: "d", statut: "ENTRETIEN", entreprise: "D", date_envoi: jAvant(9), historique: [{date: jAvant(7).toISOString(), type: "STATUT", statut: "ENTRETIEN"}]},
+    {id: "e", statut: "A_POSTULER", entreprise: "E", historique: []},
+    {id: "f", statut: "ENVOYEE", entreprise: "F", date_envoi: new Date(2026, 2, 18, 9), date_derniere_activite: new Date(2026, 2, 18, 9), historique: []},
+    {id: "z", statut: "ABANDON", entreprise: "Z", historique: []}
+];
+const propsP4 = [
+    {id: "p1", etat: "EN_ATTENTE", categorie: "REFUS"},
+    {id: "p2", etat: "VALIDEE", categorie: "ENTRETIEN", candidature_id: "d", date_evenement: "2026-03-20", heure_evenement: "10:00"},
+    {id: "p3", etat: "VALIDEE", categorie: "ENTRETIEN", candidature_id: "c", date_evenement: "2026-03-25"},
+    {id: "p4", etat: "VALIDEE", categorie: "ENTRETIEN", candidature_id: "d", date_evenement: "2026-03-01"},
+    {id: "p5", etat: "VALIDEE", categorie: "ACCUSE_RECEPTION", candidature_id: "f", traite_le: new Date(2026, 2, 18, 11)}
+];
+const offresP4 = [{etat: "NOUVELLE", pertinence: "FORTE"}, {etat: "NOUVELLE", pertinence: "MOYENNE"}, {etat: "GARDEE", pertinence: "FORTE"}];
+test("accueil : KPI, à valider, offres, objectif du jour sans double compte", () => {
+    const a = g("calculerAccueil_")(candsP4, propsP4, offresP4, {OBJECTIF_JOUR: 2, RELANCE_JOURS: 14}, nowP4);
+    assert.strictEqual(a.kpi.total, 6, "ABANDON exclu");
+    assert.strictEqual(a.kpi.envoyees, 3);
+    assert.strictEqual(a.aValider, 1);
+    assert.strictEqual(a.nouvellesOffres, 2);
+    assert.strictEqual(a.offresFortes, 1);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(a.objectifJour)), {fait: 1, objectif: 2});
+});
+test("accueil : entretiens à venir (passés et candidatures refusées exclus), relances après 14 jours", () => {
+    const a = g("calculerAccueil_")(candsP4, propsP4, offresP4, {OBJECTIF_JOUR: 2, RELANCE_JOURS: 14}, nowP4);
+    assert.deepStrictEqual(a.entretiensAVenir.map(x => x.date), ["2026-03-20"]);
+    assert.strictEqual(a.entretiensAVenir[0].entreprise, "D");
+    assert.deepStrictEqual(a.relances.map(x => x.id), ["a"]);
+    assert.strictEqual(a.relances[0].jours, 20);
+});
+test("stats : 12 semaines, répartition, taux de réponse et délai moyen de première réponse", () => {
+    const s = g("calculerStats_")(candsP4, nowP4);
+    assert.strictEqual(s.semaines.length, 12);
+    assert.strictEqual(s.semaines[11].debut, "2026-03-16");
+    assert.strictEqual(s.semaines[11].envois, 1, "seul f : b a été envoyée le dimanche 15, semaine précédente");
+    assert.strictEqual(s.semaines[10].envois, 2, "b (dim. 15) et d (lun. 9)");
+    assert.strictEqual(s.semaines.reduce((x, y) => x + y.envois, 0), 5);
+    assert.strictEqual(s.repartition.ENVOYEE, 3);
+    assert.strictEqual(s.envoyees, 5);
+    assert.strictEqual(s.repondues, 2);
+    assert.strictEqual(s.tauxReponse, 40);
+    assert.strictEqual(s.tauxEntretien, 20);
+    assert.strictEqual(s.delaiMoyenJours, 3, "(4 + 2) / 2");
+});
+
+section("config.js (réglages saisis dans l'app)");
+test("réglages : types, bornes, listes, refus des clés internes", () => {
+    const v = g("validerReglagesSaisis_");
+    const r = v({RAPPEL_HEURE: "18", MODE_SOMBRE: "true", TYPES_CONTRAT: "stage, alternance", DOMAINES: "marketing, Marketing, com", THEME: "ROSE"});
+    assert.strictEqual(r.RAPPEL_HEURE, 18);
+    assert.strictEqual(r.MODE_SOMBRE, true);
+    assert.deepStrictEqual(Array.from(r.TYPES_CONTRAT), ["STAGE", "ALTERNANCE"]);
+    assert.deepStrictEqual(Array.from(r.DOMAINES), ["marketing", "com"]);
+    assert.throws(() => v({RAPPEL_HEURE: 25}), /Heure du rappel : entre 0 et 23/);
+    assert.throws(() => v({THEME: "NOIR"}), /Thème/);
+    assert.throws(() => v({TYPES_CONTRAT: "stage, freelance"}), /FREELANCE/);
+    assert.throws(() => v({EMAIL_RAPPEL: "pas-une-adresse"}), /e-mail/);
+    assert.throws(() => v({MODELE_SUIVI: "gemini 2.5; drop"}), /modèle/);
+    assert.throws(() => v({RODAGE_DEBUT: "2026-01-01"}), /ne peut pas être modifié/);
+    assert.throws(() => v({GEMINI_KEY: "x"}), /ne peut pas être modifié/);
+    assert.strictEqual(v({LOT_ATTENTE_MAX_H: 24}).LOT_ATTENTE_MAX_H, 24);
+});
+test("tous les réglages modifiables existent dans JT_REGLAGES_DEFAUT", () => {
+    const def = g("JT_REGLAGES_DEFAUT");
+    Object.keys(g("JT_REGLAGES_EDITABLES")).forEach(k => assert.ok(def[k], k));
+});
+
+section("Simulation validation / offres (Sheet en mémoire)");
+function contexteDonnees(tables) {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    S.tables = tables;
+    S.agendaAppels = [];
+    vm.runInContext(`
+        let _uuid = 0;
+        Utilities = {getUuid: () => "uuid-" + (++_uuid)};
+        lireTable_ = nom => ({lignes: tables[nom]});
+        ajouterObjets_ = (nom, objs) => { objs.forEach(o => { o._ligne = tables[nom].length + 2; tables[nom].push(o); }); return objs; };
+        majObjets_ = () => {};
+        trouverParId_ = (nom, id) => tables[nom].find(o => o.id === id) || null;
+        creerEvenementAgenda_ = e => { agendaAppels.push(e); return {ok: true, lien: "https://calendar/x"}; };
+        writeLog_ = () => {};
+    `, S);
+    return S;
+}
+test("valider : rattachement choisi -> statut, thread et expéditeur appris, événement daté, agenda, proposition VALIDEE", () => {
+    const tables = {
+        Candidatures: [{id: "c1", entreprise: "Acme", poste: "Stage marketing", statut: "ENVOYEE", thread_ids: "t0", domaine_expediteur: "", historique: [], _ligne: 2}],
+        A_valider: [propBase({id: "p1", categorie: "ENTRETIEN", date_evenement: "2026-01-12", heure_evenement: "14:00", candidats: [{id: "c1"}], permalink: "https://mail/t1", _ligne: 2})],
+        Offres: []
+    };
+    const S = contexteDonnees(tables);
+    S.choix = "c1";
+    const res = vm.runInContext(`appliquerProposition_("p1", {}, choix)`, S);
+    const c = tables.Candidatures[0];
+    assert.strictEqual(c.statut, "ENTRETIEN");
+    assert.strictEqual(c.thread_ids, "t0,t1");
+    assert.strictEqual(c.domaine_expediteur, "acme.fr");
+    assert.strictEqual(c.prochaine_etape, "Entretien 12/01 14h00");
+    assert.ok(c.historique.some(e => e.type === "ENTRETIEN" && e.date === recuP4.toISOString() && e.thread_id === "t1"));
+    assert.ok(c.historique.some(e => e.type === "STATUT" && e.statut === "ENTRETIEN"));
+    assert.strictEqual(S.agendaAppels.length, 1);
+    assert.strictEqual(res.agenda.ok, true);
+    assert.strictEqual(tables.A_valider[0].etat, "VALIDEE");
+    assert.strictEqual(tables.A_valider[0].candidature_id, "c1");
+    assert.throws(() => vm.runInContext(`appliquerProposition_("p1", {}, choix)`, S), /déjà été traitée/);
+});
+test("valider : accusé de réception NOUVELLE -> candidature ENVOYEE créée (source IA_MAIL), rien sans clic", () => {
+    const tables = {Candidatures: [], A_valider: [propBase({id: "p2", type: "NOUVELLE", categorie: "ACCUSE_RECEPTION", expediteur: "X <no-reply@us.greenhouse-mail.io>", _ligne: 2})], Offres: []};
+    const S = contexteDonnees(tables);
+    vm.runInContext(`appliquerProposition_("p2", {poste: "Stage marketing digital"}, "")`, S);
+    assert.strictEqual(tables.Candidatures.length, 1);
+    const c = tables.Candidatures[0];
+    assert.strictEqual(c.statut, "ENVOYEE");
+    assert.strictEqual(c.source, "IA_MAIL");
+    assert.strictEqual(c.poste, "Stage marketing digital");
+    assert.strictEqual(c.domaine_expediteur, "", "domaine d'ATS partagé jamais appris");
+    assert.strictEqual(S.agendaAppels.length, 0);
+});
+test("offre gardée -> candidature A_POSTULER créée une seule fois", () => {
+    const tables = {Candidatures: [], A_valider: [], Offres: [{id: "o1", entreprise: "Nova", poste: "Alternance marketing", contrat: "ALTERNANCE", lien: "https://x.fr/o/1", etat: "NOUVELLE", source: "LinkedIn", raison: "ok", _ligne: 2}]};
+    const S = contexteDonnees(tables);
+    vm.runInContext(`changerEtatOffre_("o1", "GARDEE")`, S);
+    vm.runInContext(`changerEtatOffre_("o1", "GARDEE")`, S);
+    assert.strictEqual(tables.Candidatures.length, 1);
+    const c = tables.Candidatures[0];
+    assert.strictEqual(c.statut, "A_POSTULER");
+    assert.strictEqual(c.type_contrat, "ALTERNANCE");
+    assert.strictEqual(c.source, "OFFRE_NEWSLETTER");
+    assert.strictEqual(tables.Offres[0].candidature_id, c.id);
+    assert.throws(() => vm.runInContext(`changerEtatOffre_("o1", "SUPPRIMEE")`, S), /État inconnu/);
+});
+
+
 console.log("\n  Sortie de l'entonnoir par fixture :\n  " + tableau.join("\n  "));
 
 console.log(`\n${reussis} réussi(s), ${echecs} échec(s)`);

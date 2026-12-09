@@ -280,7 +280,8 @@ function appelerLotSuivi_(lot, modele, budget) {
  * ------------------------------------------------------------------------- */
 
 /**
- * Pipeline Suivi. options : {manuel: true} (scan lancé depuis l'app : pas d'attente pour remplir un lot).
+ * Pipeline Suivi. options : {manuel: true} (scan lancé depuis l'app : pas d'attente pour remplir un lot),
+ * {budget} (budget temps partagé, ex. scan « TOUT » depuis l'app).
  * Renvoie le bilan (stats).
  */
 function pipelineSuivi_(options) {
@@ -288,7 +289,7 @@ function pipelineSuivi_(options) {
     const nom = "pipelineSuivi";
     const r = reglages_();
     const dryRun = r.DRY_RUN;
-    const budget = creerBudget_(JT_BUDGET_MS);
+    const budget = o.budget || creerBudget_(JT_BUDGET_MS);
     const debutEpoch = Math.floor(Date.now() / 1000);
     const maintenant = new Date();
     const stats = {
