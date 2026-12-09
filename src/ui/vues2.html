@@ -1,0 +1,674 @@
+<script>
+"use strict";
+/* ==========================================================================
+   ÉCRANS (2/2) : À valider, Offres, Stats, Réglages, Aide, Onboarding, démarrage
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------------
+ * À VALIDER
+ * ------------------------------------------------------------------------- */
+function genreProposition(p) {
+  if (p.type === "NOUVELLE") return "Nouvelle candidature";
+  if (p.type === "ACTION_REQUISE" || p.categorie === "ACTION_REQUISE") return "Action demandée";
+  return "Mise à jour : " + (CATEGORIES[p.categorie] || p.categorie);
+}
+const CLASSE_CATEGORIE = {ACCUSE_RECEPTION: "ENVOYEE", REFUS: "REFUS", ENTRETIEN: "ENTRETIEN", OFFRE: "OFFRE", ACTION_REQUISE: "ACTION_REQUISE"};
+const STATUT_CATEGORIE = {ACCUSE_RECEPTION: "ENVOYEE", REFUS: "REFUS", ENTRETIEN: "ENTRETIEN", OFFRE: "OFFRE"};
+
+function expediteurLisible(de) {
+  const m = /<([^>]+)>/.exec(String(de || ""));
+  return m ? m[1] : String(de || "");
+}
+
+function carteProposition(p, exemple) {
+  const lie = (p.candidats || []).find(c => c.id === p.candidature_id);
+  const details = [];
+  if (lie && STATUT_CATEGORIE[p.categorie] && lie.statut !== STATUT_CATEGORIE[p.categorie]) details.push(STATUTS[lie.statut] + " → " + STATUTS[STATUT_CATEGORIE[p.categorie]]);
+  else if (p.lieu) details.push(p.lieu);
+  if (p.categorie === "ENTRETIEN" && p.date_evenement) details.push("le " + dateLongue(p.date_evenement).toLowerCase() + (p.heure_evenement ? " à " + heureFr(p.heure_evenement) : ""));
+  const choix = App.ui.choix[p.id] || "";
+  const doitChoisir = p.choixRequis && !choix;
+  const options = (p.candidats || []).map(c => '<button type="button" class="pilule petite' + (choix === c.id ? " on" : "") + '" data-act="choisirCand" data-prop="' + esc(p.id) +
+    '" data-cand="' + esc(c.id) + '">' + esc(c.entreprise) + (c.poste ? " · " + esc(c.poste) : "") + "</button>").join("") +
+    '<button type="button" class="pilule petite' + (choix === "NOUVELLE" ? " on" : "") + '" data-act="choisirCand" data-prop="' + esc(p.id) + '" data-cand="NOUVELLE">+ Nouvelle candidature</button>';
+  return '<div class="prop" data-prop-carte="' + esc(p.id) + '"' + (p.faibleConfiance ? " data-faible" : "") + ' data-guide="carte-proposition">' +
+    '<div class="etiquettes">' + (exemple ? '<span class="badge doux">Exemple</span>' : "") +
+      '<span class="badge ' + CLASSE_CATEGORIE[p.categorie] + '">' + esc(genreProposition(p)) + "</span>" +
+      (p.faibleConfiance ? '<span class="badge doux">À vérifier</span>' : "") + "</div>" +
+    '<div style="display:flex;flex-direction:column;gap:2px"><span class="ent">' + esc(p.entreprise || "Entreprise inconnue") + "</span>" +
+      (p.poste ? '<span class="poste">' + esc(p.poste) + "</span>" : "") +
+      (details.length ? '<span class="detail">' + esc(details.join(" · ")) + "</span>" : "") + "</div>" +
+    (p.preuve ? '<p class="extrait">« ' + esc(p.preuve) + " »</p>" : "") +
+    '<span class="source"><span>Mail de ' + esc(expediteurLisible(p.expediteur)) + ", " + esc(dateCourte(p.recu_le)) + "</span>" +
+      (urlSure(p.permalink) ? '<a href="' + esc(p.permalink) + '" target="_blank" rel="noopener">Ouvrir le mail</a>' : "") + "</span>" +
+    (p.choixRequis ? '<span class="question">C\'est pour quelle candidature ?</span><div class="choix">' + options + "</div>" : "") +
+    '<div class="rangee">' +
+      '<button class="btn principal plein" data-act="validerProp" data-id="' + esc(p.id) + '"' + (doitChoisir || exemple ? " disabled" : "") + ">Valider</button>" +
+      '<button class="btn plein" data-act="modifierProp" data-id="' + esc(p.id) + '"' + (exemple ? " disabled" : "") + ">Modifier</button>" +
+      '<button class="btn carre" data-act="ignorerProp" data-id="' + esc(p.id) + '" aria-label="Ignorer"' + (exemple ? " disabled" : "") + ">" + ico("fermer", 18) + "</button>" +
+    "</div></div>";
+}
+
+const PROPOSITION_EXEMPLE = {
+  id: "exemple", type: "MISE_A_JOUR", categorie: "ENTRETIEN", entreprise: "Atelier Nova", poste: "Stage chargé(e) de communication",
+  date_evenement: "", preuve: "Seriez-vous disponible pour un premier échange la semaine prochaine ?", expediteur: "rh@ateliernova.fr",
+  recu_le: new Date().toISOString(), candidats: [], choixRequis: false
+};
+
+function vueValider() {
+  charger("propositions", () => api("apiListerPropositions"), props => htmlValider(props)).then(props => {
+    if (!props) return;
+    App.compteurs.aValider = props.length;
+    rendreNav();
+    if (window.Guide && props.some(p => p.faibleConfiance)) Guide.astuce("valider-confiance", "[data-prop-carte][data-faible]", "« À vérifier » : l'IA n'était pas sûre. Ouvre le mail avant de valider.");
+  });
+}
+
+function htmlValider(props) {
+  const accueil = cacheLire("accueil") || {};
+  const exemple = !props.length && window.Guide && Guide.actif();
+  return '<div class="page">' +
+    '<div class="barre-retour"><button class="rond" data-act="retour" aria-label="Retour">' + ico("retour") + "</button>" +
+      '<div style="display:flex;flex-direction:column;flex:1;min-width:0"><h1 class="titre-ecran">À valider</h1><span class="sous-titre">Trouvé dans tes mails' +
+      (accueil.dernierScan ? ", dernier scan " + esc(moment(accueil.dernierScan)) : "") + "</span></div>" +
+      '<button class="rond" data-act="scanner" aria-label="Scanner mes mails maintenant">' + ico("actualiser") + "</button></div>" +
+    '<div class="pile" id="liste-propositions" style="gap:12px">' +
+      (exemple ? carteProposition(PROPOSITION_EXEMPLE, true) : props.length ? props.map(p => carteProposition(p)).join("") : '<div class="bandeau succes">Tout est à jour</div>') +
+    "</div></div>";
+}
+
+ACTIONS.choisirCand = el => {
+  App.ui.choix[el.getAttribute("data-prop")] = el.getAttribute("data-cand");
+  const props = cacheLire("propositions") || [];
+  const p = props.find(x => x.id === el.getAttribute("data-prop"));
+  const carte = el.closest("[data-prop-carte]");
+  if (p && carte) carte.outerHTML = carteProposition(p);
+};
+
+/** Retire une proposition de l'écran et du cache ; renvoie une fonction pour l'annuler (rollback). */
+function retirerProposition(id) {
+  const props = cacheLire("propositions") || [];
+  const reste = props.filter(p => p.id !== id);
+  cacheEcrire("propositions", reste);
+  App.compteurs.aValider = reste.length;
+  const carte = $('[data-prop-carte="' + id + '"]');
+  if (carte) carte.remove();
+  const mini = $('#panneau-propositions [data-id="' + id + '"]');
+  if (mini && mini.closest(".mini")) mini.closest(".mini").remove();
+  if (!reste.length && $("#liste-propositions")) $("#liste-propositions").innerHTML = '<div class="bandeau succes">Tout est à jour</div>';
+  rendreNav();
+  return () => {
+    cacheEcrire("propositions", props);
+    App.compteurs.aValider = props.length;
+    if (App.route.nom === "valider") $("#app").innerHTML = htmlValider(props);
+    rendreNav();
+  };
+}
+
+function apresValidation(r) {
+  cacheOublierListes();
+  if (window.Guide) Guide.cocher("PROPOSITION_VALIDEE");
+  if (r && r.agenda && r.agenda.ok) toast("Validé · entretien ajouté à ton agenda");
+  else if (r && r.agenda && !r.agenda.ok) toast(r.agenda.message, {duree: 7000});
+  else toast("Validé : " + (r && r.candidature ? r.candidature.entreprise : "candidature mise à jour"),
+    r && r.candidature ? {action: {libelle: "Voir", fn: () => aller("#/candidature/" + encodeURIComponent(r.candidature.id))}} : null);
+}
+
+ACTIONS.validerProp = el => {
+  const id = el.getAttribute("data-id");
+  const choix = App.ui.choix[id] || "";
+  const annuler = retirerProposition(id);
+  api("apiValiderProposition", id, {}, choix).then(apresValidation).catch(e => { annuler(); erreur(e); });
+};
+ACTIONS.ignorerProp = el => {
+  const id = el.getAttribute("data-id");
+  const annuler = retirerProposition(id);
+  api("apiIgnorerProposition", id).then(() => {
+    cacheOublierListes();
+    toast("Ignoré");
+  }).catch(e => { annuler(); erreur(e); });
+};
+ACTIONS.modifierProp = el => {
+  const id = el.getAttribute("data-id");
+  const p = (cacheLire("propositions") || []).find(x => x.id === id);
+  if (!p) return;
+  const choix = App.ui.choix[id] || (p.candidature_id || "");
+  const opt = (v, t, sel) => '<option value="' + esc(v) + '"' + (v === sel ? " selected" : "") + ">" + esc(t) + "</option>";
+  ouvrirFeuille('<div class="ligne-titre"><h2 class="titre-2">Corriger avant de valider</h2><button class="rond" data-act="fermerFeuille" aria-label="Fermer">' + ico("fermer") + "</button></div>" +
+    '<div class="champ"><label for="m-cat">Ce que dit le mail</label><select id="m-cat">' +
+      Object.keys(CATEGORIES).map(k => opt(k, CATEGORIES[k], p.categorie)).join("") + "</select></div>" +
+    '<div class="champ"><label for="m-ent">Entreprise</label><input id="m-ent" value="' + esc(p.entreprise) + '"></div>' +
+    '<div class="champ"><label for="m-poste">Poste</label><input id="m-poste" value="' + esc(p.poste) + '"></div>' +
+    '<div class="champ"><label for="m-lieu">Ville</label><input id="m-lieu" value="' + esc(p.lieu) + '"></div>' +
+    '<div class="grille-2" style="gap:10px"><div class="champ"><label for="m-date">Date de l\'entretien</label><input id="m-date" type="date" value="' + esc(p.date_evenement) + '"></div>' +
+      '<div class="champ"><label for="m-heure">Heure</label><input id="m-heure" type="time" value="' + esc(p.heure_evenement) + '"></div></div>' +
+    '<div class="champ"><label for="m-cand">Candidature concernée</label><select id="m-cand">' +
+      (p.type === "NOUVELLE" && !p.candidature_id ? opt("", "Nouvelle candidature", choix) : opt("", "— Choisir —", choix)) +
+      (p.candidats || []).map(c => opt(c.id, c.entreprise + (c.poste ? " · " + c.poste : "") + " (" + STATUTS[c.statut] + ")", choix)).join("") +
+      opt("NOUVELLE", "+ Nouvelle candidature", choix) + "</select></div>" +
+    '<button class="btn principal grand" data-act="validerCorrige" data-id="' + esc(id) + '">Valider avec ces corrections</button>');
+};
+ACTIONS.validerCorrige = el => {
+  const id = el.getAttribute("data-id");
+  const corrections = {
+    categorie: $("#m-cat").value, entreprise: $("#m-ent").value.trim(), poste: $("#m-poste").value.trim(), lieu: $("#m-lieu").value.trim(),
+    date_evenement: $("#m-date").value || "", heure_evenement: $("#m-heure").value || ""
+  };
+  const choix = $("#m-cand").value;
+  el.disabled = true;
+  api("apiValiderProposition", id, corrections, choix).then(r => {
+    fermerFeuille();
+    retirerProposition(id);
+    apresValidation(r);
+  }).catch(e => { el.disabled = false; erreur(e); });
+};
+
+/** Scan manuel (Suivi + Offres) : peut prendre 1 à 3 minutes. */
+ACTIONS.scanner = el => {
+  el.disabled = true;
+  toast("Analyse de tes mails en cours… (1 à 3 min)", {duree: 8000});
+  api("apiLancerScan", "TOUT").then(b => {
+    el.disabled = false;
+    cacheOublier();
+    toast(b.message, {duree: 7000});
+    rendre();
+  }).catch(e => { el.disabled = false; erreur(e); });
+};
+
+/* ---------------------------------------------------------------------------
+ * OFFRES TROUVÉES
+ * ------------------------------------------------------------------------- */
+const ONGLETS_OFFRES = [["NOUVELLE", "Nouvelles"], ["GARDEE", "Gardées"], ["IGNOREE", "Ignorées"]];
+
+function vueOffres() {
+  const etat = App.ui.ongletOffres;
+  charger("offres-" + etat, () => api("apiListerOffres", etat), liste => htmlOffres(liste)).then(() => {
+    if (window.Guide) Guide.astuce("offres", '[data-guide="carte-offre"]', "« Je veux postuler » l'ajoute à tes candidatures (À postuler). Rien n'est envoyé à l'entreprise.");
+  });
+}
+
+function htmlOffres(liste) {
+  const etat = App.ui.ongletOffres;
+  return '<div class="page">' +
+    '<div class="barre-retour"><button class="rond" data-act="retour" aria-label="Retour">' + ico("retour") + "</button>" +
+      '<div style="display:flex;flex-direction:column"><h1 class="titre-ecran">Offres trouvées</h1><span class="sous-titre">Tirées de tes alertes emploi par mail</span></div></div>' +
+    '<div class="choix">' + ONGLETS_OFFRES.map(o => '<button class="pilule petite' + (o[0] === etat ? " on" : "") + '" data-act="ongletOffres" data-etat="' + o[0] + '">' + o[1] + "</button>").join("") + "</div>" +
+    '<div class="pile" style="gap:12px">' + (liste.length ? liste.map(o => carteOffre(o, etat)).join("") : '<div class="vide">Rien ici pour l\'instant</div>') + "</div></div>";
+}
+
+function carteOffre(o, etat) {
+  const tags = [CONTRATS[o.contrat] || o.contrat, o.raison].filter(Boolean);
+  const lien = urlSure(o.lien);
+  let boutons;
+  if (etat === "NOUVELLE") {
+    boutons = '<button class="btn principal plein" data-act="garderOffre" data-id="' + esc(o.id) + '">Je veux postuler</button>' +
+      (lien ? '<a class="btn plein" href="' + esc(lien) + '" target="_blank" rel="noopener">Voir l\'offre</a>' : "") +
+      '<button class="btn carre" data-act="etatOffre" data-etat="IGNOREE" data-id="' + esc(o.id) + '" aria-label="Pas intéressée">' + ico("fermer", 18) + "</button>";
+  } else if (etat === "GARDEE") {
+    boutons = (o.candidature_id ? '<a class="btn principal plein" href="#/candidature/' + encodeURIComponent(o.candidature_id) + '">Voir la candidature</a>' : "") +
+      (lien ? '<a class="btn plein" href="' + esc(lien) + '" target="_blank" rel="noopener">Voir l\'offre</a>' : "");
+  } else {
+    boutons = '<button class="btn plein" data-act="etatOffre" data-etat="NOUVELLE" data-id="' + esc(o.id) + '">Remettre dans les nouvelles</button>';
+  }
+  return '<div class="carte offre" data-offre="' + esc(o.id) + '" data-guide="carte-offre">' +
+    '<div class="haut"><span class="src">' + esc(o.source || "Alerte emploi") + " · " + esc(ilYa(o.recu_le)) + "</span>" +
+      '<span class="badge ' + esc(o.pertinence) + '">' + (o.pertinence === "FORTE" ? "Très pertinent" : "Pertinent") + "</span></div>" +
+    '<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:700">' + esc(o.poste || "Poste non précisé") + "</span>" +
+      '<span style="font-size:14px">' + esc([o.entreprise, o.lieu].filter(Boolean).join(" · ")) + "</span></div>" +
+    (tags.length ? '<div class="tags">' + tags.map(t => '<span class="tag">' + esc(t) + "</span>").join("") + "</div>" : "") +
+    '<div class="rangee">' + boutons + "</div></div>";
+}
+
+ACTIONS.ongletOffres = el => { App.ui.ongletOffres = el.getAttribute("data-etat"); vueOffres(); };
+
+function retirerOffre(id) {
+  const cle = "offres-" + App.ui.ongletOffres;
+  const liste = cacheLire(cle) || [];
+  cacheEcrire(cle, liste.filter(o => o.id !== id));
+  const carte = $('[data-offre="' + id + '"]');
+  if (carte) carte.remove();
+  return () => { cacheEcrire(cle, liste); if (App.route.nom === "offres") $("#app").innerHTML = htmlOffres(liste); };
+}
+ACTIONS.garderOffre = el => {
+  const id = el.getAttribute("data-id");
+  const annuler = retirerOffre(id);
+  api("apiChangerEtatOffre", id, "GARDEE").then(r => {
+    ["offres-GARDEE"].concat([]).forEach(k => { try { sessionStorage.removeItem("jt-c-" + k); } catch (e) {} });
+    cacheOublierListes();
+    if (window.Guide) Guide.cocher("OFFRE_GARDEE");
+    toast("Ajoutée à tes candidatures (À postuler)", r.candidature ? {action: {libelle: "Voir", fn: () => aller("#/candidature/" + encodeURIComponent(r.candidature.id))}} : null);
+  }).catch(e => { annuler(); erreur(e); });
+};
+ACTIONS.etatOffre = el => {
+  const id = el.getAttribute("data-id");
+  const etat = el.getAttribute("data-etat");
+  const annuler = retirerOffre(id);
+  api("apiChangerEtatOffre", id, etat).then(() => {
+    ["offres-NOUVELLE", "offres-IGNOREE", "accueil"].forEach(k => { try { sessionStorage.removeItem("jt-c-" + k); } catch (e) {} });
+    toast(etat === "IGNOREE" ? "Offre ignorée" : "Offre remise dans les nouvelles");
+  }).catch(e => { annuler(); erreur(e); });
+};
+
+/* ---------------------------------------------------------------------------
+ * STATS
+ * ------------------------------------------------------------------------- */
+function vueStats() {
+  charger("stats", () => api("apiStats"), s => htmlStats(s)).then(s => {
+    if (s && window.Guide) Guide.astuce("stats", '[data-guide="stats-semaines"]', "Chaque barre = les candidatures envoyées dans la semaine. La dernière est la semaine en cours.");
+  });
+}
+
+function htmlStats(s) {
+  const nb = estOrdi() ? 12 : 8;
+  const semaines = s.semaines.slice(-nb);
+  const max = Math.max(1, ...semaines.map(w => w.envois));
+  const couleurs = {ENVOYEE: "var(--t-envoyee)", REFUS: "var(--t-refus)", A_POSTULER: "var(--t-postuler)", ENTRETIEN: "var(--t-entretien)", OFFRE: "var(--t-offre)", ABANDON: "var(--t-abandon)"};
+  const repart = Object.keys(s.repartition).map(k => [k, s.repartition[k]]).filter(x => x[0] !== "ABANDON" || x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const maxR = Math.max(1, ...repart.map(x => x[1]));
+  const kpi = (e, v) => '<div class="kpi" style="border-radius:16px;padding:14px"><span class="etiquette">' + e + '</span><span class="chiffre" style="font-size:28px">' + v + "</span></div>";
+  return '<div class="page">' +
+    '<h1 class="titre-1">Mes stats</h1>' +
+    '<div class="grille-2" style="gap:10px">' + kpi("Taux de réponse", s.tauxReponse + " %") +
+      kpi("Délai moyen", s.delaiMoyenJours === null ? "–" : Math.round(s.delaiMoyenJours) + " j") +
+      kpi("Envoyées", s.envoyees) + kpi("Taux d'entretien", s.tauxEntretien + " %") + "</div>" +
+    '<div class="carte" data-guide="stats-semaines"><div class="ligne-titre"><h2 class="titre-2" style="font-size:16px">Envois par semaine</h2><span class="sous-titre" style="font-size:12px">' +
+      nb + ' dernières semaines</span></div><div class="barres">' + semaines.map((w, i) => '<div class="col"><span class="val">' + w.envois + '</span><div class="barre' +
+      (i === semaines.length - 1 ? " derniere" : "") + '" style="height:' + Math.round(w.envois / max * 100) + 'px"></div></div>').join("") + "</div>" +
+      '<div class="etiquettes-barres">' + semaines.map(w => { const d = enDate(w.debut); return "<span>" + d.getDate() + "/" + (d.getMonth() + 1) + "</span>"; }).join("") + "</div></div>" +
+    '<div class="carte"><h2 class="titre-2" style="font-size:16px">Répartition par statut</h2>' + repart.map(x => '<div class="repart"><span class="nom">' + STATUTS[x[0]] +
+      '</span><div class="piste"><div class="rempli" style="width:' + Math.round(x[1] / maxR * 100) + "%;background:" + couleurs[x[0]] + '"></div></div><span class="n">' + x[1] + "</span></div>").join("") + "</div>" +
+    (s.nbDelais ? '<p class="sous-titre">Délai moyen calculé sur ' + pluriel(s.nbDelais, "réponse datée", "réponses datées") + ".</p>" : "") +
+    "</div>";
+}
+
+/* ---------------------------------------------------------------------------
+ * RÉGLAGES
+ * ------------------------------------------------------------------------- */
+const THEMES = [["CLASSIQUE", "Classique", "#4338CA", "#A5A1FF"], ["ROSE", "Rose", "#B83A6B", "#F48FB8"], ["LAVANDE", "Lavande", "#7C3AED", "#C4A6FF"]];
+
+function vueReglages() {
+  charger("reglages", () => api("apiReglages"), d => htmlReglages(d));
+}
+
+function interrupteur(cle, on, act) {
+  return '<button class="interrupteur" role="switch" aria-checked="' + (on ? "true" : "false") + '" data-act="' + (act || "bascule") + '" data-reglage="' + cle + '" aria-label="' +
+    esc(cle) + '"><span></span></button>';
+}
+function selection(cle, valeurs, courant, libelle) {
+  return '<select data-reglage="' + cle + '" aria-label="' + esc(libelle || cle) + '">' + valeurs.map(v => '<option value="' + esc(v[0]) + '"' +
+    (String(v[0]) === String(courant) ? " selected" : "") + ">" + esc(v[1]) + "</option>").join("") + "</select>";
+}
+
+function htmlReglages(d) {
+  const r = d.reglages;
+  const sombre = r.MODE_SOMBRE;
+  const accueil = cacheLire("accueil") || {};
+  const heures = Array.from({length: 24}, (_, h) => [h, String(h).padStart(2, "0") + ":00"]);
+  const ligne = (libelle, controle) => '<div class="ligne-reglage"><span class="libelle">' + libelle + "</span>" + controle + "</div>";
+  const champTexte = (cle, valeur, ph) => '<input class="court" style="max-width:60%;width:60%" data-reglage="' + cle + '" value="' + esc(valeur) + '" placeholder="' + esc(ph || "") + '">';
+  const sources = r.SOURCES_NEWSLETTERS || [];
+  const menus = d.modeles || {};
+  const menuModele = role => menus.connus && menus[role].length
+    ? '<select data-reglage="' + role + '" aria-label="Modèle">' + menus[role].map(m => '<option value="' + esc(m.id) + '"' + (m.id === r[role] ? " selected" : "") + ">" + esc(m.id) +
+      (m.recommande ? " (recommandé)" : "") + "</option>").join("") + (menus[role].some(m => m.id === r[role]) ? "" : '<option selected value="' + esc(r[role]) + '">' + esc(r[role]) + " (indisponible)</option>") + "</select>"
+    : '<span class="valeur">' + esc(r[role]) + "</span>";
+  return '<div class="page">' +
+    '<h1 class="titre-1">Réglages</h1>' +
+    // Apparence
+    '<section class="carte"><h2 class="titre-2" style="font-size:16px">Apparence</h2><div class="palettes">' +
+      THEMES.map(t => '<button class="palette' + (t[0] === r.THEME ? " on" : "") + '" data-act="theme" data-theme="' + t[0] + '"><span class="pastille" style="background:' +
+        (sombre ? t[3] : t[2]) + '"></span>' + t[1] + "</button>").join("") + "</div>" +
+      ligne("Mode sombre", interrupteur("MODE_SOMBRE", sombre, "sombre")) + "</section>" +
+    // Rappels
+    '<section class="carte"><h2 class="titre-2" style="font-size:16px">Rappels</h2>' +
+      ligne("Rappel si pas de candidature du jour", interrupteur("RAPPEL_ACTIF", r.RAPPEL_ACTIF)) +
+      ligne("Heure du rappel", selection("RAPPEL_HEURE", heures, r.RAPPEL_HEURE, "Heure du rappel")) +
+      ligne("Objectif par jour", selection("OBJECTIF_JOUR", [0, 1, 2, 3, 4, 5, 6, 8, 10].map(n => [n, pluriel(n, "candidature", "candidatures")]), r.OBJECTIF_JOUR, "Objectif")) +
+      ligne("Proposer une relance après", selection("RELANCE_JOURS", [7, 10, 14, 21, 30].map(n => [n, n + " jours"]), r.RELANCE_JOURS, "Relance")) +
+      ligne("Rappel le week-end", interrupteur("RAPPEL_WEEKEND", r.RAPPEL_WEEKEND)) +
+      ligne("Envoyer le rappel à", champTexte("EMAIL_RAPPEL", r.EMAIL_RAPPEL, d.email)) + "</section>" +
+    // Détection
+    '<section class="carte"><h2 class="titre-2" style="font-size:16px">Détection dans tes mails</h2>' +
+      ligne("Analyse automatique", interrupteur("AUTOMATISATION", d.automatisationActive, "automatisation")) +
+      ligne("Scanner mes mails", selection("SCAN_PAR_JOUR", [1, 2, 3, 4].map(n => [n, n === 1 ? "1 fois par jour" : n + " fois par jour"]), r.SCAN_PAR_JOUR, "Fréquence")) +
+      ligne("Dernier scan", '<span class="valeur">' + esc((d.dernierScan || accueil.dernierScan) ? moment(d.dernierScan || accueil.dernierScan) : "pas encore") + "</span>") +
+      '<button class="btn" data-act="scanner">Scanner maintenant</button>' +
+      '<span class="label" style="font-size:13px;font-weight:600">Types de contrat suivis</span><div class="choix">' +
+        ["STAGE", "ALTERNANCE", "CDI", "CDD", "JOB"].map(t => '<button class="puce' + ((r.TYPES_CONTRAT || []).indexOf(t) !== -1 ? " on" : "") + '" data-act="contrat" data-contrat="' + t + '">' +
+          CONTRATS[t] + "</button>").join("") + "</div>" +
+      ligne("Clé Gemini", d.aCleGemini ? '<button class="lien-accent" data-act="changerCle">Enregistrée · remplacer</button>' : '<button class="btn principal" data-act="changerCle">Ajouter ma clé</button>') +
+      (d.ia && d.ia.erreur ? '<div class="bandeau erreur">' + esc(d.ia.erreur.message) + "</div>" : "") +
+    "</section>" +
+    // Alertes d'offres
+    '<section class="carte"><h2 class="titre-2" style="font-size:16px">Alertes d\'offres</h2>' +
+      '<div class="champ"><label for="r-dom">Domaines recherchés</label><input id="r-dom" data-reglage="DOMAINES" value="' + esc((r.DOMAINES || []).join(", ")) + '" placeholder="Marketing, Communication"><span class="aide">Séparés par des virgules.</span></div>' +
+      '<div class="champ"><label for="r-villes">Villes</label><input id="r-villes" data-reglage="VILLES" value="' + esc((r.VILLES || []).join(", ")) + '" placeholder="Paris, Lyon"></div>' +
+      ligne("Offres sans contrat précisé", selection("OFFRES_SANS_CONTRAT", [["AFFICHER", "Afficher"], ["MASQUER", "Masquer"]], r.OFFRES_SANS_CONTRAT, "Offres sans contrat")) +
+      ligne("Archiver les alertes lues", interrupteur("ARCHIVER_NEWSLETTERS", r.ARCHIVER_NEWSLETTERS)) +
+      '<span class="label" style="font-size:13px;font-weight:600">Alertes suivies</span><div class="choix">' +
+        sources.map(s => '<span class="puce on">' + esc(s) + '<button class="x" data-act="retirerSource" data-source="' + esc(s) + '" aria-label="Retirer ' + esc(s) + '">×</button></span>').join("") +
+        '<button class="puce" data-act="ajouterSource">+ Ajouter</button></div>' +
+    "</section>" +
+    // Aide
+    '<section class="carte"><h2 class="titre-2" style="font-size:16px">Aide</h2>' +
+      '<a class="btn" href="#/aide">Questions fréquentes</a><button class="btn" data-act="revoirVisite">Revoir la visite guidée</button></section>' +
+    // Avancé
+    '<section class="carte"><button class="ligne-reglage" style="border:0;background:none;padding:0;width:100%" data-act="avance" aria-expanded="' + App.ui.avance + '">' +
+      '<h2 class="titre-2" style="font-size:16px">Avancé</h2><span class="valeur">' + (App.ui.avance ? "Masquer" : "Afficher") + "</span></button>" +
+      (App.ui.avance ? htmlAvance(d, r, ligne, champTexte, menuModele) : "") + "</section>" +
+    "</div>";
+}
+
+function htmlAvance(d, r, ligne, champTexte, menuModele) {
+  const rod = d.rodage || {};
+  return ligne("Prénom", champTexte("PRENOM", r.PRENOM, "")) +
+    ligne("Mode test", interrupteur("DRY_RUN", r.DRY_RUN)) +
+    (rod.message ? '<div class="bandeau ' + (rod.termine ? "alerte" : "info") + '">' + esc(rod.message) +
+      (rod.termine || r.DRY_RUN ? '<button class="btn" data-act="terminerRodage">Désactiver le mode test</button>' : "") + "</div>" : "") +
+    '<button class="btn" data-act="demarrerRodage">Relancer une période de rodage (7 jours)</button>' +
+    ligne("Modèle IA (suivi)", menuModele("MODELE_SUIVI")) +
+    ligne("Modèle IA (offres)", menuModele("MODELE_SOURCING")) +
+    '<button class="btn" data-act="rafraichirModeles">Actualiser la liste des modèles</button>' +
+    ligne("Appels IA par minute", selection("RPM_MAX", [2, 4, 6, 8, 10, 15].map(n => [n, String(n)]), r.RPM_MAX)) +
+    ligne("Appels IA par jour", selection("APPELS_IA_MAX_JOUR", [10, 20, 40, 60, 100, 200].map(n => [n, String(n)]), r.APPELS_IA_MAX_JOUR)) +
+    ligne("Attente max d'un petit lot", selection("LOT_ATTENTE_MAX_H", [0, 6, 12, 24].map(n => [n, n + " h"]), r.LOT_ATTENTE_MAX_H)) +
+    '<div class="champ"><label for="r-ign">Expéditeurs à ne jamais lire</label><input id="r-ign" data-reglage="DOMAINES_IGNORES" value="' +
+      esc((r.DOMAINES_IGNORES || []).join(", ")) + '" placeholder="exemple.com, news@exemple.fr"></div>' +
+    (urlSure(d.urlFichier) ? '<a class="btn" href="' + esc(d.urlFichier) + '" target="_blank" rel="noopener">Ouvrir mon fichier de données</a>' : "") +
+    (urlSure(d.lienDebug) ? '<a class="btn fantome" href="' + esc(d.lienDebug) + '" target="_blank" rel="noopener">Page de test (développeur)</a>' : "");
+}
+
+/** Enregistre des réglages ; met à jour le cache ; rollback de l'affichage si erreur. */
+function sauverReglages(obj, silencieux) {
+  return api("apiEnregistrerReglages", obj).then(res => {
+    const d = cacheLire("reglages");
+    if (d) { d.reglages = res.reglages; cacheEcrire("reglages", d); }
+    if (obj.TYPES_CONTRAT && App.etat) App.etat.typesContrat = res.reglages.TYPES_CONTRAT;
+    if (!silencieux) toast("Enregistré" + (res.effets && res.effets.length ? " · " + res.effets.join(", ") : ""));
+    return res;
+  }).catch(e => {
+    erreur(e);
+    if (App.route.nom === "reglages" && cacheLire("reglages")) $("#app").innerHTML = htmlReglages(cacheLire("reglages"));
+    throw e;
+  });
+}
+document.addEventListener("change", e => {
+  const el = e.target;
+  if (!el.matches || !el.matches("[data-reglage]") || el.tagName === "BUTTON") return;
+  const o = {};
+  o[el.getAttribute("data-reglage")] = el.value;
+  sauverReglages(o).catch(() => {});
+});
+ACTIONS.bascule = el => {
+  const cle = el.getAttribute("data-reglage");
+  const on = el.getAttribute("aria-checked") !== "true";
+  el.setAttribute("aria-checked", String(on));
+  const o = {};
+  o[cle] = on;
+  sauverReglages(o).then(() => { if (cle === "DRY_RUN") vueReglages(); }).catch(() => {});
+};
+ACTIONS.theme = el => {
+  const theme = el.getAttribute("data-theme");
+  const d = cacheLire("reglages");
+  appliquerTheme(theme, d ? d.reglages.MODE_SOMBRE : false);
+  $$(".palette").forEach(b => b.classList.toggle("on", b === el));
+  if (window.Guide) Guide.cocher("THEME_CHOISI");
+  sauverReglages({THEME: theme}, true).then(() => vueReglages()).catch(() => {});
+};
+ACTIONS.sombre = el => {
+  const on = el.getAttribute("aria-checked") !== "true";
+  el.setAttribute("aria-checked", String(on));
+  const d = cacheLire("reglages");
+  appliquerTheme(d ? d.reglages.THEME : "CLASSIQUE", on);
+  if (window.Guide) Guide.cocher("THEME_CHOISI");
+  sauverReglages({MODE_SOMBRE: on}, true).then(() => vueReglages()).catch(() => {});
+};
+ACTIONS.automatisation = el => {
+  const on = el.getAttribute("aria-checked") !== "true";
+  el.disabled = true;
+  api("apiActiverAutomatisation", on).then(res => {
+    el.disabled = false;
+    el.setAttribute("aria-checked", String(res.actif));
+    const d = cacheLire("reglages");
+    if (d) { d.automatisationActive = res.actif; cacheEcrire("reglages", d); }
+    toast(res.actif ? "Analyse automatique activée" : "Analyse automatique désactivée");
+  }).catch(e => { el.disabled = false; erreur(e); });
+};
+ACTIONS.contrat = el => {
+  el.classList.toggle("on");
+  const types = $$('[data-act="contrat"].on').map(b => b.getAttribute("data-contrat"));
+  sauverReglages({TYPES_CONTRAT: types.join(",")}).catch(() => {});
+};
+ACTIONS.retirerSource = el => {
+  const s = el.getAttribute("data-source");
+  const d = cacheLire("reglages");
+  const reste = (d.reglages.SOURCES_NEWSLETTERS || []).filter(x => x !== s);
+  sauverReglages({SOURCES_NEWSLETTERS: reste.join(",")}).then(() => vueReglages()).catch(() => {});
+};
+ACTIONS.ajouterSource = () => {
+  ouvrirFeuille('<h2 class="titre-2">Ajouter une alerte emploi</h2><p class="sous-titre" style="font-size:15px">Adresse de l\'expéditeur des alertes (ex. jobalerts-noreply@linkedin.com).</p>' +
+    '<div class="champ"><label for="s-adr">Adresse ou domaine</label><input id="s-adr" type="email" inputmode="email" placeholder="alertes@exemple.com"></div>' +
+    '<div class="rangee deux"><button class="btn" data-act="fermerFeuille">Annuler</button><button class="btn principal" data-act="confirmerSource">Ajouter</button></div>');
+};
+ACTIONS.confirmerSource = () => {
+  const v = $("#s-adr").value.trim().toLowerCase();
+  if (!v || !/[a-z0-9-]+\.[a-z]{2,}/.test(v)) return toast("Indique une adresse ou un domaine.", {erreur: true});
+  const d = cacheLire("reglages");
+  const liste = (d.reglages.SOURCES_NEWSLETTERS || []).concat([v]);
+  fermerFeuille();
+  sauverReglages({SOURCES_NEWSLETTERS: liste.join(",")}).then(() => vueReglages()).catch(() => {});
+};
+ACTIONS.changerCle = () => {
+  ouvrirFeuille('<h2 class="titre-2">Ta clé Gemini</h2><p class="sous-titre" style="font-size:15px">Crée-la gratuitement sur <a style="color:var(--accent);font-weight:600" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>, puis colle-la ici. Elle reste privée : elle n\'est jamais affichée.</p>' +
+    '<div class="champ"><label for="k-cle">Clé</label><input id="k-cle" type="password" autocomplete="off" placeholder="AIza…"></div>' +
+    '<button class="btn principal grand" data-act="enregistrerCle">Vérifier et enregistrer</button>');
+};
+ACTIONS.enregistrerCle = el => {
+  const cle = $("#k-cle").value.trim();
+  if (!cle) return;
+  el.disabled = true;
+  el.textContent = "Vérification…";
+  api("apiEnregistrerCleGemini", cle).then(r => {
+    if (!r.ok) { el.disabled = false; el.textContent = "Vérifier et enregistrer"; return toast(r.message, {erreur: true}); }
+    fermerFeuille();
+    toast(r.avertissement || "Clé enregistrée", {duree: r.avertissement ? 7000 : 3500});
+    try { sessionStorage.removeItem("jt-c-reglages"); } catch (e) {}
+    if (App.route.nom === "reglages") vueReglages();
+    return r;
+  }).catch(e => { el.disabled = false; el.textContent = "Vérifier et enregistrer"; erreur(e); });
+};
+ACTIONS.avance = () => { App.ui.avance = !App.ui.avance; const d = cacheLire("reglages"); if (d) $("#app").innerHTML = htmlReglages(d); };
+ACTIONS.rafraichirModeles = el => {
+  el.disabled = true;
+  api("apiRafraichirModeles", false).then(() => { try { sessionStorage.removeItem("jt-c-reglages"); } catch (e) {} vueReglages(); toast("Liste des modèles à jour"); })
+    .catch(e => { el.disabled = false; erreur(e); });
+};
+ACTIONS.terminerRodage = el => {
+  el.disabled = true;
+  api("apiTerminerRodage").then(() => { cacheOublier(); toast("Mode test désactivé : les détections arrivent maintenant dans « À valider »."); rendre(); })
+    .catch(e => { el.disabled = false; erreur(e); });
+};
+ACTIONS.demarrerRodage = el => {
+  el.disabled = true;
+  api("apiDemarrerRodage").then(() => { cacheOublier(); toast("Période de rodage relancée pour 7 jours."); rendre(); })
+    .catch(e => { el.disabled = false; erreur(e); });
+};
+ACTIONS.revoirVisite = () => { if (window.Guide) Guide.demarrer(); };
+
+/* ---------------------------------------------------------------------------
+ * AIDE
+ * ------------------------------------------------------------------------- */
+function vueAide() {
+  peindre(App.jeton, htmlAide());
+}
+function htmlAide() {
+  const fiches = window.Guide ? Guide.fiches() : [];
+  const q = App.ui.rechercheAide.toLowerCase();
+  const visibles = fiches.map((f, i) => [f, i]).filter(x => !q || (x[0].q + " " + x[0].etapes.join(" ")).toLowerCase().indexOf(q) !== -1);
+  return '<div class="page">' +
+    '<div class="barre-retour"><button class="rond" data-act="retour" aria-label="Retour">' + ico("retour") + '</button><h1 class="titre-ecran" style="font-size:26px">Aide</h1></div>' +
+    '<label class="recherche">' + ico("loupe", 18) + '<input type="search" placeholder="Ta question" aria-label="Rechercher dans l\'aide" data-recherche-aide value="' + esc(App.ui.rechercheAide) + '"></label>' +
+    '<button class="carte-visite" data-act="revoirVisite">' + ico("lecture", 22) + '<span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size:15px;font-weight:600">Revoir la visite guidée</span>' +
+      '<span style="font-size:13px;opacity:.85">8 étapes, 1 minute</span></span></button>' +
+    '<div id="fiches-aide" class="pile" style="gap:12px">' + visibles.map(x => ficheAide(x[0], x[1])).join("") + (visibles.length ? "" : '<div class="vide">Aucune fiche ne correspond.</div>') + "</div>" +
+    "</div>";
+}
+function ficheAide(f, i) {
+  const ouverte = App.ui.aide === i;
+  return '<div class="fiche-aide' + (ouverte ? " ouverte" : "") + '"><button data-act="ouvrirFiche" data-i="' + i + '" aria-expanded="' + ouverte + '"><span>' + esc(f.q) +
+    '</span><span class="chevron">›</span></button>' + (ouverte ? '<div class="corps">' + f.etapes.map((t, k) => '<div class="etape-aide"><span class="n">' + (k + 1) +
+    '</span><span class="t">' + esc(t) + "</span></div>").join("") + (f.visite ? '<button class="btn" style="align-self:flex-start" data-act="montreMoi" data-i="' + i + '">Montre-moi</button>' : "") +
+    "</div>" : "") + "</div>";
+}
+ACTIONS.ouvrirFiche = el => { const i = +el.getAttribute("data-i"); App.ui.aide = App.ui.aide === i ? -1 : i; $("#app").innerHTML = htmlAide(); };
+ACTIONS.montreMoi = el => { const f = Guide.fiches()[+el.getAttribute("data-i")]; if (f && f.visite) Guide.demarrer(f.visite); };
+document.addEventListener("input", e => {
+  if (e.target.matches && e.target.matches("[data-recherche-aide]")) {
+    App.ui.rechercheAide = e.target.value;
+    const pos = e.target.selectionStart;
+    $("#app").innerHTML = htmlAide();
+    const champ = $("[data-recherche-aide]");
+    champ.focus();
+    try { champ.setSelectionRange(pos, pos); } catch (err) {}
+  }
+});
+
+/* ---------------------------------------------------------------------------
+ * ONBOARDING (reprend à l'étape enregistrée)
+ * ------------------------------------------------------------------------- */
+const ETAPES_ONB = ["BIENVENUE", "ESPACE", "CLE", "CRITERES", "AUTOMATISATION"];
+
+function vueOnboarding() {
+  masquerNav(true);
+  const e = App.etat;
+  const o = App.ui.onb;
+  let etape = e.espace.existe ? e.etape : (o.prenomOk ? "ESPACE" : "BIENVENUE");
+  if (etape === "TERMINE") etape = "AUTOMATISATION";
+  const rang = ETAPES_ONB.indexOf(etape);
+  const barre = '<div class="etapes-onb">' + ETAPES_ONB.map((x, i) => "<span" + (i <= rang ? ' class="faite"' : "") + "></span>").join("") + "</div>";
+  let corps = "";
+  if (etape === "BIENVENUE") {
+    corps = '<h1 class="gros">Bienvenue</h1><p>Cette app suit tes candidatures pour toi : elle lit tes mails de recrutement et te propose les mises à jour. Rien n\'est ajouté sans ton accord.</p>' +
+      '<div class="champ"><label for="o-prenom">Ton prénom</label><input id="o-prenom" autocomplete="given-name" value="' + esc(o.prenom || "") + '"></div>' +
+      '<button class="btn principal grand" data-act="onbPrenom">Continuer</button>';
+  } else if (etape === "ESPACE") {
+    corps = '<h1 class="gros">Ton espace</h1><p>Tes données sont rangées dans un fichier Google Sheets, dans <b>ton</b> Google Drive. Personne d\'autre n\'y a accès.</p>' +
+      '<button class="btn principal grand" data-act="onbCreer">Créer mon espace</button>' +
+      '<details class="carte"><summary style="font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer">J\'ai déjà un fichier de suivi à importer</summary>' +
+      '<div class="champ"><label for="o-url">Lien du fichier</label><input id="o-url" type="url" placeholder="https://docs.google.com/spreadsheets/…"><span class="aide">Ton ancien fichier est seulement lu, jamais modifié.</span></div>' +
+      '<button class="btn" data-act="onbImporter">Créer mon espace et importer</button></details>';
+  } else if (etape === "CLE") {
+    corps = '<h1 class="gros">Ta clé d\'IA</h1><p>L\'app utilise Gemini (l\'IA de Google) pour comprendre les mails ambigus. La clé est gratuite :</p>' +
+      '<div class="pile" style="gap:8px">' + ["Ouvre Google AI Studio avec ton compte Google.", "Touche « Create API key ».", "Copie la clé et colle-la ici."].map((t, k) =>
+        '<div class="etape-aide"><span class="n">' + (k + 1) + '</span><span class="t">' + t + "</span></div>").join("") + "</div>" +
+      '<a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Ouvrir Google AI Studio</a>' +
+      '<div class="champ"><label for="o-cle">Ta clé</label><input id="o-cle" type="password" autocomplete="off" placeholder="AIza…"></div>' +
+      '<button class="btn principal grand" data-act="onbCle">Vérifier et continuer</button>' +
+      (o.cleDisponible ? '<button class="btn" data-act="onbReprendreCle">Reprendre la clé de mon ancien fichier</button>' : "");
+  } else if (etape === "CRITERES") {
+    const types = o.types || ["STAGE"];
+    corps = '<h1 class="gros">Ce que tu cherches</h1><p>Ça sert à trier les offres reçues dans tes alertes emploi.</p>' +
+      '<div class="champ"><span class="label">Types de contrat</span><div class="choix">' + ["STAGE", "ALTERNANCE", "CDI", "CDD", "JOB"].map(t =>
+        '<button type="button" class="pilule' + (types.indexOf(t) !== -1 ? " on" : "") + '" data-act="onbType" data-type="' + t + '">' + CONTRATS[t] + "</button>").join("") + "</div></div>" +
+      '<div class="champ"><label for="o-dom">Domaines</label><input id="o-dom" placeholder="Marketing, Communication" value="' + esc(o.domaines || "") + '"><span class="aide">Séparés par des virgules.</span></div>' +
+      '<div class="champ"><label for="o-villes">Villes (facultatif)</label><input id="o-villes" placeholder="Paris, Lyon" value="' + esc(o.villes || "") + '"></div>' +
+      '<button class="btn principal grand" data-act="onbCriteres">Continuer</button>';
+  } else {
+    corps = '<h1 class="gros">Dernière étape</h1><p>L\'app peut analyser tes mails toute seule, quelques fois par jour. Pendant les 7 premiers jours, elle observe sans rien modifier (période de rodage).</p>' +
+      '<button class="btn principal grand" data-act="onbAuto" data-on="true">Activer l\'analyse automatique</button>' +
+      '<button class="btn fantome" data-act="onbAuto" data-on="false">Plus tard</button>';
+  }
+  peindre(App.jeton, '<div class="onboarding">' + barre + corps + "</div>");
+}
+
+function rafraichirEtat() {
+  return api("apiEtat").then(e => { App.etat = e; return e; });
+}
+function etapeSuivante(promesse, bouton, libelle) {
+  if (bouton) { bouton.disabled = true; bouton.dataset.libelle = bouton.textContent; bouton.textContent = libelle || "Un instant…"; }
+  return promesse.then(() => rafraichirEtat()).then(() => rendre()).catch(e => {
+    if (bouton) { bouton.disabled = false; bouton.textContent = bouton.dataset.libelle; }
+    erreur(e);
+  });
+}
+ACTIONS.onbPrenom = () => {
+  const p = $("#o-prenom").value.trim();
+  if (!p) return $("#o-prenom").focus();
+  App.ui.onb.prenom = p;
+  App.ui.onb.prenomOk = true;
+  vueOnboarding();
+};
+ACTIONS.onbCreer = el => etapeSuivante(api("apiCreerEspace", App.ui.onb.prenom || ""), el, "Création de ton espace…");
+ACTIONS.onbImporter = el => {
+  const url = $("#o-url").value.trim();
+  if (!/^https:\/\/docs\.google\.com\/spreadsheets\//.test(url)) return toast("Colle le lien d'un Google Sheets.", {erreur: true});
+  App.ui.onb.url = url;
+  etapeSuivante(api("apiImporterSheet", url, App.ui.onb.prenom || "").then(b => {
+    App.ui.onb.cleDisponible = b.cleDisponible;
+    toast(b.candidatures.importees + " candidature(s) et " + b.offres.importees + " offre(s) importées", {duree: 6000});
+  }), el, "Import en cours…");
+};
+ACTIONS.onbCle = el => {
+  const cle = $("#o-cle").value.trim();
+  if (!cle) return $("#o-cle").focus();
+  etapeSuivante(api("apiEnregistrerCleGemini", cle).then(r => {
+    if (!r.ok) throw {erreur: r.message};
+    if (r.avertissement) toast(r.avertissement, {duree: 7000});
+  }), el, "Vérification…");
+};
+ACTIONS.onbReprendreCle = el => etapeSuivante(api("apiReprendreCleImport", App.ui.onb.url).then(r => {
+  if (!r.ok) throw {erreur: r.message};
+  toast(r.conseil, {duree: 9000});
+}), el, "Reprise de la clé…");
+ACTIONS.onbType = el => {
+  el.classList.toggle("on");
+  App.ui.onb.types = $$('[data-act="onbType"].on').map(b => b.getAttribute("data-type"));
+};
+ACTIONS.onbCriteres = el => {
+  const types = $$('[data-act="onbType"].on').map(b => b.getAttribute("data-type"));
+  const domaines = $("#o-dom").value.trim();
+  if (!types.length && !domaines) return toast("Choisis au moins un type de contrat ou un domaine.", {erreur: true});
+  App.ui.onb.domaines = domaines;
+  App.ui.onb.villes = $("#o-villes").value.trim();
+  etapeSuivante(api("apiEnregistrerCriteres", {TYPES_CONTRAT: types.join(","), DOMAINES: domaines, VILLES: App.ui.onb.villes}), el);
+};
+ACTIONS.onbAuto = el => {
+  const on = el.getAttribute("data-on") === "true";
+  etapeSuivante(api("apiActiverAutomatisation", on), el).then(() => {
+    if (App.etat && App.etat.etape === "TERMINE" && window.Guide) setTimeout(() => Guide.demarrer(), 600);
+  });
+};
+
+/* Fichier de données disparu */
+function vueEspaceIntrouvable() {
+  masquerNav(true);
+  peindre(App.jeton, '<div class="onboarding"><h1 class="gros">Fichier introuvable</h1><p>Ton fichier de données n\'est plus accessible (supprimé ou déplacé dans la corbeille ?). Tu peux le restaurer depuis la corbeille de Google Drive, puis recharger cette page.</p>' +
+    '<button class="btn principal grand" data-act="recreerEspace">Créer un nouveau fichier vide</button>' +
+    '<div class="champ"><label for="e-url">Ou utiliser un autre fichier créé par l\'app</label><input id="e-url" type="url" placeholder="https://docs.google.com/spreadsheets/…"></div>' +
+    '<button class="btn" data-act="rattacherEspace">Utiliser ce fichier</button></div>');
+}
+ACTIONS.recreerEspace = el => etapeSuivante(api("apiRecreerEspace", App.etat.prenom || ""), el, "Création…");
+ACTIONS.rattacherEspace = el => etapeSuivante(api("apiUtiliserSheetExistant", $("#e-url").value.trim()), el, "Vérification…");
+
+/* ---------------------------------------------------------------------------
+ * DÉMARRAGE
+ * ------------------------------------------------------------------------- */
+function demarrer() {
+  $("#app").innerHTML = squeletteAccueil();
+  api("apiEtat").then(e => {
+    App.etat = e;
+    if (e.theme) appliquerTheme(e.theme, e.sombre);
+    if (e.espace && e.espace.existe && e.etape === "TERMINE" && window.Guide) Guide.charger();
+    rendre();
+  }).catch(e => {
+    $("#app").innerHTML = '<div class="onboarding"><div class="bandeau erreur">' + esc(e.erreur) + '<button class="btn" data-act="redemarrer">Réessayer</button></div></div>';
+  });
+}
+ACTIONS.redemarrer = () => demarrer();
+window.addEventListener("hashchange", rendre);
+let _jtOrdi = estOrdi();
+window.addEventListener("resize", () => {
+  if (estOrdi() !== _jtOrdi) { _jtOrdi = estOrdi(); rendre(); }
+});
+document.addEventListener("DOMContentLoaded", demarrer);
+</script>

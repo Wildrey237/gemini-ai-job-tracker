@@ -1,0 +1,384 @@
+<script>
+"use strict";
+/* ==========================================================================
+   ÉCRANS (1/2) : Accueil, Candidatures, Fiche, Ajouter / Modifier
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------------
+ * ACCUEIL
+ * ------------------------------------------------------------------------- */
+function vueAccueil() {
+  charger("accueil", () => api("apiAccueil"), d => {
+    App.compteurs = {aValider: d.aValider, offres: d.nouvellesOffres};
+    rendreNav();
+    return estOrdi() ? accueilOrdi(d) : accueilMobile(d);
+  }, squeletteAccueil()).then(d => {
+    if (d && estOrdi()) chargerTableauOrdi();
+  });
+}
+
+function squeletteAccueil() {
+  return '<div class="page"><div class="sq" style="height:48px;width:70%"></div><div class="grille-2">' +
+    '<div class="sq" style="height:112px"></div><div class="sq" style="height:112px"></div><div class="sq" style="height:112px"></div><div class="sq" style="height:112px"></div></div>' +
+    '<div class="grille-2"><div class="sq" style="height:96px"></div><div class="sq" style="height:96px"></div></div><div class="sq" style="height:68px"></div><div class="sq" style="height:68px"></div></div>';
+}
+
+/** Bandeaux : période de rodage, IA en pause, erreur d'IA, automatisation coupée. */
+function bandeauxAccueil(d) {
+  let h = "";
+  const r = d.rodage || {};
+  if (r.termine) {
+    h += '<div class="bandeau alerte">' + esc(r.message) + '<button class="btn" data-act="terminerRodage">Désactiver le mode test</button></div>';
+  } else if (r.enCours) {
+    h += '<div class="bandeau info">' + esc(r.message) + "</div>";
+  } else if (r.dryRun) {
+    h += '<div class="bandeau info">' + esc(r.message || "Mode test actif.") + "</div>";
+  }
+  if (d.ia && d.ia.erreur) h += '<div class="bandeau erreur">' + esc(d.ia.erreur.message) + '<a class="btn" href="#/reglages">Ouvrir les réglages</a></div>';
+  else if (d.ia && d.ia.enPause) h += '<div class="bandeau alerte">' + esc(d.ia.messagePause) + "</div>";
+  return h;
+}
+
+function kpis(d) {
+  const k = d.kpi;
+  const aVenir = (d.entretiensAVenir || []).length;
+  return [
+    {cl: "principal", e: "Envoyées", v: k.envoyeesTotal, n: "+" + k.envoyeesSemaine + " cette semaine"},
+    {cl: "", e: "En attente", v: k.envoyees, n: "sans réponse"},
+    {cl: "", e: "Entretiens", v: k.entretiens, n: aVenir ? aVenir + " à venir" : "aucun à venir", c: "entretien"},
+    {cl: "", e: "Refus", v: k.refus, n: "taux de réponse " + k.tauxReponse + " %", c: "refus"}
+  ];
+}
+
+function actionsAFaire(d) {
+  const lignes = [];
+  (d.entretiensAVenir || []).forEach(e => lignes.push(
+    '<a class="action" href="#/candidature/' + encodeURIComponent(e.candidature_id) + '"><span class="icone entretien">' + ico("calendrier") + "</span>" +
+    '<span class="textes"><span class="t1">Entretien ' + esc(e.entreprise) + '</span><span class="t2">' + esc(dateLongue(e.date)) +
+    (e.heure ? " à " + esc(heureFr(e.heure)) : "") + "</span></span></a>"));
+  (d.relances || []).forEach(r => lignes.push(
+    '<a class="action" href="#/candidature/' + encodeURIComponent(r.id) + '"><span class="icone relance">' + ico("mail") + "</span>" +
+    '<span class="textes"><span class="t1">Relancer ' + esc(r.entreprise) + '</span><span class="t2">Pas de réponse depuis ' + r.jours + " jours</span></span></a>"));
+  return lignes;
+}
+
+function accueilMobile(d) {
+  const exemple = window.Guide && Guide.actif() && !d.aValider && !d.nouvellesOffres;
+  const lignes = actionsAFaire(d);
+  return '<div class="page">' +
+    '<div class="entete"><p>Bonjour ' + esc(d.prenom || "") + '</p><h1 class="titre-1">Où en est ta recherche</h1></div>' +
+    bandeauxAccueil(d) +
+    '<div class="grille-2" data-guide="kpi">' + kpis(d).map(x =>
+      '<div class="kpi ' + x.cl + '"><span class="etiquette">' + x.e + '</span><span class="chiffre' + (x.c ? " " + x.c : "") + '">' + x.v +
+      '</span><span class="note">' + esc(x.n) + "</span></div>").join("") + "</div>" +
+    '<div class="grille-2">' +
+      '<a class="tuile fonce" href="#/valider" data-guide="tuile-valider">' + (exemple ? '<span class="exemple">Exemple</span>' : ico("etincelle")) +
+        '<span class="titre">' + (exemple ? "1 à valider" : d.aValider + " à valider") + '</span><span class="note">' +
+        (exemple ? "Détecté dans tes mails" : "Suivi détecté dans tes mails") + "</span></a>" +
+      '<a class="tuile" href="#/offres" data-guide="tuile-offres">' + (exemple ? '<span class="exemple">Exemple</span>' : '<span style="color:var(--accent)">' + ico("valise") + "</span>") +
+        '<span class="titre">' + (exemple ? "3 offres" : pluriel(d.nouvellesOffres, "nouvelle offre", "nouvelles offres")) +
+        '</span><span class="note">Tirées de tes alertes emploi</span></a>' +
+    "</div>" +
+    (window.Guide ? Guide.htmlChecklist() : "") +
+    '<div class="pile"><div class="ligne-titre"><h2 class="titre-2">À faire</h2><span class="lien-accent">' + pluriel(lignes.length, "action", "actions") + "</span></div>" +
+    (lignes.length ? lignes.slice(0, 6).join("") : '<div class="vide">Rien d\'urgent. Bonne recherche !</div>') + "</div>" +
+    "</div>";
+}
+
+function accueilOrdi(d) {
+  const lignes = actionsAFaire(d);
+  return '<div class="page">' +
+    '<div class="ligne-titre" style="flex-wrap:wrap;align-items:center">' +
+      '<div class="entete"><h1 class="titre-1">Bonjour ' + esc(d.prenom || "") + '</h1><span class="sous-titre">' +
+        (d.dernierScan ? "Dernier scan de tes mails : " + esc(moment(d.dernierScan)) : "Tes mails n'ont pas encore été analysés") + "</span></div>" +
+      '<div class="rangee" style="flex-wrap:wrap"><button class="btn" data-act="scanner">Scanner mes mails</button>' +
+      '<a class="btn principal" href="#/ajouter">+ Ajouter à la main</a></div>' +
+    "</div>" +
+    bandeauxAccueil(d) +
+    '<div class="grille-kpi-ordi" data-guide="kpi">' + kpis(d).map(x =>
+      '<div class="kpi ' + x.cl + '"><span class="etiquette">' + x.e + '</span><span class="chiffre' + (x.c ? " " + x.c : "") + '">' + x.v + "</span></div>").join("") +
+      '<div class="kpi"><span class="etiquette">Taux de réponse</span><span class="chiffre">' + d.kpi.tauxReponse + " %</span></div></div>" +
+    '<div id="panneau-propositions"></div>' +
+    (window.Guide ? Guide.htmlChecklist() : "") +
+    (lignes.length ? '<div class="pile"><h2 class="titre-2">À faire</h2><div class="grille-2">' + lignes.slice(0, 6).join("") + "</div></div>" : "") +
+    '<div class="carte" style="padding:18px 20px"><div class="ligne-titre" style="flex-wrap:wrap;align-items:center"><h2 class="titre-2">Toutes mes candidatures</h2>' +
+      '<label class="recherche" style="height:40px;min-width:240px">' + ico("loupe", 16) +
+      '<input type="search" placeholder="Rechercher" aria-label="Rechercher" data-recherche-ordi value="' + esc(App.ui.recherche) + '"></label></div>' +
+      '<div id="tableau-ordi"><div class="sq" style="height:200px"></div></div></div>' +
+    "</div>";
+}
+
+/** Tableau de bord ordinateur : propositions (panneau foncé) + tableau des candidatures. */
+function chargerTableauOrdi() {
+  const jeton = App.jeton;
+  api("apiListerPropositions").then(props => {
+    if (jeton !== App.jeton || !$("#panneau-propositions")) return;
+    cacheEcrire("propositions", props);
+    $("#panneau-propositions").innerHTML = props.length ? '<div class="panneau-fonce"><span style="font-size:15px;font-weight:700">' +
+      pluriel(props.length, "proposition trouvée", "propositions trouvées") + ' dans tes mails</span><div class="grille">' +
+      props.slice(0, 6).map(p => '<div class="mini" data-guide="carte-proposition"><span class="genre">' + esc(genreProposition(p)) + '</span><span class="quoi">' +
+        esc(p.entreprise || "Entreprise inconnue") + (p.poste ? " · " + esc(p.poste) : "") + '</span><div class="rangee">' +
+        (p.choixRequis ? '<a class="btn principal" href="#/valider">Choisir</a>' : '<button class="btn principal" data-act="validerProp" data-id="' + esc(p.id) + '">Valider</button>') +
+        '<button class="btn secondaire" data-act="modifierProp" data-id="' + esc(p.id) + '">Modifier</button>' +
+        '<button class="btn fantome" data-act="ignorerProp" data-id="' + esc(p.id) + '">Ignorer</button></div></div>').join("") +
+      "</div>" + (props.length > 6 ? '<a class="lien-accent" style="color:var(--fonce-accent)" href="#/valider">Tout voir</a>' : "") + "</div>" : "";
+  }).catch(() => {});
+  api("apiListerCandidatures", {}).then(liste => {
+    cacheEcrire("candidatures", liste);
+    if (jeton === App.jeton && $("#tableau-ordi")) $("#tableau-ordi").innerHTML = tableauCandidatures(filtrerLocal(liste));
+  }).catch(erreur);
+}
+
+/* ---------------------------------------------------------------------------
+ * CANDIDATURES
+ * ------------------------------------------------------------------------- */
+function filtrerLocal(liste) {
+  const q = App.ui.recherche.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return liste.filter(c => (!App.ui.statut ? c.statut !== "ABANDON" : c.statut === App.ui.statut))
+    .filter(c => !q || (c.entreprise + " " + c.poste + " " + c.lieu).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").indexOf(q) !== -1);
+}
+
+function metaCandidature(c) {
+  const morceaux = [];
+  if (c.lieu) morceaux.push(c.lieu);
+  if (c.statut === "A_POSTULER") morceaux.push("ajoutée " + ilYa(c.cree_le));
+  else if (c.statut === "ENVOYEE") morceaux.push(c.joursSansNouvelles ? "sans réponse depuis " + c.joursSansNouvelles + " jours" : (c.date_envoi ? "envoyée " + ilYa(c.date_envoi) : ""));
+  else if (c.statut === "REFUS") morceaux.push("réponse le " + dateCourte(c.date_derniere_activite));
+  else if (c.date_envoi) morceaux.push("envoyée le " + dateCourte(c.date_envoi));
+  return morceaux.filter(Boolean).join(" · ");
+}
+
+function vueCandidatures() {
+  charger("candidatures", () => api("apiListerCandidatures", {}), liste => htmlCandidatures(liste));
+}
+
+function htmlCandidatures(liste) {
+  const compte = s => liste.filter(c => (s ? c.statut === s : c.statut !== "ABANDON")).length;
+  const onglets = [""].concat(ORDRE_STATUTS).concat(compte("ABANDON") ? ["ABANDON"] : []);
+  const visibles = filtrerLocal(liste);
+  return '<div class="page">' +
+    '<h1 class="titre-1">Mes candidatures</h1>' +
+    '<label class="recherche">' + ico("loupe", 18) + '<input type="search" placeholder="Entreprise, poste, ville" aria-label="Rechercher" data-recherche value="' +
+      esc(App.ui.recherche) + '"></label>' +
+    '<div class="choix defile">' + onglets.map(s => '<button class="pilule petite' + (App.ui.statut === s ? " on" : "") + '" data-act="filtreStatut" data-statut="' + s + '">' +
+      (s ? STATUTS[s] : "Tous") + ' <span class="nb">' + compte(s) + "</span></button>").join("") + "</div>" +
+    '<div id="liste-candidatures">' + listeCandidaturesHtml(visibles, liste.length) + "</div>" +
+    "</div>";
+}
+
+function listeCandidaturesHtml(visibles, total) {
+  if (!total) return '<div class="vide">Aucune candidature pour l\'instant.<br><br><a class="btn principal" href="#/ajouter">Ajouter ma première candidature</a></div>';
+  if (!visibles.length) return '<div class="vide">Aucun résultat.</div>';
+  if (estOrdi()) return '<div class="carte">' + tableauCandidatures(visibles) + "</div>";
+  return '<div class="pile">' + visibles.map(c =>
+    '<a class="ligne-cand" href="#/candidature/' + encodeURIComponent(c.id) + '"><span class="haut"><span class="ent">' + esc(c.entreprise) +
+    '</span><span class="badge ' + c.statut + '">' + STATUTS[c.statut] + '</span></span><span class="poste">' + esc(c.poste || "Poste non précisé") +
+    '</span><span class="meta">' + esc(metaCandidature(c)) + "</span></a>").join("") + "</div>";
+}
+
+function tableauCandidatures(liste) {
+  if (!liste.length) return '<div class="vide">Aucune candidature.</div>';
+  return '<div class="tableau-conteneur"><table class="tableau"><thead><tr><th>Entreprise</th><th>Poste</th><th>Ville</th><th>Type</th><th>Statut</th>' +
+    "<th>Envoyée le</th><th>Dernière activité</th><th></th></tr></thead><tbody>" +
+    liste.map(c => '<tr class="cliquable" data-lien="#/candidature/' + encodeURIComponent(c.id) + '" tabindex="0"><td class="ent">' + esc(c.entreprise) + "</td><td>" +
+      esc(c.poste) + "</td><td>" + esc(c.lieu) + "</td><td>" + esc(CONTRATS[c.type_contrat] || "") + '</td><td><span class="badge ' + c.statut + '">' +
+      STATUTS[c.statut] + '</span></td><td class="discret">' + (c.date_envoi ? esc(dateCourte(c.date_envoi)) : "-") + '</td><td class="discret">' +
+      esc(c.joursSansNouvelles ? "Aucune réponse (" + c.joursSansNouvelles + " j)" : ilYa(c.date_derniere_activite)) +
+      '</td><td style="text-align:right"><a class="btn" style="min-height:34px" href="#/modifier/' + encodeURIComponent(c.id) + '">Modifier</a></td></tr>').join("") +
+    "</tbody></table></div>";
+}
+
+ACTIONS.filtreStatut = el => {
+  App.ui.statut = el.getAttribute("data-statut");
+  const liste = cacheLire("candidatures") || [];
+  $("#app").innerHTML = htmlCandidatures(liste);
+};
+document.addEventListener("input", e => {
+  if (e.target.matches("[data-recherche]")) {
+    App.ui.recherche = e.target.value;
+    const liste = cacheLire("candidatures") || [];
+    $("#liste-candidatures").innerHTML = listeCandidaturesHtml(filtrerLocal(liste), liste.length);
+  }
+  if (e.target.matches("[data-recherche-ordi]")) {
+    App.ui.recherche = e.target.value;
+    $("#tableau-ordi").innerHTML = tableauCandidatures(filtrerLocal(cacheLire("candidatures") || []));
+  }
+});
+
+/* ---------------------------------------------------------------------------
+ * FICHE D'UNE CANDIDATURE
+ * ------------------------------------------------------------------------- */
+function vueFiche(id) {
+  charger("fiche-" + id, () => api("apiCandidature", id), c => htmlFiche(c)).then(c => {
+    if (c && window.Guide) Guide.astuce("fiche", '[data-guide="statut-fiche"]', "Touche un statut pour le changer : l'historique se met à jour tout seul.");
+  });
+}
+
+const LIBELLES_EVT = {
+  CREATION: "Candidature ajoutée", STATUT: "Statut modifié", RELANCE: "Relance envoyée", AGENDA: "Ajouté à ton agenda",
+  ACCUSE_RECEPTION: "Candidature bien reçue", REFUS: "Réponse négative", ENTRETIEN: "Entretien proposé", OFFRE: "Proposition reçue",
+  ACTION_REQUISE: "Action demandée", IMPORT: "Importée"
+};
+
+function htmlFiche(c) {
+  const infos = [c.lieu, CONTRATS[c.type_contrat], c.date_envoi ? "envoyée le " + dateCourte(c.date_envoi) : ""].filter(Boolean).join(" · ");
+  const etapes = ["ENVOYEE", "ENTRETIEN", "OFFRE", "REFUS"];
+  const hist = c.historique || [];
+  return '<div class="page">' +
+    '<div class="barre-retour espace"><button class="rond" data-act="retour" aria-label="Retour">' + ico("retour") + "</button>" +
+      '<a class="rond" href="#/modifier/' + encodeURIComponent(c.id) + '" aria-label="Modifier">' + ico("crayon") + "</a></div>" +
+    '<div class="entete" style="gap:6px"><span style="font-size:14px;color:var(--second);font-weight:600">' + esc(c.entreprise) + "</span>" +
+      '<h1 class="titre-ecran" style="line-height:1.2">' + esc(c.poste || "Poste non précisé") + '</h1><span class="sous-titre">' + esc(infos) + "</span></div>" +
+    (c.statut === "ABANDON" ? '<div class="bandeau info">Cette candidature est retirée de ta liste.<button class="btn" data-act="statut" data-statut="ENVOYEE" data-id="' + esc(c.id) +
+      '">La remettre</button></div>' : "") +
+    ((c.propositionsEnAttente || []).length ? '<a class="bandeau info" href="#/valider">' + pluriel(c.propositionsEnAttente.length, "nouvelle réponse détectée", "nouvelles réponses détectées") +
+      " dans tes mails : à valider</a>" : "") +
+    '<div class="pile" style="gap:8px"><span class="label" style="font-size:13px;font-weight:600">Statut</span>' +
+      '<div class="segmente" data-guide="statut-fiche">' + etapes.map(s => '<button class="' + s + (c.statut === s ? " on" : "") + '" data-act="statut" data-statut="' + s +
+        '" data-id="' + esc(c.id) + '">' + STATUTS[s] + "</button>").join("") + "</div>" +
+      (c.statut === "A_POSTULER" ? '<span class="sous-titre">À postuler : touche « Envoyée » quand c\'est fait.</span>' : "") + "</div>" +
+    '<div class="rangee deux">' +
+      (urlSure(c.lien_offre) ? '<a class="btn principal" href="' + esc(c.lien_offre) + '" target="_blank" rel="noopener">Voir l\'offre</a>' : '<a class="btn" href="#/modifier/' + encodeURIComponent(c.id) + '">Ajouter le lien</a>') +
+      '<button class="btn" data-act="relance" data-id="' + esc(c.id) + '">Noter une relance</button></div>' +
+    (c.joursSansNouvelles ? '<div class="bandeau alerte">Pas de réponse depuis ' + c.joursSansNouvelles + " jours : c'est le bon moment pour relancer.</div>" : "") +
+    (c.prochaine_etape ? '<div class="bandeau info"><b>Prochaine étape :</b> ' + esc(c.prochaine_etape) + "</div>" : "") +
+    '<div class="pile" style="gap:12px"><h2 class="titre-2">Historique</h2><div class="historique">' +
+      (hist.length ? hist.map(e => '<div class="evt"><span class="point ' + esc(e.statut || e.type) + '"></span><div style="display:flex;flex-direction:column;gap:2px;min-width:0">' +
+        '<span class="t1">' + esc(e.texte || LIBELLES_EVT[e.type] || e.type) + '</span><span class="t2">' + esc(dateCourte(e.date)) +
+        (e.lien ? ' · <a style="color:var(--accent)" href="' + esc(urlSure(e.lien)) + '" target="_blank" rel="noopener">ouvrir</a>' : "") + "</span></div></div>").join("") :
+        '<span class="sous-titre">Rien pour l\'instant.</span>') + "</div></div>" +
+    '<div class="pile" style="gap:8px"><h2 class="titre-2">Notes</h2>' +
+      (c.notes ? '<p class="notes">' + esc(c.notes) + "</p>" : '<a class="vide" href="#/modifier/' + encodeURIComponent(c.id) + '">Ajouter une note</a>') + "</div>" +
+    (c.statut !== "ABANDON" ? '<button class="btn fantome danger" data-act="abandon" data-id="' + esc(c.id) + '">Retirer de ma liste</button>' : "") +
+    "</div>";
+}
+
+/** Changement de statut optimiste (rollback si erreur). */
+ACTIONS.statut = el => {
+  const id = el.getAttribute("data-id");
+  const statut = el.getAttribute("data-statut");
+  const cle = "fiche-" + id;
+  const avant = cacheLire(cle);
+  if (!avant || avant.statut === statut) return;
+  const optimiste = Object.assign({}, avant, {statut: statut});
+  cacheEcrire(cle, optimiste);
+  $("#app").innerHTML = htmlFiche(optimiste);
+  api("apiChangerStatut", id, statut, "").then(c => {
+    cacheOublierListes();
+    if (window.Guide) Guide.cocher("STATUT_CHANGE");
+    toast("Statut : " + STATUTS[statut]);
+    return api("apiCandidature", id).then(f => { cacheEcrire(cle, f); if (App.route.id === id) $("#app").innerHTML = htmlFiche(f); });
+  }).catch(e => {
+    cacheEcrire(cle, avant);
+    if (App.route.id === id) $("#app").innerHTML = htmlFiche(avant);
+    erreur(e);
+  });
+};
+ACTIONS.relance = el => {
+  const id = el.getAttribute("data-id");
+  el.disabled = true;
+  api("apiNoterRelance", id).then(() => api("apiCandidature", id)).then(f => {
+    cacheEcrire("fiche-" + id, f);
+    cacheOublierListes();
+    if (App.route.id === id) $("#app").innerHTML = htmlFiche(f);
+    toast("Relance notée");
+  }).catch(e => { el.disabled = false; erreur(e); });
+};
+ACTIONS.abandon = el => {
+  const id = el.getAttribute("data-id");
+  ouvrirFeuille('<h2 class="titre-2">Retirer cette candidature ?</h2><p class="sous-titre" style="font-size:15px">Elle passe en « Abandonnée ». Rien n\'est effacé : tu pourras la remettre.</p>' +
+    '<div class="rangee deux"><button class="btn" data-act="fermerFeuille">Annuler</button><button class="btn principal" data-act="confirmerAbandon" data-id="' + esc(id) + '">Retirer</button></div>');
+};
+ACTIONS.confirmerAbandon = el => {
+  const id = el.getAttribute("data-id");
+  fermerFeuille();
+  api("apiSupprimerCandidature", id).then(() => {
+    cacheOublierListes();
+    toast("Candidature retirée", {action: {libelle: "Annuler", fn: () => api("apiChangerStatut", id, "ENVOYEE", "").then(() => { cacheOublierListes(); aller("#/candidature/" + encodeURIComponent(id)); })}});
+    aller("#/candidatures");
+  }).catch(erreur);
+};
+function cacheOublierListes() {
+  ["candidatures", "accueil", "stats"].forEach(k => { try { sessionStorage.removeItem("jt-c-" + k); } catch (e) {} });
+}
+
+/* ---------------------------------------------------------------------------
+ * AJOUTER / MODIFIER (même formulaire)
+ * ------------------------------------------------------------------------- */
+function vueFormulaire(id) {
+  const jeton = App.jeton;
+  if (!id) {
+    peindre(jeton, htmlFormulaire({statut: "ENVOYEE", type_contrat: (App.etat.typesContrat || [])[0] || "STAGE", date_envoi: jourIso()}));
+    if (window.Guide) Guide.astuce("ajouter", "#f-ent", "Seuls l'entreprise et le poste comptent. Le reste peut attendre.");
+    return;
+  }
+  const enCache = cacheLire("fiche-" + id);
+  if (enCache) peindre(jeton, htmlFormulaire(enCache));
+  else peindre(jeton, squeletteGenerique());
+  api("apiCandidature", id).then(c => { cacheEcrire("fiche-" + id, c); peindre(jeton, htmlFormulaire(c)); }).catch(erreur);
+}
+
+function htmlFormulaire(c) {
+  const modif = !!c.id;
+  const d = enDate(c.date_envoi);
+  const pil = (nom, valeurs, courant) => '<div class="choix" data-choix="' + nom + '">' + valeurs.map(v => '<button type="button" class="pilule' + (v === courant ? " on" : "") +
+    '" data-act="pilule" data-valeur="' + v + '">' + (nom === "statut" ? STATUTS[v] : CONTRATS[v]) + "</button>").join("") + "</div>";
+  return '<div class="page sans-nav">' +
+    '<div class="barre-retour espace"><button class="rond" data-act="retour" aria-label="Fermer">' + ico("fermer") + "</button>" +
+      '<h1 class="titre-ecran" style="font-size:20px">' + (modif ? "Modifier" : "Nouvelle candidature") + '</h1><span style="width:44px"></span></div>' +
+    '<form id="formulaire" class="pile" style="gap:14px" novalidate data-id="' + esc(c.id || "") + '">' +
+      '<div class="encart-lien"><label for="f-lien">Colle le lien de l\'offre (facultatif)</label><div class="ligne">' +
+        '<input id="f-lien" type="url" inputmode="url" placeholder="https://..." value="' + esc(c.lien_offre || "") + '">' +
+        '<button type="button" class="btn principal" data-act="collerLien">Coller</button></div></div>' +
+      '<div class="champ"><label for="f-ent">Entreprise</label><input id="f-ent" type="text" required placeholder="Ex. Decathlon" value="' + esc(c.entreprise || "") + '"></div>' +
+      '<div class="champ"><label for="f-poste">Poste</label><input id="f-poste" type="text" placeholder="Ex. Stage Assistant(e) RH" value="' + esc(c.poste || "") + '"></div>' +
+      '<div class="grille-2" style="gap:10px"><div class="champ"><label for="f-ville">Ville</label><input id="f-ville" type="text" placeholder="Paris" value="' + esc(c.lieu || "") + '"></div>' +
+        '<div class="champ"><label for="f-date">Date d\'envoi</label><input id="f-date" type="date" value="' + (d ? jourIso(d) : "") + '"></div></div>' +
+      '<div class="champ"><span class="label">Type de contrat</span>' + pil("type", ["STAGE", "ALTERNANCE", "CDI", "CDD", "JOB"], c.type_contrat) + "</div>" +
+      '<div class="champ"><span class="label">Statut</span>' + pil("statut", ORDRE_STATUTS, c.statut) + "</div>" +
+      '<div class="champ"><label for="f-notes">Notes</label><textarea id="f-notes" rows="3" placeholder="Contact, salaire, ressenti...">' + esc(c.notes || "") + "</textarea></div>" +
+      '<div class="champ"><label for="f-etape">Prochaine étape (facultatif)</label><input id="f-etape" type="text" placeholder="Ex. Entretien le 11/12 à 14h" value="' + esc(c.prochaine_etape || "") + '"></div>' +
+    "</form>" +
+    '<div class="barre-action"><div class="interieur"><button class="btn principal grand" data-act="enregistrerCandidature">Enregistrer</button></div></div>' +
+    "</div>";
+}
+
+ACTIONS.pilule = el => {
+  $$(".pilule", el.parentNode).forEach(b => b.classList.remove("on"));
+  el.classList.add("on");
+};
+ACTIONS.collerLien = () => {
+  const champ = $("#f-lien");
+  if (navigator.clipboard && navigator.clipboard.readText) {
+    navigator.clipboard.readText().then(t => {
+      if (/^https?:\/\//i.test(String(t).trim())) { champ.value = String(t).trim(); toast("Lien collé"); }
+      else { champ.focus(); toast("Le presse-papiers ne contient pas de lien : colle-le dans le champ."); }
+    }).catch(() => { champ.focus(); toast("Colle le lien dans le champ (appui long > Coller)."); });
+  } else {
+    champ.focus();
+  }
+};
+ACTIONS.enregistrerCandidature = el => {
+  const f = $("#formulaire");
+  const choix = nom => { const b = $('[data-choix="' + nom + '"] .pilule.on'); return b ? b.getAttribute("data-valeur") : ""; };
+  const obj = {
+    entreprise: $("#f-ent").value.trim(), poste: $("#f-poste").value.trim(), lieu: $("#f-ville").value.trim(),
+    date_envoi: $("#f-date").value || "", lien_offre: $("#f-lien").value.trim(), notes: $("#f-notes").value.trim(),
+    prochaine_etape: $("#f-etape").value.trim(), type_contrat: choix("type"), statut: choix("statut")
+  };
+  if (!obj.entreprise) { $("#f-ent").focus(); return toast("Indique le nom de l'entreprise.", {erreur: true}); }
+  if (obj.lien_offre && !/^https?:\/\//i.test(obj.lien_offre)) { $("#f-lien").focus(); return toast("Le lien doit commencer par https://", {erreur: true}); }
+  const id = f.getAttribute("data-id");
+  if (id) obj.id = id;
+  el.disabled = true;
+  el.textContent = "Enregistrement…";
+  api("apiEnregistrerCandidature", obj).then(c => {
+    cacheOublierListes();
+    try { sessionStorage.removeItem("jt-c-fiche-" + c.id); } catch (e) {}
+    if (!id && window.Guide) Guide.cocher("PREMIERE_CANDIDATURE");
+    toast(id ? "Modifications enregistrées" : "Candidature ajoutée");
+    history.replaceState(null, "", "#/candidature/" + encodeURIComponent(c.id));
+    rendre();
+  }).catch(e => { el.disabled = false; el.textContent = "Enregistrer"; erreur(e); });
+};
+</script>

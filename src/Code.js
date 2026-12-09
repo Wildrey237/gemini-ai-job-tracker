@@ -21,6 +21,11 @@ function doGet(e) {
     return t.evaluate()
         .setTitle("Mes candidatures")
         .addMetaTag("viewport", "width=device-width, initial-scale=1, viewport-fit=cover")
+        // Ajout à l'écran d'accueil (seules ces balises sont acceptées par HtmlService sur la page principale)
+        .addMetaTag("apple-mobile-web-app-capable", "yes")
+        .addMetaTag("mobile-web-app-capable", "yes")
+        .addMetaTag("apple-mobile-web-app-title", "Mes candidatures")
+        .addMetaTag("apple-mobile-web-app-status-bar-style", "default")
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
 
@@ -99,7 +104,12 @@ function apiEtat() {
                 const ss = sheetUtilisateur_();
                 migrerSiBesoin_();
                 etat.espace = {existe: true, introuvable: false, url: ss.getUrl()};
-                etat.prenom = reglage_("PRENOM");
+                const r = reglages_();
+                etat.prenom = r.PRENOM;
+                // Thème appliqué dès le démarrage (la copie localStorage évite le flash, le Sheet fait foi).
+                etat.theme = r.THEME;
+                etat.sombre = r.MODE_SOMBRE;
+                etat.typesContrat = r.TYPES_CONTRAT;
                 etat.automatisationActive = automatisationActive_();
                 // Quota du jour, pause IA, erreur durable (modèle introuvable, clé refusée) : affichés par l'app.
                 etat.ia = etatIA_();

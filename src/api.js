@@ -208,6 +208,7 @@ function apiReglages() {
             aCleGemini: aCleGemini_(),
             email: utilisateurCourant_(),
             automatisationActive: automatisationActive_(),
+            dernierScan: (() => { const n = parseInt(propUtilisateur_(JT_CURSEUR_SUIVI) || "0", 10); return n ? new Date(n * 1000).toISOString() : null; })(),
             urlFichier: sheetUtilisateur_().getUrl(),
             ia: etatIA_(),
             // Menus déroulants de Réglages > Avancé : modèles réellement disponibles avec la clé (recommandé en tête).

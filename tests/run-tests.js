@@ -86,6 +86,22 @@ test("seules les fonctions prévues sont publiques (sans '_' final)", () => {
     assert.deepStrictEqual(publiques, [], "Fonctions publiques non prévues : " + publiques.join(", "));
 });
 
+test("interface : chaque script de src/ui/*.html compile", () => {
+    const dir = path.join(SRC, "ui");
+    fs.readdirSync(dir).filter(f => f.endsWith(".html")).forEach(f => {
+        const html = fs.readFileSync(path.join(dir, f), "utf8");
+        const re = /<script>([\s\S]*?)<\/script>/g;
+        let m;
+        while ((m = re.exec(html))) {
+            try {
+                new vm.Script(m[1], {filename: "ui/" + f});
+            } catch (e) {
+                throw new Error("ui/" + f + " : " + e.message);
+            }
+        }
+    });
+});
+
 // Contexte partagé avec tous les fichiers chargés (ordre alphabétique, comme un ordre quelconque)
 const G = vm.createContext({console});
 fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), G, {filename: f}));
@@ -1475,6 +1491,9 @@ test("accueil : KPI, à valider, offres, objectif du jour sans double compte", (
     assert.strictEqual(a.nouvellesOffres, 2);
     assert.strictEqual(a.offresFortes, 1);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(a.objectifJour)), {fait: 1, objectif: 2});
+    assert.strictEqual(a.kpi.envoyeesTotal, 5);
+    assert.strictEqual(a.kpi.envoyeesSemaine, 1, "f envoyée le mercredi 18 (b : dimanche 15, semaine précédente)");
+    assert.strictEqual(a.kpi.tauxReponse, 40);
 });
 test("accueil : entretiens à venir (passés et candidatures refusées exclus), relances après 14 jours", () => {
     const a = g("calculerAccueil_")(candsP4, propsP4, offresP4, {OBJECTIF_JOUR: 2, RELANCE_JOURS: 14}, nowP4);

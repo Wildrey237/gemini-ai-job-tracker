@@ -120,7 +120,26 @@ Tests depuis l'éditeur : `test_api_accueil`, `test_api_candidatures`, `test_api
 
 **Onglet `logs`** : `Erreur = Oui` est réservé aux vraies exceptions (bug, service Google en échec) et aux problèmes d'IA qui demandent une action (modèle introuvable, clé refusée). Les erreurs prévisibles (saisie invalide, `CHOIX_REQUIS`, proposition déjà traitée…) ne sont pas journalisées ; prérequis manquants, analyse déjà en cours et erreurs IA passagères (quota, indisponibilité) le sont avec `Erreur = Non`.
 
-## 7. Mode debug
+## 7. Interface (phase 5)
+
+Fichiers : `src/ui/index.html` (coquille, thème appliqué avant affichage), `styles.html` (3 thèmes × clair/sombre en variables CSS), `app.html` (appels serveur, routeur `#/…`, cache `sessionStorage`, toasts), `vues.html` (Accueil, Candidatures, Fiche, Ajouter/Modifier), `vues2.html` (À valider, Offres, Stats, Réglages, Aide, onboarding, démarrage), `guide.html` (visite guidée, astuces, checklist, fiches d'aide — contenu en données).
+
+- Mobile (< 1024 px) : barre d'onglets en bas ; ordinateur (≥ 1024 px) : menu latéral, tableau de bord avec propositions et tableau des candidatures.
+- UI optimiste pour valider / ignorer / changer un statut / garder une offre (retour arrière + message si erreur).
+- Valider une proposition : 1 tap (2 si l'app demande « C'est pour quelle candidature ? »).
+
+**Aperçu local sans Apps Script** (faux serveur avec données fictives) :
+
+```bash
+node tests/ui/apercu.js            # écrit tests/ui/sortie/apercu.html
+open "tests/ui/sortie/apercu.html#/accueil"
+# Paramètres : ?theme=ROSE&sombre=1  ?vide=1 (aucune donnée)  ?visite=1 (visite guidée)
+#              ?onboarding=CLE  ?rodage=termine  ?pause=1  ?astuces=0  ?etape=N (avance la visite)
+```
+
+Limite connue : la web app Apps Script est servie dans un cadre (iframe). L'icône d'écran d'accueil et la couleur de barre ne peuvent pas être fixées par l'app : iOS utilise une capture de la page.
+
+## 8. Mode debug
 
 Une page technique (`?page=debug`) permet de tester l'onboarding et les appels serveur. Elle n'est servie qu'aux comptes ayant `DEBUG=true` dans **leurs** UserProperties :
 
@@ -129,7 +148,7 @@ Une page technique (`?page=debug`) permet de tester l'onboarding et les appels s
 
 Pour tous les autres utilisateurs, le paramètre `?page=debug` est ignoré.
 
-## 8. Tests
+## 9. Tests
 
 ```bash
 node tests/run-tests.js

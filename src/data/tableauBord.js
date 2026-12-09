@@ -85,10 +85,17 @@ function calculerAccueil_(candidatures, propositions, offres, r, maintenant) {
         .sort((a, b) => b.jours - a.jours);
 
     const nouvelles = offres.filter(o => o.etat === "NOUVELLE");
+    // Envoyées au total (tout sauf « à postuler ») et cette semaine (depuis lundi)
+    const debutSemaine = lundi_(maintenant).getTime();
+    const envoyeesTotal = candidatures.filter(c => c.statut !== "A_POSTULER" && (c.statut !== "ABANDON" || enDate_(c.date_envoi)));
+    const stats = calculerStats_(candidatures, maintenant);
     return {
         kpi: {
             total: actives.length, aPostuler: compte("A_POSTULER"), envoyees: compte("ENVOYEE"), entretiens: compte("ENTRETIEN"),
-            offres: compte("OFFRE"), refus: compte("REFUS")
+            offres: compte("OFFRE"), refus: compte("REFUS"),
+            envoyeesTotal: envoyeesTotal.length,
+            envoyeesSemaine: envoyeesTotal.filter(c => enDate_(c.date_envoi) && enDate_(c.date_envoi).getTime() >= debutSemaine).length,
+            tauxReponse: stats.tauxReponse
         },
         aValider: propositions.filter(p => p.etat === "EN_ATTENTE").length,
         nouvellesOffres: nouvelles.length,

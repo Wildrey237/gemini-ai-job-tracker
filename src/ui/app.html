@@ -1,0 +1,283 @@
+<script>
+"use strict";
+/* ==========================================================================
+   MES CANDIDATURES — application (SPA vanilla, routeur par hash)
+   Écrans : #/accueil #/candidatures #/candidature/:id #/ajouter #/modifier/:id
+            #/valider #/offres #/stats #/reglages #/aide (+ onboarding)
+   Textes simples : jamais « thread », « LLM » ni « API » à l'écran.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------------
+ * OUTILS
+ * ------------------------------------------------------------------------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
+
+function esc(s) {
+  return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
+function urlSure(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : ""; }
+function pluriel(n, un, plusieurs) { return n + " " + (n > 1 ? plusieurs : un); }
+
+const STATUTS = {A_POSTULER: "À postuler", ENVOYEE: "Envoyée", ENTRETIEN: "Entretien", OFFRE: "Offre", REFUS: "Refus", ABANDON: "Abandonnée"};
+const ORDRE_STATUTS = ["A_POSTULER", "ENVOYEE", "ENTRETIEN", "OFFRE", "REFUS"];
+const CONTRATS = {STAGE: "Stage", ALTERNANCE: "Alternance", CDI: "CDI", CDD: "CDD", JOB: "Job", AUTRE: "Autre"};
+const CATEGORIES = {ACCUSE_RECEPTION: "Candidature bien reçue", REFUS: "Refus", ENTRETIEN: "Entretien", OFFRE: "Offre", ACTION_REQUISE: "Action demandée"};
+const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+/* Dates : le serveur envoie des chaînes ISO (ou AAAA-MM-JJ). */
+function enDate(v) {
+  if (!v) return null;
+  if (v instanceof Date) return v;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v));
+  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+}
+function dateCourte(v) { const d = enDate(v); return d ? d.getDate() + " " + MOIS[d.getMonth()] : ""; }
+function dateLongue(v) { const d = enDate(v); return d ? JOURS[d.getDay()].charAt(0).toUpperCase() + JOURS[d.getDay()].slice(1) + " " + d.getDate() + " " + MOIS[d.getMonth()] : ""; }
+function heureFr(h) { return h ? String(h).replace(":", "h") : ""; }
+function joursDepuis(v) { const d = enDate(v); return d ? Math.floor((Date.now() - d.getTime()) / 86400000) : null; }
+function ilYa(v) {
+  const j = joursDepuis(v);
+  if (j === null) return "";
+  if (j <= 0) return "aujourd'hui";
+  if (j === 1) return "hier";
+  return "il y a " + j + " jours";
+}
+function moment(v) {
+  const d = enDate(v);
+  if (!d) return "";
+  const h = String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0");
+  const j = joursDepuis(v);
+  if (j <= 0 && new Date().getDate() === d.getDate()) return "aujourd'hui à " + h;
+  if (j <= 1) return "hier à " + h;
+  return "le " + dateCourte(d) + " à " + h;
+}
+function jourIso(d) {
+  const x = d || new Date();
+  return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+}
+function estOrdi() { return window.matchMedia("(min-width: 1024px)").matches; }
+
+/* Icônes (traits, currentColor) */
+const I = {
+  accueil: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+  liste: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  reglages: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  etincelle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
+  valise: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  calendrier: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  mail: '<path d="M4 4h16v16H4z"/><path d="m4 6 8 7 8-7"/>',
+  retour: '<path d="m15 18-6-6 6-6"/>',
+  fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
+  crayon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  loupe: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  aide: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>',
+  lecture: '<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',
+  actualiser: '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>'
+};
+function ico(nom, taille, epaisseur) {
+  const t = taille || 20;
+  return '<svg aria-hidden="true" width="' + t + '" height="' + t + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (epaisseur || 2) +
+    '" stroke-linecap="round" stroke-linejoin="round">' + I[nom] + "</svg>";
+}
+
+/* ---------------------------------------------------------------------------
+ * SERVEUR (google.script.run en promesse)
+ * Toutes les fonctions serveur renvoient {ok, data} ou {ok:false, code, erreur}.
+ * ------------------------------------------------------------------------- */
+function api(nom) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  return new Promise((ok, ko) => {
+    const fin = r => {
+      if (r && r.ok) ok(r.data);
+      else ko({code: (r && r.code) || "ERREUR", erreur: (r && r.erreur) || "Une erreur est survenue. Réessaie."});
+    };
+    const echec = e => ko({code: "RESEAU", erreur: "Connexion impossible. Vérifie ta connexion et réessaie." + (e && e.message ? "" : "")});
+    if (window.google && google.script && google.script.run) {
+      const r = google.script.run.withSuccessHandler(fin).withFailureHandler(echec);
+      r[nom].apply(r, args);
+    } else if (window.JT_SIMULATION) {
+      window.JT_SIMULATION(nom, args).then(fin, echec);
+    } else {
+      echec(new Error("hors Apps Script"));
+    }
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * ÉTAT ET CACHE
+ * ------------------------------------------------------------------------- */
+const App = {
+  etat: null,             // apiEtat
+  jeton: 0,               // anti-affichage périmé
+  route: {nom: "", id: ""},
+  compteurs: {aValider: 0, offres: 0},
+  ui: {statut: "", recherche: "", ongletOffres: "NOUVELLE", aide: -1, rechercheAide: "", choix: {}, onb: {}, avance: false},
+  guideEtat: null         // apiGuide (copie locale dans localStorage)
+};
+
+function cacheLire(cle) {
+  try { return JSON.parse(sessionStorage.getItem("jt-c-" + cle) || "null"); } catch (e) { return null; }
+}
+function cacheEcrire(cle, v) {
+  try { sessionStorage.setItem("jt-c-" + cle, JSON.stringify(v)); } catch (e) { /* stockage plein : on s'en passe */ }
+}
+function cacheOublier() {
+  try { Object.keys(sessionStorage).filter(k => k.indexOf("jt-c-") === 0).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
+}
+
+/* ---------------------------------------------------------------------------
+ * MESSAGES (toasts) ET FEUILLES
+ * ------------------------------------------------------------------------- */
+function toast(message, options) {
+  const o = options || {};
+  const zone = $(".toasts");
+  const el = document.createElement("div");
+  el.className = "toast" + (o.erreur ? " erreur" : "");
+  el.innerHTML = "<span>" + esc(message) + "</span>" + (o.action ? '<button type="button">' + esc(o.action.libelle) + "</button>" : "");
+  if (o.action) el.querySelector("button").addEventListener("click", () => { el.remove(); o.action.fn(); });
+  zone.appendChild(el);
+  setTimeout(() => el.remove(), o.duree || (o.erreur ? 6000 : 3500));
+}
+function erreur(e) { toast((e && e.erreur) || "Une erreur est survenue. Réessaie.", {erreur: true}); }
+
+function ouvrirFeuille(html, surOuverture) {
+  fermerFeuille();
+  const voile = document.createElement("div");
+  voile.className = "voile";
+  voile.innerHTML = '<div class="feuille" role="dialog" aria-modal="true">' + html + "</div>";
+  voile.addEventListener("click", e => { if (e.target === voile) fermerFeuille(); });
+  document.body.appendChild(voile);
+  if (surOuverture) surOuverture(voile.firstChild);
+  const premier = voile.querySelector("input, select, textarea, button");
+  if (premier && !estMobileTactile()) premier.focus();
+}
+function fermerFeuille() { const v = $(".voile"); if (v) v.remove(); }
+function estMobileTactile() { return window.matchMedia("(pointer: coarse)").matches; }
+
+/* ---------------------------------------------------------------------------
+ * THÈME
+ * ------------------------------------------------------------------------- */
+function appliquerTheme(theme, sombre) {
+  document.documentElement.setAttribute("data-theme", theme || "CLASSIQUE");
+  document.documentElement.setAttribute("data-mode", sombre ? "sombre" : "clair");
+  try { localStorage.setItem("jt-theme", JSON.stringify({theme: theme, sombre: !!sombre})); } catch (e) {}
+  const fond = getComputedStyle(document.documentElement).getPropertyValue("--fond").trim();
+  const meta = $('meta[name="theme-color"]');
+  if (meta && fond) meta.setAttribute("content", fond);
+}
+
+/* ---------------------------------------------------------------------------
+ * NAVIGATION
+ * ------------------------------------------------------------------------- */
+function aller(hash) { if (location.hash === hash) rendre(); else location.hash = hash; }
+
+function rendreNav() {
+  const r = App.route.nom;
+  const actif = noms => noms.indexOf(r) !== -1 ? " actif" : "";
+  const c = App.compteurs;
+  $(".nav-bas").innerHTML =
+    '<a href="#/accueil" class="' + actif(["accueil", "valider", "offres"]) + '" data-guide="nav-accueil">' + ico("accueil", 24) + "Accueil</a>" +
+    '<a href="#/candidatures" class="' + actif(["candidatures", "candidature"]) + '" data-guide="nav-candidatures">' + ico("liste", 24) + "Candidatures</a>" +
+    '<a href="#/ajouter" class="fab" aria-label="Ajouter une candidature" data-guide="bouton-ajouter">' + ico("plus", 26, 2.5) + "</a>" +
+    '<a href="#/stats" class="' + actif(["stats"]) + '" data-guide="nav-stats">' + ico("stats", 24) + "Stats</a>" +
+    '<a href="#/reglages" class="' + actif(["reglages", "aide"]) + '" data-guide="nav-reglages">' + ico("reglages", 24) + "Réglages</a>";
+  $(".nav-cote").innerHTML =
+    '<span class="marque">Mes candidatures</span>' +
+    '<a href="#/accueil" class="' + actif(["accueil"]) + '" data-guide="nav-accueil">' + ico("accueil") + "Tableau de bord</a>" +
+    '<a href="#/valider" class="' + actif(["valider"]) + '" data-guide="tuile-valider">' + ico("etincelle") + "À valider" +
+      (c.aValider ? '<span class="compteur">' + c.aValider + "</span>" : "") + "</a>" +
+    '<a href="#/offres" class="' + actif(["offres"]) + '" data-guide="tuile-offres">' + ico("valise") + "Offres trouvées" +
+      (c.offres ? '<span class="compteur doux">' + c.offres + "</span>" : "") + "</a>" +
+    '<a href="#/candidatures" class="' + actif(["candidatures", "candidature", "modifier"]) + '" data-guide="nav-candidatures">' + ico("liste") + "Candidatures</a>" +
+    '<a href="#/ajouter" class="' + actif(["ajouter"]) + '" data-guide="bouton-ajouter">' + ico("plus") + "Ajouter</a>" +
+    '<a href="#/stats" class="' + actif(["stats"]) + '" data-guide="nav-stats">' + ico("stats") + "Stats</a>" +
+    '<a href="#/reglages" class="' + actif(["reglages"]) + '" data-guide="nav-reglages">' + ico("reglages") + "Réglages</a>" +
+    '<a href="#/aide" class="bas' + actif(["aide"]) + '">' + ico("aide") + "Aide</a>";
+}
+function masquerNav(masquer) {
+  $(".nav-bas").classList.toggle("cache", !!masquer);
+  $(".nav-cote").classList.toggle("cache", !!masquer);
+  document.body.style.display = masquer ? "block" : "";
+}
+
+const ROUTES = {
+  accueil: () => vueAccueil(), candidatures: () => vueCandidatures(), candidature: id => vueFiche(id),
+  ajouter: () => vueFormulaire(null), modifier: id => vueFormulaire(id), valider: () => vueValider(),
+  offres: () => vueOffres(), stats: () => vueStats(), reglages: () => vueReglages(), aide: () => vueAide()
+};
+
+function rendre() {
+  const m = /^#\/([a-z]+)(?:\/(.+))?$/.exec(location.hash || "");
+  const nom = m && ROUTES[m[1]] ? m[1] : "accueil";
+  App.route = {nom: nom, id: m && m[2] ? decodeURIComponent(m[2]) : ""};
+  App.jeton++;
+  fermerFeuille();
+  if (!App.etat) return;
+  if (App.etat.espace.introuvable) return vueEspaceIntrouvable();
+  if (!App.etat.espace.existe || App.etat.etape !== "TERMINE") return vueOnboarding();
+  masquerNav(false);
+  // Formulaire : pas de barre d'onglets (le bouton Enregistrer occupe le bas de l'écran), comme la maquette.
+  document.body.classList.toggle("sans-nav-bas", nom === "ajouter" || nom === "modifier");
+  rendreNav();
+  ROUTES[nom](App.route.id);
+  window.scrollTo(0, 0);
+  if (window.Guide) Guide.surEcran(nom);
+}
+
+/** Affiche le contenu de la page (si l'écran est toujours celui demandé). */
+function peindre(jeton, html) {
+  if (jeton !== App.jeton) return false;
+  $("#app").innerHTML = html;
+  if (window.Guide && Guide.actif()) setTimeout(() => Guide.replacer(), 50);
+  return true;
+}
+
+/** Charge des données : cache immédiat, squelette sinon, puis données fraîches. */
+function charger(cle, appel, rendu, squelette) {
+  const jeton = App.jeton;
+  const enCache = cacheLire(cle);
+  if (enCache) peindre(jeton, rendu(enCache));
+  else peindre(jeton, squelette || squeletteGenerique());
+  return appel().then(d => {
+    cacheEcrire(cle, d);
+    peindre(jeton, rendu(d));
+    return d;
+  }).catch(e => {
+    if (!enCache) peindre(jeton, '<div class="page"><div class="bandeau erreur">' + esc(e.erreur) +
+      '<button class="btn" data-act="recharger">Réessayer</button></div></div>');
+    else erreur(e);
+  });
+}
+function squeletteGenerique() {
+  return '<div class="page"><div class="sq" style="height:34px;width:60%"></div><div class="grille-2"><div class="sq" style="height:110px"></div><div class="sq" style="height:110px"></div></div>' +
+    '<div class="sq" style="height:72px"></div><div class="sq" style="height:72px"></div><div class="sq" style="height:72px"></div></div>';
+}
+
+/* ---------------------------------------------------------------------------
+ * ACTIONS (délégation : data-act="nom" sur les boutons)
+ * ------------------------------------------------------------------------- */
+const ACTIONS = {};
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el || el.disabled) return;
+  const fn = ACTIONS[el.getAttribute("data-act")];
+  if (fn) { e.preventDefault(); fn(el, e); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && $(".voile")) fermerFeuille();
+  const el = e.target.closest && e.target.closest("[data-lien]");
+  if (el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); aller(el.getAttribute("data-lien")); }
+});
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-lien]");
+  if (el && !e.target.closest("button, a, input, select, textarea")) aller(el.getAttribute("data-lien"));
+});
+ACTIONS.recharger = () => rendre();
+ACTIONS.fermerFeuille = () => fermerFeuille();
+ACTIONS.retour = () => { if (history.length > 1) history.back(); else aller("#/accueil"); };
+</script>
