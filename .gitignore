@@ -6,3 +6,4 @@ node_modules/
 .vscode/
 CLAUDE.md
 tests/ui/sortie/
+DEPLOIEMENT.md
