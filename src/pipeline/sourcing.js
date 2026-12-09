@@ -38,7 +38,7 @@ const JT_SEPARATEUR = /^[\s\-_=–—*·•.~]{5,}$/;
 const JT_BLOCS_SANS_OFFRE = /(create (a )?job alerts?|cr[ée]er une alerte|similar jobs|see more jobs|voir plus d'offres|voir toutes les offres|offres similaires|jobs you may (also )?like)/i;
 
 /** Lignes sans information dans un bloc d'alerte (badges, ancienneté, salaire estimé…). */
-const JT_LIGNES_BRUIT = /^(nouveau|nouvelle|new|promu\(?e?\)?|promoted|sponsoris[ée]e?|actively recruiting|recrutement actif|recrute activement|candidature simplifi[ée]e|easy apply|il y a .*|\d+ ?(h|j|d|jours?|heures?|days?|hours?)( ago)?\+?|\d+ (jours?|heures?|days?|hours?) ago|publi[ée] .*|be an early applicant|.*candidats?|.*applicants?|.*anciens? [ée]l[èe]ves?.*|.*alumni.*|.*relations? travaillent.*|.*\(glassdoor est\.?\).*|[£€$]\s?\d.*|\d[\d\s.,]*\s?k?\s?[£€$].*)$/i;
+const JT_LIGNES_BRUIT = /^(nouveau|nouvelle|new|promu\(?e?\)?|promoted|sponsoris[ée]e?|actively recruiting|recrutement actif|recrute activement|candidature simplifi[ée]e|easy apply|il y a .*|\d+ ?(h|j|d|jours?|heures?|days?|hours?)( ago)?\+?|\d+ (jours?|heures?|days?|hours?) ago|publi[ée] .*|be an early applicant|.*candidats?|.*applicants?|.*anciens? [ée]l[èe]ves?.*|.*alumni.*|.*relations? travaillent.*|\d[\d\s\u00a0\u202f]* ?(relations?|anciens? coll[èe]gues?|connections?|former colleagues?)|(cette entreprise )?recrute activement|postulez avec .*|apply with .*|just posted|.*\((employer|glassdoor) est\.?\).*|.*\(glassdoor est\.?\).*|[£€$]\s?\d.*|\d[\d\s.,]*\s?k?\s?[£€$].*)$/i;
 
 /** Liens qui ne sont jamais une offre. */
 const JT_LIENS_EXCLUS = /(unsubscribe|desinscri|désinscri|desabonn|désabonn|opt-?out|preferences|préférences|privacy|confidentialit|mentions-legales|\/legal|\/cgu|\/terms|\/help|\/aide|\/support|settings|parametres|srch_|rjtredirect|facebook\.com|twitter\.com|\/\/x\.com|instagram\.com|youtube\.com|tiktok\.com|apps\.apple\.com|play\.google\.com|\.(png|jpe?g|gif|svg|webp)(\?|$)|^mailto:|^tel:|\/(feed|blog|login|signin|sign-in|account|mynetwork|notifications|messaging|search|recherche)(\/|\?|$)|linkedin\.com\/(comm\/)?in\/)/i;
@@ -119,7 +119,8 @@ function decouperBlocs_(texte) {
     const consommee = infos.map(x => x.separateur);
     const blocs = [];
     const ajouterLigne = (bloc, t) => {
-        if (t && !libelleGenerique_(t) && bloc.lignes.indexOf(t) === -1) bloc.lignes.push(t);
+        // Doublon seulement s'il suit immédiatement la même ligne (une ville peut aussi figurer dans l'en-tête).
+        if (t && !libelleGenerique_(t) && bloc.lignes[bloc.lignes.length - 1] !== t) bloc.lignes.push(t);
     };
     for (let i = 0; i < infos.length; i++) {
         const info = infos[i];
@@ -142,10 +143,9 @@ function decouperBlocs_(texte) {
             // Lien « Voir l'offre » : l'offre est dans les lignes AVANT (jusqu'au séparateur ou à l'offre précédente).
             const avant = [];
             for (let k = i - 1; k >= 0 && avant.length < 7 && !consommee[k] && !infos[k].lien; k--) {
-                if (infos[k].vide) {
-                    if (avant.length >= 2) break; // ligne vide après au moins 2 lignes : début de l'offre atteint
-                    continue;
-                }
+                // Les lignes vides ne sont pas des frontières ici (Glassdoor en met entre chaque champ) :
+                // les limites sont le séparateur, le lien de l'offre précédente et 7 lignes au maximum.
+                if (infos[k].vide) continue;
                 avant.unshift(infos[k].texte);
                 consommee[k] = true;
             }
@@ -180,11 +180,11 @@ function ressembleLieu_(l) {
 /**
  * Parseur des alertes structurées -> {poste, entreprise, lieu}, sinon null.
  *  LinkedIn / Indeed / WTTJ / HelloWork : « Titre » / « Entreprise » / « Lieu » (ou « Entreprise - Lieu »)
- *  Glassdoor : « Entreprise 4,1 ★ » / « Titre » / « Lieu » (l'étoile repère l'entreprise)
+ *  Glassdoor : « Entreprise 4,1 ★ » / « Titre » / « Lieu » (l'étoile repère l'entreprise ; sans note : même ordre)
  * Les lignes de bruit (badges, ancienneté, salaire estimé) sont ignorées. Pour un bloc construit à partir
  * des lignes AVANT le lien, seules les 3 dernières comptent (les plus proches du lien).
  */
-function parserBlocStructure_(bloc) {
+function parserBlocStructure_(bloc, source) {
     let l = bloc.lignes.filter(x => !JT_LIGNES_BRUIT.test(String(x).trim()));
     const iEtoile = l.findIndex(x => /\d([.,]\d)?\s*★\s*$/.test(x));
     let poste;
@@ -197,9 +197,16 @@ function parserBlocStructure_(bloc) {
     } else {
         if (bloc.sens === "avant" && l.length > 3) l = l.slice(-3);
         if (l.length < 2 || l.length > 4) return null;
-        poste = l[0];
-        entreprise = l[1];
-        lieu = l[2] || "";
+        if (source === "Glassdoor" && l.length === 3) {
+            // Glassdoor : entreprise (parfois sans note) / titre / lieu
+            entreprise = l[0];
+            poste = l[1];
+            lieu = l[2];
+        } else {
+            poste = l[0];
+            entreprise = l[1];
+            lieu = l[2] || "";
+        }
         const sep = /\s+[-–·|•]\s+/.exec(l[1]);
         if (sep) {
             entreprise = l[1].substring(0, sep.index);
@@ -207,6 +214,7 @@ function parserBlocStructure_(bloc) {
         }
     }
     if (!poste || !entreprise || poste.length > 90 || entreprise.length > 90) return null;
+    lieu = String(lieu || "").replace(/\s*\|\s*(\d+ ?[hdj]|just posted|nouveau|new)\s*$/i, "").trim();
     poste = nettoyerPoste_(poste);
     if (!poste || poste.split(" ").length > 14) return null;
     entreprise = nettoyerEntreprise_(entreprise);
@@ -363,7 +371,7 @@ function pipelineOffres_(options) {
                 return;
             }
             liens[canon] = true;
-            const p = structuree ? parserBlocStructure_(bloc) : null;
+            const p = structuree ? parserBlocStructure_(bloc, structuree) : null;
             if (p) {
                 const cle = cleOffre_(p.entreprise, p.poste);
                 if (cles[cle]) {

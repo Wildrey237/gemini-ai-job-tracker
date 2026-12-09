@@ -812,7 +812,8 @@ test("blocs : un bloc par offre, lien du bloc, pas de lien de recherche ni de d�
     const b = g("decouperBlocs_")(ALERTE_LINKEDIN);
     assert.strictEqual(b.length, 3, JSON.stringify(b, null, 1));
     assert.ok(/jobs\/view\/111/.test(b[0].lien));
-    assert.deepStrictEqual(Array.from(b[0].lignes), ["Chargée de communication junior", "Maison Corail", "Paris, Île-de-France, France"]);
+    const p0 = g("parserBlocStructure_")(b[0]);
+    assert.deepStrictEqual([p0.poste, p0.entreprise, p0.lieu], ["Chargée de communication junior", "Maison Corail", "Paris, Île-de-France, France"]);
 });
 test("blocs : titre cliquable suivi d'un « Voir l'offre » vers la même offre = un seul bloc", () => {
     const t = "Assistant marketing https://jobs.exemple.fr/o/42?utm=a\nAcme\nNantes\nPostuler https://jobs.exemple.fr/o/42?utm=b\nChef de projet https://jobs.exemple.fr/o/43\nZeta\nRennes";
@@ -853,59 +854,117 @@ test("liens : canonique (même offre, tracking différent) et liens exclus", () 
     assert.ok(!p("https://cdn.exemple.fr/logo.png"));
     assert.ok(p("https://fr.indeed.com/rc/clk?jk=abc"));
 });
-const ALERTE_LINKEDIN_REELLE = `Vos alertes emploi : data scientist
-
+const ALERTE_LINKEDIN_REELLE = `Votre alerte Emploi (Canada)
 Développeur de modèles de Risques
 BNP Paribas
-Montréal, Québec, Canada (Hybride)
-Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4496828300/?trackingId=a%3D%3D
+Montréal, QC
+
+4 relations
+Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4496828300/?trackingId=a%3D%3D&refId=x&lipi=urn%3Ali&midToken=AQ&trk=eml-1&eid=a2
+
 ---------------------------------------------------------
 
 Risk Model Developer
 BNP Paribas
-Montréal, Québec, Canada
-Candidature simplifiée
-Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4496828327/?trackingId=b%3D%3D
+Montréal, QC
+
+1 154 anciens collègues
+Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4496828327/?trackingId=b%3D%3D&refId=x&trk=eml-2
+
 ---------------------------------------------------------
 
 Data Scientist
 Spait Infotech
-Toronto, Ontario, Canada
-3 anciens élèves travaillent ici
-Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4496807929/?trackingId=c%3D%3D
+Canada
+Postulez avec un CV et un profil
+Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4496807929/?trackingId=c%3D%3D&trk=eml-3
+
 ---------------------------------------------------------
 
-Voir toutes les offres d’emploi sur LinkedIn : https://www.linkedin.com/comm/jobs/search/?keywords=data
-Gérez vos alertes : https://www.linkedin.com/comm/jobs/alerts`;
+Data Scientist, Fraud
+Stripe
+Toronto, ON
+
+Cette entreprise recrute activement
+Voir l’offre d’emploi : https://www.linkedin.com/comm/jobs/view/4498824505/?trackingId=d%3D%3D&trk=eml-4
+
+---------------------------------------------------------
+
+Voir toutes les offres d’emploi sur LinkedIn : https://www.linkedin.com/comm/jobs/search-results/?keywords=jobs+in+Canada
+Gérez vos alertes Emploi : https://www.linkedin.com/comm/jobs/alerts?lipi=x
+
+Démarquez-vous et faites savoir aux recruteurs quand un poste qu’ils ont publié vous intéresse.
+https://www.linkedin.com/comm/premium/products/?upsellOrderOrigin=email_job_alert_digest_taj_upsell`;
 
 test("LinkedIn réel : « Voir l’offre d’emploi : » après l'offre, séparateurs -> un bloc par offre, bien parsé", () => {
     const b = g("decouperBlocs_")(ALERTE_LINKEDIN_REELLE);
-    assert.strictEqual(b.length, 3, JSON.stringify(b, null, 1));
+    assert.strictEqual(b.length, 4, JSON.stringify(b, null, 1));
     const p = b.map(x => g("parserBlocStructure_")(x));
-    assert.strictEqual(JSON.stringify(p.map(x => x && [x.poste, x.entreprise])), JSON.stringify([
-        ["Développeur de modèles de Risques", "BNP Paribas"], ["Risk Model Developer", "BNP Paribas"], ["Data Scientist", "Spait Infotech"]
+    assert.strictEqual(JSON.stringify(p.map(x => x && [x.poste, x.entreprise, x.lieu])), JSON.stringify([
+        ["Développeur de modèles de Risques", "BNP Paribas", "Montréal, QC"], ["Risk Model Developer", "BNP Paribas", "Montréal, QC"],
+        ["Data Scientist", "Spait Infotech", "Canada"], ["Data Scientist, Fraud", "Stripe", "Toronto, ON"]
     ]));
     assert.ok(/4496828300/.test(b[0].lien) && /4496807929/.test(b[2].lien), "chaque offre garde SON lien");
-    assert.strictEqual(p[1].lieu, "Montréal, Québec, Canada");
     assert.ok(b.every(x => x.lignes.every(l => !/^-+$/.test(l) && !/Voir l.offre/.test(l))));
 });
 
-const ALERTE_GLASSDOOR = `Freelance Backend Engineer at Projects by IF and 9 more jobs in London
+const ALERTE_GLASSDOOR = `LinuxRecruit is hiring
 
-£92K - £125K (Glassdoor est.) https://www.glassdoor.com/partner/jobListing.htm?pos=101&ao=1136043&guid=0001
-Easy Apply
-21h
-Ross Mckinley Chartered Certified Accountants 2.9 ★ https://www.glassdoor.com/partner/jobListing.htm?pos=101&ao=1136043&guid=0001
-Associate AI Deployment Engineer https://www.glassdoor.com/partner/jobListing.htm?pos=101&ao=1136043&guid=0001
-London
+Job alert: Machine Learning Internship
 
-Orbital Labs 4.4 ★ https://www.glassdoor.com/partner/jobListing.htm?pos=102&ao=22&guid=0002
-Machine Learning Internship https://www.glassdoor.com/partner/jobListing.htm?pos=102&ao=22&guid=0002
+Your job listings for December 4, 2026
+Machine Learning Internship
+
 London, England
-24h
 
-See more jobs https://www.glassdoor.com/Job/london-england-machine-learning-internship-jobs-SRCH_IL.0,14_IC2671300.htm
-Similar jobs can have different titles. Create job alerts for related roles.
+Deliveroo 3.3 ★
+
+Senior Machine Learning Engineer - Search
+
+London, England
+
+£92K - £125K (Glassdoor est.)
+
+Easy Apply
+
+21h
+https://www.glassdoor.com/partner/jobListing.htm?pos=101&ao=1136043&s=257&guid=0001&utm_source=jobalert
+
+Ross Mckinley Chartered Certified Accountants 2.9 ★
+
+Associate AI Deployment Engineer
+
+Rainham, London, England
+
+£12 (Employer est.)
+
+Easy Apply
+
+1d
+https://www.glassdoor.com/partner/jobListing.htm?pos=102&ao=1136043&s=257&guid=0001&utm_source=jobalert
+
+Aptara 3.2 ★
+
+AI Operations Intern
+
+London, England | 9h
+https://www.glassdoor.com/partner/jobListing.htm?pos=103&ao=1136043&s=257&guid=0001&utm_source=jobalert
+
+SAI TECH SOLUTIONS LIMITED
+
+DevOps Engineer
+
+London, England
+
+£39K - £53K (Employer est.)
+
+Easy Apply
+
+2d
+https://www.glassdoor.com/partner/jobListing.htm?pos=104&ao=1136043&s=257&guid=0001&utm_source=jobalert
+
+See more jobs https://www.glassdoor.com/Job/london-england-machine-learning-internship-jobs-SRCH_IL.0,14_IC2671300_KO15,42.htm?ja=1
+Want more listings like these? Similar jobs can have different titles. Create job alerts for related roles.
 machine learning engineer Create https://www.glassdoor.com/job-listing/api/rjtRedirect?loc=London
 Machine Learning Internship
 London, England
@@ -913,11 +972,14 @@ Sent Daily Edit https://www.glassdoor.com/member/profile/emailSettings?content=j
 
 test("Glassdoor : l'étoile repère l'entreprise ; recherche, création d'alerte et réglages écartés", () => {
     const b = g("decouperBlocs_")(ALERTE_GLASSDOOR);
-    assert.strictEqual(b.length, 2, JSON.stringify(b, null, 1));
-    const p = b.map(x => g("parserBlocStructure_")(x));
-    assert.strictEqual(JSON.stringify(p.map(x => x && [x.poste, x.entreprise])), JSON.stringify([
-        ["Associate AI Deployment Engineer", "Ross Mckinley Chartered Certified Accountants"], ["Machine Learning Internship", "Orbital Labs"]
-    ]));
+    assert.strictEqual(b.length, 4, JSON.stringify(b, null, 1));
+    const p = b.map(x => g("parserBlocStructure_")(x, "Glassdoor"));
+    assert.strictEqual(JSON.stringify(p.map(x => x && [x.poste, x.entreprise, x.lieu])), JSON.stringify([
+        ["Senior Machine Learning Engineer - Search", "Deliveroo", "London, England"],
+        ["Associate AI Deployment Engineer", "Ross Mckinley Chartered Certified Accountants", "Rainham, London, England"],
+        ["AI Operations Intern", "Aptara", "London, England"],
+        ["DevOps Engineer", "SAI TECH SOLUTIONS LIMITED", "London, England"]
+    ]), JSON.stringify(b.map(x => x.lignes)));
     assert.strictEqual(g("sourceStructuree_")("Glassdoor Jobs <noreply@glassdoor.com>"), "Glassdoor");
 });
 test("N2 : recommandation d'offre LinkedIn (« recrute au poste de ») écartée sans IA", () => {
