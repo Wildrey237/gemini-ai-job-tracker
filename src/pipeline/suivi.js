@@ -110,7 +110,9 @@ function normaliserResultatIA_(r, mail) {
         heure: r.categorie === "ENTRETIEN" ? heure : null,
         lien_offre: lien,
         preuve: couperMots_(r.preuve, 20),
-        resume: couperMots_(r.resume, 15)
+        resume: couperMots_(r.resume, 15),
+        // Code d'offre donné par l'IA (prompt v2) : court, avec au moins un chiffre, sinon ignoré.
+        reference: /\d/.test(String(r.reference || "")) && String(r.reference).length <= 40 ? String(r.reference).trim() : null
     };
 }
 
@@ -133,11 +135,15 @@ function resultatAProposer_(info) {
  *  - REFUS / ENTRETIEN / OFFRE -> MISE_A_JOUR, rattachée si sûr, sinon candidature_id vide + 3 candidats
  */
 function construireProposition_(mail, info, candidatures, maintenant) {
+    // Référence de l'offre : sujet d'abord, puis texte nettoyé (sans URL), puis champ de l'IA.
+    const reference = extraireReference_(mail.sujet) || extraireReference_(mail.analyse && mail.analyse.texte) || info.reference || null;
+    const poste = posteSansReference_(info.poste, reference);
     const cible = {
         thread_id: mail.threadId,
         domaine: cleExpediteur_(mail.de),
         entreprise: info.entreprise,
-        poste: info.poste
+        poste: poste,
+        reference: reference
     };
     let rap = rapprocher_(cible, candidatures, maintenant);
     let type = "MISE_A_JOUR";
@@ -160,7 +166,8 @@ function construireProposition_(mail, info, candidatures, maintenant) {
         categorie: info.categorie,
         confiance: info.confiance,
         entreprise: info.entreprise || "",
-        poste: info.poste || "",
+        poste: poste || "",
+        reference: reference || "",
         lieu: info.lieu || "",
         date_evenement: info.date_evenement || "",
         heure_evenement: info.heure || "",
@@ -180,7 +187,7 @@ function construireProposition_(mail, info, candidatures, maintenant) {
 function infoDepuisN3_(r) {
     return {
         categorie: r.categorie, confiance: r.confiance, entreprise: r.entreprise, poste: r.poste, lieu: null,
-        date_evenement: null, heure: null, lien_offre: null, preuve: r.preuve, resume: ""
+        date_evenement: null, heure: null, lien_offre: null, preuve: r.preuve, resume: "", reference: null
     };
 }
 

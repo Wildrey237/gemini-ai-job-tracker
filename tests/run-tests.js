@@ -721,7 +721,7 @@ test("migration v2 : un réglage 2.5 passe aux nouveaux défauts, un autre choix
         setReglages_ = m => { maj = m; }; writeLog_ = () => {};`, S);
     vm.runInContext("JT_MIGRATIONS[2]()", S);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(vm.runInContext("maj", S))), {MODELE_SUIVI: "gemini-3.5-flash-lite"});
-    assert.strictEqual(vm.runInContext("JT_SCHEMA_VERSION", S), 2);
+    assert.ok(vm.runInContext("JT_SCHEMA_VERSION", S) >= 2);
 });
 
 /* --------------------------------------------------------------------------
@@ -1454,6 +1454,46 @@ test("corrections : formats stricts et messages clairs", () => {
 });
 test("NON_PERTINENT ne peut pas être validé", () => {
     assert.throws(() => g("planValidation_")(propBase({categorie: "NON_PERTINENT"}), {}, null, true, new Date()), /ignore-le/);
+});
+
+section("Référence d'offre de bout en bout");
+test("matching : même référence = +6, prioritaire sur le nom (deux candidatures BNP Paribas)", () => {
+    const now = new Date(2026, 11, 9);
+    const cands = [
+        {id: "b1", entreprise: "BNP Paribas", poste: "Stage Data Scientist", statut: "ENVOYEE", reference: "26000HPA", thread_ids: "", domaine_expediteur: ""},
+        {id: "b2", entreprise: "BNP Paribas", poste: "Stage Data Scientist", statut: "ENVOYEE", reference: "26011QRT", thread_ids: "", domaine_expediteur: ""}
+    ];
+    const sansRef = g("rapprocher_")({entreprise: "BNP Paribas", poste: "Stage Data Scientist"}, cands, now);
+    assert.strictEqual(sansRef.candidature_id, null, "sans référence : ex aequo, l'utilisatrice choisit");
+    const r = g("rapprocher_")({entreprise: "BNP Paribas", poste: "Stage Data Scientist", reference: "26011qrt"}, cands, now);
+    assert.strictEqual(r.candidature_id, "b2");
+    assert.ok(r.candidats[0].raisons.indexOf("meme_reference") !== -1);
+    assert.strictEqual(g("normaliserReference_")("!S_ABC26_0073"), g("normaliserReference_")("s_abc26-0073"));
+});
+test("proposition : référence tirée du sujet, poste nettoyé, rattachement à la bonne candidature", () => {
+    const now = new Date(2026, 11, 9);
+    const cands = [
+        {id: "b1", entreprise: "BNP Paribas", poste: "Data Scientist", statut: "ENVOYEE", reference: "26000HPA", thread_ids: "", domaine_expediteur: ""},
+        {id: "b2", entreprise: "BNP Paribas", poste: "Data Scientist", statut: "ENVOYEE", reference: "", thread_ids: "", domaine_expediteur: ""}
+    ];
+    const mail = {id: "m", threadId: "t", de: "BNP Paribas <recrutement@bnpparibas.com>", sujet: "Votre candidature Data Scientist - 26000HPA", date: now, analyse: {texte: ""}};
+    const p = g("construireProposition_")(mail, {categorie: "REFUS", confiance: 0.9, entreprise: "BNP Paribas", poste: "Data Scientist - 26000HPA"}, cands, now);
+    assert.strictEqual(p.reference, "26000HPA");
+    assert.strictEqual(p.poste, "Data Scientist");
+    assert.strictEqual(p.candidature_id, "b1");
+    const ia = g("normaliserResultatIA_")({categorie: "REFUS", confiance: 0.9, preuve: "x", reference: "ID 2026-23480"}, {de: "a@b.fr", analyse: {}});
+    assert.strictEqual(ia.reference, "ID 2026-23480");
+    assert.strictEqual(g("normaliserResultatIA_")({categorie: "REFUS", confiance: 0.9, preuve: "x", reference: "aucune"}, {de: "a@b.fr", analyse: {}}).reference, null);
+});
+test("validation : la référence est recopiée sur la candidature", () => {
+    const p = g("planValidation_");
+    const prop = propBase({reference: "26000HPA", categorie: "ACCUSE_RECEPTION", type: "NOUVELLE"});
+    assert.strictEqual(p(prop, {}, null, false, new Date()).champs.reference, "26000HPA");
+    assert.strictEqual(p(propBase({reference: "26000HPA"}), {}, {statut: "ENVOYEE", reference: ""}, false, new Date()).maj.reference, "26000HPA");
+    assert.strictEqual(p(propBase({reference: "26000HPA"}), {}, {statut: "ENVOYEE", reference: "AUTRE01"}, false, new Date()).maj.reference, undefined, "jamais écrasée");
+    const schema = g("JT_ONGLETS");
+    ["Candidatures", "A_valider"].forEach(o => assert.ok(schema[o].colonnes.some(c => c[0] === "reference"), o));
+    assert.strictEqual(typeof g("JT_MIGRATIONS")[3], "function");
 });
 
 section("agenda.js");

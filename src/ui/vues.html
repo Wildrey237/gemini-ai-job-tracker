@@ -221,7 +221,7 @@ const LIBELLES_EVT = {
 };
 
 function htmlFiche(c) {
-  const infos = [c.lieu, CONTRATS[c.type_contrat], c.date_envoi ? "envoyée le " + dateCourte(c.date_envoi) : ""].filter(Boolean).join(" · ");
+  const infos = [c.lieu, CONTRATS[c.type_contrat], c.date_envoi ? "envoyée le " + dateCourte(c.date_envoi) : "", c.reference ? "réf. " + c.reference : ""].filter(Boolean).join(" · ");
   const etapes = ["ENVOYEE", "ENTRETIEN", "OFFRE", "REFUS"];
   const hist = c.historique || [];
   return '<div class="page">' +
@@ -337,6 +337,7 @@ function htmlFormulaire(c) {
       '<div class="champ"><span class="label">Type de contrat</span>' + pil("type", ["STAGE", "ALTERNANCE", "CDI", "CDD", "JOB"], c.type_contrat) + "</div>" +
       '<div class="champ"><span class="label">Statut</span>' + pil("statut", ORDRE_STATUTS, c.statut) + "</div>" +
       '<div class="champ"><label for="f-notes">Notes</label><textarea id="f-notes" rows="3" placeholder="Contact, salaire, ressenti...">' + esc(c.notes || "") + "</textarea></div>" +
+      '<div class="champ"><label for="f-ref">Référence de l\'offre (facultatif)</label><input id="f-ref" type="text" placeholder="Ex. 26000HPA" value="' + esc(c.reference || "") + '"></div>' +
       '<div class="champ"><label for="f-etape">Prochaine étape (facultatif)</label><input id="f-etape" type="text" placeholder="Ex. Entretien le 11/12 à 14h" value="' + esc(c.prochaine_etape || "") + '"></div>' +
     "</form>" +
     '<div class="barre-action"><div class="interieur"><button class="btn principal grand" data-act="enregistrerCandidature">Enregistrer</button></div></div>' +
@@ -364,7 +365,7 @@ ACTIONS.enregistrerCandidature = el => {
   const obj = {
     entreprise: $("#f-ent").value.trim(), poste: $("#f-poste").value.trim(), lieu: $("#f-ville").value.trim(),
     date_envoi: $("#f-date").value || "", lien_offre: $("#f-lien").value.trim(), notes: $("#f-notes").value.trim(),
-    prochaine_etape: $("#f-etape").value.trim(), type_contrat: choix("type"), statut: choix("statut")
+    prochaine_etape: $("#f-etape").value.trim(), type_contrat: choix("type"), statut: choix("statut"), reference: $("#f-ref").value.trim()
   };
   if (!obj.entreprise) { $("#f-ent").focus(); return toast("Indique le nom de l'entreprise.", {erreur: true}); }
   if (obj.lien_offre && !/^https?:\/\//i.test(obj.lien_offre)) { $("#f-lien").focus(); return toast("Le lien doit commencer par https://", {erreur: true}); }

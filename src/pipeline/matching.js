@@ -1,6 +1,7 @@
 /**
  * MATCHING — rapprochement mail ↔ candidature existante (déterministe, fonctions pures).
  *
+ *  +6  même référence d'offre (« 26000HPA », « ID 2026-23480 ») : prioritaire sur le nom
  *  +5  thread_id déjà connu dans la candidature
  *  +4  domaine de l'expéditeur identique au domaine appris
  *  +3  entreprise normalisée identique
@@ -13,7 +14,7 @@
  */
 
 const JT_MATCHING = {
-    THREAD: 5, DOMAINE: 4, ENTREPRISE: 3, INCLUSION: 1, POSTE: 2, ANCIEN_CLOS: -3,
+    REFERENCE: 6, THREAD: 5, DOMAINE: 4, ENTREPRISE: 3, INCLUSION: 1, POSTE: 2, ANCIEN_CLOS: -3,
     SEUIL: 5, ECART: 2, JACCARD_MIN: 0.5, INCLUSION_MIN: 4, JOURS_CLOS: 30, NB_CANDIDATS: 3
 };
 
@@ -45,6 +46,11 @@ function cleExpediteur_(de) {
     return null;
 }
 
+/** Référence d'offre normalisée pour comparaison : majuscules, lettres et chiffres seulement (« !S_ab-26 » -> « SAB26 »). */
+function normaliserReference_(ref) {
+    return String(ref || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
 /** Mots non significatifs d'un intitulé de poste. */
 const JT_MOTS_VIDES_POSTE = ["de", "du", "des", "la", "le", "les", "en", "et", "a", "au", "aux", "d", "l", "h", "f", "hf", "fh", "m",
     "the", "of", "and", "for", "in", "to", "an", "stage", "stagiaire", "alternance", "alternant", "internship", "intern", "cdi", "cdd"];
@@ -69,12 +75,17 @@ function jaccardPostes_(a, b) {
 
 /**
  * Score d'une candidature pour un mail.
- * info : {thread_id, domaine, entreprise, poste}
+ * info : {thread_id, domaine, entreprise, poste, reference}
  * Renvoie {score, raisons: [...]}
  */
 function scoreRapprochement_(info, cand, maintenant) {
     let score = 0;
     const raisons = [];
+    const refMail = normaliserReference_(info.reference);
+    if (refMail.length >= 4 && refMail === normaliserReference_(cand.reference)) {
+        score += JT_MATCHING.REFERENCE;
+        raisons.push("meme_reference");
+    }
     const threads = String(cand.thread_ids || "").split(",").map(s => s.trim()).filter(Boolean);
     if (info.thread_id && threads.indexOf(info.thread_id) !== -1) {
         score += JT_MATCHING.THREAD;
@@ -130,5 +141,5 @@ function rapprocher_(info, candidatures, maintenant) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {jaccardPostes_, scoreRapprochement_, rapprocher_, cleExpediteur_};
+    module.exports = {jaccardPostes_, scoreRapprochement_, rapprocher_, cleExpediteur_, normaliserReference_};
 }

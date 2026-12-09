@@ -48,7 +48,8 @@ function creerPropositions_(liste) {
             recu_le: p.recu_le || new Date(),
             etat: "EN_ATTENTE",
             traite_le: null,
-            candidats: p.candidats || []
+            candidats: p.candidats || [],
+            reference: p.reference || ""
         });
     });
     return ajouterObjets_("A_valider", aAjouter);

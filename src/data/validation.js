@@ -8,7 +8,7 @@
  */
 
 /** Champs qu'on peut corriger sur la carte « À valider » avant de valider. */
-const JT_CORRECTIONS_PROPOSITION = ["categorie", "entreprise", "poste", "lieu", "date_evenement", "heure_evenement", "lien_offre", "type_contrat"];
+const JT_CORRECTIONS_PROPOSITION = ["categorie", "entreprise", "poste", "lieu", "date_evenement", "heure_evenement", "lien_offre", "type_contrat", "reference"];
 
 /** Valeur spéciale de candidatureIdChoisie : « c'est une nouvelle candidature ». */
 const JT_CHOIX_NOUVELLE = "NOUVELLE";
@@ -59,7 +59,8 @@ function libelleProchaineEtape_(categorie, date, heure, resume) {
 function planValidation_(p, corr, cible, choixNouvelle, maintenant) {
     const v = Object.assign({}, {
         categorie: p.categorie, entreprise: p.entreprise, poste: p.poste, lieu: p.lieu,
-        date_evenement: p.date_evenement, heure_evenement: p.heure_evenement, lien_offre: p.lien_offre, type_contrat: ""
+        date_evenement: p.date_evenement, heure_evenement: p.heure_evenement, lien_offre: p.lien_offre, type_contrat: "",
+        reference: p.reference || ""
     }, corr || {});
     if (v.categorie === "NON_PERTINENT") throw erreurUtilisateur_("Ce mail est marqué « sans rapport » : ignore-le plutôt.");
     const recu = estDate_(p.recu_le) ? p.recu_le : maintenant;
@@ -89,7 +90,8 @@ function planValidation_(p, corr, cible, choixNouvelle, maintenant) {
             action: "CREER",
             champs: {
                 entreprise: v.entreprise, poste: v.poste || "", lieu: v.lieu || "", type_contrat: v.type_contrat || "",
-                statut: statut, date_envoi: recu, prochaine_etape: etape || "", lien_offre: v.lien_offre || ""
+                statut: statut, date_envoi: recu, prochaine_etape: etape || "", lien_offre: v.lien_offre || "",
+                reference: v.reference || ""
             },
             evenement: evenement, apprendre: apprendre, agenda: agenda
         };
@@ -106,7 +108,7 @@ function planValidation_(p, corr, cible, choixNouvelle, maintenant) {
     }
     if (etape) maj.prochaine_etape = etape;
     else if (maj.statut === "REFUS") maj.prochaine_etape = "";
-    ["poste", "lieu", "lien_offre", "type_contrat"].forEach(k => {
+    ["poste", "lieu", "lien_offre", "type_contrat", "reference"].forEach(k => {
         if (v[k] && !cible[k]) maj[k] = v[k];
     });
     return {action: "METTRE_A_JOUR", maj: maj, evenement: evenement, apprendre: apprendre, agenda: agenda};

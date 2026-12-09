@@ -5,7 +5,7 @@
 
 const JT_CHAMPS_CANDIDATURE_EDITABLES = [
     "entreprise", "poste", "lieu", "type_contrat", "statut", "date_envoi",
-    "prochaine_etape", "lien_offre", "notes"
+    "prochaine_etape", "lien_offre", "notes", "reference"
 ];
 
 /** Convertit une date reçue du front ("2026-12-08", ISO, Date) en Date, ou null. */
@@ -88,6 +88,7 @@ function creerCandidature_(champs, options) {
         historique: o.historique || [{date: maintenant.toISOString(), type: "CREATION", texte: "Candidature ajoutée"}],
         thread_ids: o.thread_ids || "",
         domaine_expediteur: o.domaine_expediteur || "",
+        reference: propre.reference || "",
         cree_le: maintenant,
         maj_le: maintenant
     };

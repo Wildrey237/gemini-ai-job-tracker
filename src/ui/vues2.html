@@ -25,6 +25,7 @@ function carteProposition(p, exemple) {
   const details = [];
   if (lie && STATUT_CATEGORIE[p.categorie] && lie.statut !== STATUT_CATEGORIE[p.categorie]) details.push(STATUTS[lie.statut] + " → " + STATUTS[STATUT_CATEGORIE[p.categorie]]);
   else if (p.lieu) details.push(p.lieu);
+  if (p.reference) details.push("réf. " + p.reference);
   if (p.categorie === "ENTRETIEN" && p.date_evenement) details.push("le " + dateLongue(p.date_evenement).toLowerCase() + (p.heure_evenement ? " à " + heureFr(p.heure_evenement) : ""));
   const choix = App.ui.choix[p.id] || "";
   const doitChoisir = p.choixRequis && !choix;

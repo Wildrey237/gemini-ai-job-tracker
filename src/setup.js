@@ -171,8 +171,18 @@ function completerReglagesParDefaut_() {
  * Exemple futur : 2: function (ss) { ... }
  */
 const JT_MIGRATIONS = {
-    2: migrerModelesV2_
+    2: migrerModelesV2_,
+    3: migrerReferenceV3_
 };
+
+/**
+ * v3 — Colonne « reference » (code de l'offre) dans Candidatures et A_valider.
+ * Rien à transformer : assurerSchema_ (appelé juste après les migrations) ajoute les colonnes manquantes
+ * en fin d'onglet. Idempotent.
+ */
+function migrerReferenceV3_() {
+    writeLog_("migration", "Colonne « reference » (code de l'offre) ajoutée à Candidatures et A_valider.", "Non", "");
+}
 
 /**
  * v2 — Les modèles 2.5 sont réservés aux comptes qui les utilisaient déjà : un utilisateur réglé sur un modèle 2.5

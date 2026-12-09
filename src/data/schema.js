@@ -10,7 +10,7 @@
  */
 
 /** Version du schéma. À incrémenter à chaque migration (voir setup.js). */
-const JT_SCHEMA_VERSION = 2;
+const JT_SCHEMA_VERSION = 3;
 
 const JT_ENUMS = {
     TYPE_CONTRAT: ["STAGE", "ALTERNANCE", "CDI", "CDD", "JOB", "AUTRE"],
@@ -30,7 +30,7 @@ const JT_ONGLETS = {
             ["type_contrat", "texte"], ["statut", "texte"], ["date_envoi", "date"],
             ["date_derniere_activite", "date"], ["prochaine_etape", "texte"], ["lien_offre", "texte"],
             ["source", "texte"], ["notes", "texte"], ["historique", "json"], ["thread_ids", "texte"],
-            ["domaine_expediteur", "texte"], ["cree_le", "date"], ["maj_le", "date"]
+            ["domaine_expediteur", "texte"], ["cree_le", "date"], ["maj_le", "date"], ["reference", "texte"]
         ],
         validations: {type_contrat: "TYPE_CONTRAT", statut: "STATUT", source: "SOURCE"}
     },
@@ -41,7 +41,7 @@ const JT_ONGLETS = {
             ["date_evenement", "texte"], ["heure_evenement", "texte"], ["lien_offre", "texte"],
             ["preuve", "texte"], ["resume", "texte"], ["expediteur", "texte"], ["sujet", "texte"],
             ["thread_id", "texte"], ["permalink", "texte"], ["recu_le", "date"], ["etat", "texte"],
-            ["traite_le", "date"], ["candidats", "json"]
+            ["traite_le", "date"], ["candidats", "json"], ["reference", "texte"]
         ],
         validations: {type: "TYPE_PROPOSITION", categorie: "CATEGORIE", etat: "ETAT_PROPOSITION"}
     },
