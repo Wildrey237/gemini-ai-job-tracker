@@ -1095,6 +1095,29 @@ test("expéditeur « Entreprise - Recrutement » : l'entreprise n'est pas prise 
     assert.strictEqual(e("Kalia Santé - Recrutement <recrutement@kalia-sante.fr>").entreprise, "Kalia Santé");
     assert.strictEqual(e("Aurélien MONIER - AfterData <a.monier@afterdata.fr>").entreprise, "AfterData");
 });
+test("prompt Offres v2 : niveau, raison avant pertinence, v1 toujours disponible", () => {
+    const crit = {typesContrat: ["STAGE"], domaines: ["IA"], villes: ["Paris"]};
+    const v2 = g("promptOffresVersion_")(2, crit);
+    assert.strictEqual(v2.version, 2);
+    assert.deepStrictEqual(Array.from(v2.schema.properties.offres.items.propertyOrdering).slice(0, 3), ["bloc_id", "raison", "pertinence"]);
+    assert.deepStrictEqual(Array.from(v2.schema.properties.offres.items.properties.niveau.enum), ["DEBUTANT", "EXPERIMENTE", "INCONNU"]);
+    assert.ok(/contrat non précisé/.test(v2.instruction) && /EXPERIMENTE alors que/.test(v2.instruction) && /au mieux MOYENNE/.test(v2.instruction));
+    assert.ok(!/au mieux MOYENNE/.test(g("promptOffresV2_")({typesContrat: ["STAGE"], domaines: ["IA"], villes: []})), "règle de lieu seulement si des villes sont données");
+    const v1 = g("promptOffresVersion_")(1, crit);
+    assert.strictEqual(v1.version, 1);
+    assert.strictEqual(v1.schema, g("JT_SCHEMA_OFFRES"));
+});
+test("évaluation : niveau donné par l'IA quand le titre ne dit rien", () => {
+    const crit = g("criteresDepuisReglages_")({TYPES_CONTRAT: ["STAGE"], DOMAINES: ["IA"]});
+    const corr = g("correspondanceCriteres_")("AI Engineer", crit);
+    const ev = niveauIA => g("evaluerOffre_")({titre: "AI Engineer", corr: corr, crit: crit, pertinence: "MOYENNE", raison: "x", contrat: "", modeSansContrat: "AFFICHER", niveauIA: niveauIA});
+    assert.strictEqual(ev("EXPERIMENTE").motif, "experimente");
+    assert.strictEqual(ev("DEBUTANT").pertinence, "FORTE");
+    assert.strictEqual(ev("INCONNU").pertinence, "MOYENNE");
+    // Le titre l'emporte sur l'IA
+    const corr2 = g("correspondanceCriteres_")("AI Intern", crit);
+    assert.ok(g("evaluerOffre_")({titre: "AI Intern", corr: corr2, crit: crit, pertinence: "MOYENNE", raison: "x", contrat: "", modeSansContrat: "AFFICHER", niveauIA: "EXPERIMENTE"}).garder);
+});
 test("source structurée reconnue par le domaine d'envoi", () => {
     const s = g("sourceStructuree_");
     assert.strictEqual(s("LinkedIn <jobalerts-noreply@linkedin.com>"), "LinkedIn");

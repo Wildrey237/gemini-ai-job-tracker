@@ -353,14 +353,16 @@ function filtreExperienceActif_(typesContrat) {
 
 /**
  * Décision finale pour une offre (pure), après le pré-filtre mots-clés.
- *  o : {titre, corr, crit, pertinence (proposée par l'IA ou null), raison, contrat (code ou texte), modeSansContrat}
+ *  o : {titre, corr, crit, pertinence (proposée par l'IA ou null), raison, contrat (code ou texte), modeSansContrat,
+ *       niveauIA (prompt Offres v2 : DEBUTANT | EXPERIMENTE | INCONNU, utilisé si le titre ne dit rien)}
  * Renvoie {garder: bool, pertinence, raison, motif: "experimente" | "masquee" | "hors_cible" | null}
  *  - contrats débutants seulement : titre expérimenté -> HORS_CIBLE ; titre débutant + domaine -> FORTE
  *  - aucun contrat précisé (ni dans le texte, ni par l'IA, ni marqueur débutant) + réglage MASQUER -> masquée
  */
 function evaluerOffre_(o) {
     const filtre = filtreExperienceActif_(o.crit.typesContrat);
-    const niveau = filtre ? niveauPoste_(o.titre) : null;
+    const niveauTitre = filtre ? niveauPoste_(o.titre) : null;
+    const niveau = niveauTitre || (filtre && (o.niveauIA === "DEBUTANT" || o.niveauIA === "EXPERIMENTE") ? o.niveauIA : null);
     if (niveau === "EXPERIMENTE") return {garder: false, motif: "experimente", pertinence: "HORS_CIBLE", raison: "Poste expérimenté"};
     let pertinence = o.pertinence;
     let raison = o.raison;
@@ -521,9 +523,9 @@ function pipelineOffres_(options) {
             data = appelerGemini_({
                 modele: r.MODELE_SOURCING,
                 role: "MODELE_SOURCING",
-                systemInstruction: promptOffres_(crit),
+                systemInstruction: promptOffresVersion_(r.PROMPT_VERSION, crit).instruction,
                 contenu: contenuOffres_(lot.map(e => ({idIA: e.idIA, texte: e.bloc.texte}))),
-                schema: JT_SCHEMA_OFFRES,
+                schema: promptOffresVersion_(r.PROMPT_VERSION, crit).schema,
                 maxTokens: jetonsOffres_(lot.length),
                 budget: budget
             });
@@ -552,7 +554,7 @@ function pipelineOffres_(options) {
             const contrat = contratNormalise_(o.contrat, e.corr.contrat);
             const ev = evaluerOffre_({
                 titre: poste || e.bloc.lignes[0], corr: e.corr, crit: crit, pertinence: o.pertinence,
-                raison: couperMots_(o.raison, 12), contrat: contrat, modeSansContrat: r.OFFRES_SANS_CONTRAT
+                raison: couperMots_(o.raison, 12), contrat: contrat, modeSansContrat: r.OFFRES_SANS_CONTRAT, niveauIA: o.niveau
             });
             if (!ev.garder) {
                 stats[ev.motif === "masquee" ? "masquees" : ev.motif === "experimente" ? "experimentes" : "horsCible"]++;
