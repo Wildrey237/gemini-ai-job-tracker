@@ -95,6 +95,7 @@ function ajouterObjets_(nomOnglet, objets) {
     const debut = table.feuille.getLastRow() + 1;
     const lignes = objets.map(o => objetVersLigne_(table, o));
     table.feuille.getRange(debut, 1, lignes.length, table.entetes.length).setValues(lignes);
+    invaliderCacheAccueil_();
     objets.forEach((o, i) => {
         o._ligne = debut + i;
         table.lignes.push(o);
@@ -112,6 +113,7 @@ function majObjets_(nomOnglet, objets) {
     objets.forEach(o => {
         if (!o._ligne) throw new Error(`majObjets_ : objet sans _ligne dans ${nomOnglet}`);
     });
+    invaliderCacheAccueil_();
     if (objets.length <= 5) {
         objets.forEach(o => {
             table.feuille.getRange(o._ligne, 1, 1, table.entetes.length).setValues([objetVersLigne_(table, o)]);
@@ -125,6 +127,36 @@ function majObjets_(nomOnglet, objets) {
     const valeurs = plage.getValues();
     objets.forEach(o => { valeurs[o._ligne - 2] = objetVersLigne_(table, o); });
     plage.setValues(valeurs);
+}
+
+/**
+ * Lit seulement quelques colonnes d'un onglet (une plage contiguë de la première à la dernière demandée),
+ * sans passer par le cache de lireTable_. Renvoie [{colonne: valeur}].
+ * Sert aux compteurs (ex. offres NOUVELLES) sans charger toute la table.
+ */
+function lireColonnes_(nomOnglet, noms) {
+    if (_jtTables[nomOnglet]) {
+        return _jtTables[nomOnglet].lignes.map(o => {
+            const r = {};
+            noms.forEach(n => { r[n] = o[n]; });
+            return r;
+        });
+    }
+    const f = feuille_(nomOnglet);
+    const derniere = f.getLastRow();
+    if (derniere < 2) return [];
+    const entetes = f.getRange(1, 1, 1, f.getLastColumn()).getValues()[0].map(h => String(h).trim());
+    const idx = noms.map(n => entetes.indexOf(n));
+    const presents = idx.filter(i => i >= 0);
+    if (!presents.length) return [];
+    const min = Math.min.apply(null, presents);
+    const max = Math.max.apply(null, presents);
+    const valeurs = f.getRange(2, min + 1, derniere - 1, max - min + 1).getValues();
+    return valeurs.filter(r => r.some(c => c !== "" && c !== null)).map(r => {
+        const o = {};
+        noms.forEach((n, k) => { o[n] = idx[k] >= 0 ? r[idx[k] - min] : ""; });
+        return o;
+    });
 }
 
 /** Trouve un objet par id dans un onglet. */

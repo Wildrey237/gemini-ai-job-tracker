@@ -47,6 +47,7 @@ function executerDeclencheur_(nom, fn, options) {
         console.warn(`[${nom}] Utilisateur non autorisé (${utilisateurCourant_()}) : suppression de ses déclencheurs.`);
         try {
             mesDeclencheurs_().forEach(t => ScriptApp.deleteTrigger(t));
+            setPropUtilisateur_("AUTOMATISATION_ACTIVE", "false");
         } catch (e) {
             console.error(e);
         }

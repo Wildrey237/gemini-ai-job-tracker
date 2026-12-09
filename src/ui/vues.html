@@ -8,11 +8,20 @@
  * ACCUEIL
  * ------------------------------------------------------------------------- */
 function vueAccueil() {
-  charger("accueil", () => api("apiAccueil"), d => {
+  const rendu = d => {
     App.compteurs = {aValider: d.aValider, offres: d.nouvellesOffres};
     rendreNav();
     return estOrdi() ? accueilOrdi(d) : accueilMobile(d);
-  }, squeletteAccueil()).then(d => {
+  };
+  // Accueil reçu avec le démarrage (apiDemarrage) : affiché tout de suite, sans nouvel appel.
+  const recu = cacheLire("accueil");
+  if (recu && Date.now() < App.accueilFraisJusqua) {
+    peindre(App.jeton, rendu(recu));
+    perf("accueil affiché (démarrage)");
+    if (estOrdi()) chargerTableauOrdi();
+    return;
+  }
+  charger("accueil", () => api("apiAccueil"), rendu, squeletteAccueil()).then(d => {
     if (d && estOrdi()) chargerTableauOrdi();
   });
 }

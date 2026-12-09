@@ -144,6 +144,7 @@ function setReglages_(valeurs) {
     majObjets_("Reglages", aModifier);
     ajouterObjets_("Reglages", aAjouter);
     CacheService.getUserCache().remove(JT_CACHE_REGLAGES);
+    invaliderCacheAccueil_();
 }
 
 function setReglage_(cle, valeur) {

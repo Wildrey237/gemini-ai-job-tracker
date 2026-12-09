@@ -82,8 +82,9 @@ const Guide = (function () {
     App.guideEtat = e;
     try { localStorage.setItem("jt-guide", JSON.stringify(e)); } catch (err) {}
   }
-  function charger() {
-    api("apiGuide").then(e => {
+  /** État du guide : reçu avec le démarrage (aucun appel) ou demandé au serveur. */
+  function charger(donnees) {
+    (donnees ? Promise.resolve(donnees) : api("apiGuide")).then(e => {
       memoriser(e);
       if (estStandalone() && !(e.checklist || {}).ECRAN_ACCUEIL) cocher("ECRAN_ACCUEIL");
       if (!e.visiteFaite && App.route.nom === "accueil") setTimeout(demarrer, 800);

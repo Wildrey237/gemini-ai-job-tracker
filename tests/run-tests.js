@@ -102,6 +102,15 @@ test("interface : chaque script de src/ui/*.html compile", () => {
     });
 });
 
+test("interface : aucune balise <base target> (l'app tourne dans un cadre : elle casserait la navigation)", () => {
+    fs.readdirSync(path.join(SRC, "ui")).filter(f => f.endsWith(".html")).forEach(f => {
+        const html = fs.readFileSync(path.join(SRC, "ui", f), "utf8");
+        assert.ok(!/<base[^>]*target/i.test(html), "ui/" + f + " contient <base target>");
+        // Les liens internes (#/…) ne doivent jamais avoir de target
+        assert.ok(!/href="#\/[^"]*"[^>]*target=|target=[^>]*href="#\//.test(html), "ui/" + f + " : lien interne avec target");
+    });
+});
+
 // Contexte partagé avec tous les fichiers chargés (ordre alphabétique, comme un ordre quelconque)
 const G = vm.createContext({console});
 fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), G, {filename: f}));
@@ -1517,6 +1526,43 @@ test("RECU_LE : « AAAA-MM-JJ (jour) » en français, sans services Google", () 
     assert.strictEqual(g("jourRecu_")(null), null);
 });
 
+section("Performance");
+test("offres : pagination de 50, plus récentes d'abord", () => {
+    const l = Array.from({length: 120}, (_, i) => i);
+    const p0 = g("paginer_")(l, 0, 50);
+    assert.strictEqual(p0.elements.length, 50);
+    assert.ok(p0.suivante && p0.total === 120);
+    const p2 = g("paginer_")(l, 2, 50);
+    assert.strictEqual(p2.elements.length, 20);
+    assert.ok(!p2.suivante);
+    assert.strictEqual(g("paginer_")([], 0, 50).elements.length, 0);
+});
+test("import : seules les offres datées de moins de 30 jours sont importées", () => {
+    const now = new Date(2026, 11, 9);
+    const ok = g("offreImportable_");
+    assert.ok(ok({date_origine: new Date(2026, 11, 1)}, now));
+    assert.ok(!ok({date_origine: new Date(2026, 9, 1)}, now));
+    assert.ok(!ok({date_origine: null}, now), "sans date : périmée");
+});
+test("propriétés utilisateur lues une seule fois par exécution ; automatisation mémorisée", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`
+        var lectures = 0; var triggers = 0; var stock = {SHEET_ID: "x", AUTOMATISATION_ACTIVE: "true"};
+        PropertiesService = {getUserProperties: () => ({
+            getProperties: () => { lectures++; return Object.assign({}, stock); },
+            getProperty: k => { lectures++; return stock[k] || null; },
+            setProperty: (k, v) => { stock[k] = v; }, deleteProperty: k => { delete stock[k]; }
+        })};
+        ScriptApp = {getProjectTriggers: () => { triggers++; return []; }};
+    `, S);
+    vm.runInContext(`propUtilisateur_("SHEET_ID"); propUtilisateur_("X"); setPropUtilisateur_("Y", "1"); propUtilisateur_("Y");`, S);
+    assert.strictEqual(vm.runInContext("lectures", S), 1, "un seul getProperties");
+    assert.strictEqual(vm.runInContext('propUtilisateur_("Y")', S), "1", "écriture visible dans la copie");
+    assert.strictEqual(vm.runInContext("automatisationActive_()", S), true);
+    assert.strictEqual(vm.runInContext("triggers", S), 0, "pas de getProjectTriggers quand l'indicateur existe");
+});
+
 section("Phase 6 : rappels et détection des alertes emploi");
 test("rappel : seulement à l'heure choisie, jamais deux fois le même jour, week-end en option", () => {
     const d = g("decisionRappel_");
@@ -1819,6 +1865,7 @@ function contexteApi() {
     fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
     S.logs = [];
     vm.runInContext(`verifierAcces_ = () => {}; sheetUtilisateur_ = () => ({}); migrerSiBesoin_ = () => {};
+        propUtilisateur_ = k => ({SHEET_ID: "x", SCHEMA_VERSION: "99"})[k] || null;
         writeLog_ = (f, m, e, d) => logs.push({f: f, m: m, e: e});`, S);
     return S;
 }

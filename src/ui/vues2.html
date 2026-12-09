@@ -183,18 +183,21 @@ const ONGLETS_OFFRES = [["NOUVELLE", "Nouvelles"], ["GARDEE", "Gardées"], ["IGN
 
 function vueOffres() {
   const etat = App.ui.ongletOffres;
-  charger("offres-" + etat, () => api("apiListerOffres", etat), liste => htmlOffres(liste)).then(() => {
+  // Page 0 (50 offres, plus récentes d'abord) ; « Voir plus » charge les suivantes.
+  charger("offres-" + etat, () => api("apiListerOffres", etat, 0), d => htmlOffres(d)).then(() => {
     if (window.Guide) Guide.astuce("offres", '[data-guide="carte-offre"]', "« Je veux postuler » l'ajoute à tes candidatures (À postuler). Rien n'est envoyé à l'entreprise.");
   });
 }
 
-function htmlOffres(liste) {
+function htmlOffres(d) {
   const etat = App.ui.ongletOffres;
+  const liste = (d && d.offres) || [];
   return '<div class="page">' +
     '<div class="barre-retour"><button class="rond" data-act="retour" aria-label="Retour">' + ico("retour") + "</button>" +
       '<div style="display:flex;flex-direction:column"><h1 class="titre-ecran">Offres trouvées</h1><span class="sous-titre">Tirées de tes alertes emploi par mail</span></div></div>' +
     '<div class="choix">' + ONGLETS_OFFRES.map(o => '<button class="pilule petite' + (o[0] === etat ? " on" : "") + '" data-act="ongletOffres" data-etat="' + o[0] + '">' + o[1] + "</button>").join("") + "</div>" +
-    '<div class="pile" style="gap:12px">' + (liste.length ? liste.map(o => carteOffre(o, etat)).join("") : '<div class="vide">Rien ici pour l\'instant</div>') + "</div></div>";
+    '<div class="pile" style="gap:12px">' + (liste.length ? liste.map(o => carteOffre(o, etat)).join("") : '<div class="vide">Rien ici pour l\'instant</div>') +
+      (d && d.suivante ? '<button class="btn" data-act="offresSuivantes">Voir plus (' + (d.total - liste.length) + " restantes)</button>" : "") + "</div></div>";
 }
 
 function carteOffre(o, etat) {
@@ -221,14 +224,28 @@ function carteOffre(o, etat) {
 }
 
 ACTIONS.ongletOffres = el => { App.ui.ongletOffres = el.getAttribute("data-etat"); vueOffres(); };
+ACTIONS.offresSuivantes = el => {
+  const cle = "offres-" + App.ui.ongletOffres;
+  const d = cacheLire(cle);
+  if (!d) return;
+  el.disabled = true;
+  el.textContent = "Chargement…";
+  api("apiListerOffres", App.ui.ongletOffres, d.page + 1).then(p => {
+    const vus = {};
+    d.offres.forEach(o => { vus[o.id] = true; });
+    const fusion = {offres: d.offres.concat(p.offres.filter(o => !vus[o.id])), total: p.total, page: p.page, parPage: p.parPage, suivante: p.suivante};
+    cacheEcrire(cle, fusion);
+    if (App.route.nom === "offres") $("#app").innerHTML = htmlOffres(fusion);
+  }).catch(e => { el.disabled = false; el.textContent = "Voir plus"; erreur(e); });
+};
 
 function retirerOffre(id) {
   const cle = "offres-" + App.ui.ongletOffres;
-  const liste = cacheLire(cle) || [];
-  cacheEcrire(cle, liste.filter(o => o.id !== id));
+  const d = cacheLire(cle) || {offres: [], total: 0};
+  cacheEcrire(cle, Object.assign({}, d, {offres: d.offres.filter(o => o.id !== id), total: Math.max(0, d.total - 1)}));
   const carte = $('[data-offre="' + id + '"]');
   if (carte) carte.remove();
-  return () => { cacheEcrire(cle, liste); if (App.route.nom === "offres") $("#app").innerHTML = htmlOffres(liste); };
+  return () => { cacheEcrire(cle, d); if (App.route.nom === "offres") $("#app").innerHTML = htmlOffres(d); };
 }
 ACTIONS.garderOffre = el => {
   const id = el.getAttribute("data-id");
@@ -687,10 +704,17 @@ ACTIONS.rattacherEspace = el => etapeSuivante(api("apiUtiliserSheetExistant", $(
  * ------------------------------------------------------------------------- */
 function demarrer() {
   $("#app").innerHTML = squeletteAccueil();
-  api("apiEtat").then(e => {
+  // UN seul aller-retour : état + accueil + guide.
+  api("apiDemarrage").then(d => {
+    perf("réponse apiDemarrage");
+    const e = d.etat;
     App.etat = e;
     if (e.theme) appliquerTheme(e.theme, e.sombre);
-    if (e.espace && e.espace.existe && e.etape === "TERMINE" && window.Guide) Guide.charger();
+    if (d.accueil) {
+      cacheEcrire("accueil", d.accueil);
+      App.accueilFraisJusqua = Date.now() + 30000;
+    }
+    if (d.guide && window.Guide) Guide.charger(d.guide);
     rendre();
   }).catch(e => {
     $("#app").innerHTML = '<div class="onboarding"><div class="bandeau erreur">' + esc(e.erreur) + '<button class="btn" data-act="redemarrer">Réessayer</button></div></div>';

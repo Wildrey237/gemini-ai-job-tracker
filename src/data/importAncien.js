@@ -176,6 +176,13 @@ function candidatureDepuisAncien_(row, formules, idx, maintenant) {
 }
 
 /** Convertit une ligne de l'ancien onglet Newsletter en offre (sans id), ou null. */
+/** Offre de l'ancien tableau à importer ? Seulement si sa date est connue et de moins de `jours` jours (30). */
+function offreImportable_(o, maintenant, jours) {
+    const d = o && o.date_origine;
+    if (!d || !estDate_(d)) return false;
+    return (maintenant.getTime() - d.getTime()) / 86400000 <= (jours || 30);
+}
+
 function offreDepuisAncien_(row, formules, idx, maintenant) {
     const val = champ => (idx[champ] >= 0 ? row[idx[champ]] : "");
     const form = champ => (idx[champ] >= 0 && formules ? formules[idx[champ]] : "");
@@ -197,6 +204,7 @@ function offreDepuisAncien_(row, formules, idx, maintenant) {
         lien: lienDepuisAncien_(form("lien"), val("lien")),
         source: "Import ancien tableau",
         recu_le: dateDepuisAncien_(val("date")) || maintenant,
+        date_origine: dateDepuisAncien_(val("date")),
         cle: cleOffre_(entreprise, poste),
         etat: "NOUVELLE",
         candidature_id: ""
@@ -225,7 +233,7 @@ function reglagesDepuisParametres_(valeurs) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {
+    module.exports = {offreImportable_, 
         indexColonnes_, dateDepuisAncien_, lienDepuisAncien_, statutDepuisAncien_,
         historiqueDepuisRemarque_, contratDepuisTexte_, cleImportCandidature_,
         candidatureDepuisAncien_, offreDepuisAncien_, reglagesDepuisParametres_

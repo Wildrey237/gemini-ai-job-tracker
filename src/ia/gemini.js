@@ -154,12 +154,11 @@ function appelsIAAujourdhui_() {
 /** +1 sur le compteur du jour ; supprime les compteurs des jours précédents. */
 function incrementerCompteurIA_() {
     const cle = cleCompteurIA_();
-    const props = propsUtilisateur_();
-    props.getKeys().forEach(k => {
-        if (k.indexOf(JT_PREFIXE_COMPTEUR_IA) === 0 && k !== cle) props.deleteProperty(k);
+    Object.keys(toutesPropsUtilisateur_()).forEach(k => {
+        if (k.indexOf(JT_PREFIXE_COMPTEUR_IA) === 0 && k !== cle) setPropUtilisateur_(k, "");
     });
     const n = appelsIAAujourdhui_() + 1;
-    props.setProperty(cle, String(n));
+    setPropUtilisateur_(cle, String(n));
     return n;
 }
 

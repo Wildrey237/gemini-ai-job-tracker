@@ -296,7 +296,13 @@ function importerSheet_(url, prenom) {
         const offres = [];
         for (let r = 1; r < news.valeurs.length; r++) {
             const o = offreDepuisAncien_(news.valeurs[r], news.formules[r], idx, maintenant);
-            if (o) offres.push(o);
+            if (!o) continue;
+            // Les offres de plus de 30 jours (ou sans date) sont périmées : pas importées.
+            if (!offreImportable_(o, maintenant)) {
+                bilan.offres.perimees = (bilan.offres.perimees || 0) + 1;
+                continue;
+            }
+            offres.push(o);
         }
         const res = ajouterOffres_(offres);
         bilan.offres.importees = res.ajoutees;
@@ -350,8 +356,17 @@ function mesDeclencheurs_() {
     return ScriptApp.getProjectTriggers().filter(t => JT_DECLENCHEURS.indexOf(t.getHandlerFunction()) !== -1);
 }
 
+/**
+ * Automatisation active ? Indicateur AUTOMATISATION_ACTIVE (UserProperties), tenu à jour par
+ * activerAutomatisation_ : plus d'appel à ScriptApp.getProjectTriggers() à chaque requête.
+ * S'il manque (compte installé avant cet indicateur), il est calculé une fois puis mémorisé.
+ */
 function automatisationActive_() {
-    return mesDeclencheurs_().length > 0;
+    const v = propUtilisateur_("AUTOMATISATION_ACTIVE");
+    if (v === "true" || v === "false") return v === "true";
+    const actif = mesDeclencheurs_().length > 0;
+    setPropUtilisateur_("AUTOMATISATION_ACTIVE", String(actif));
+    return actif;
 }
 
 /**
@@ -361,6 +376,8 @@ function automatisationActive_() {
  */
 function activerAutomatisation_(actif) {
     mesDeclencheurs_().forEach(t => ScriptApp.deleteTrigger(t));
+    setPropUtilisateur_("AUTOMATISATION_ACTIVE", String(!!actif));
+    invaliderCacheAccueil_();
     if (!actif) {
         writeLog_("automatisation", "Détection automatique désactivée.", "Non", "");
         return {actif: false, planning: []};

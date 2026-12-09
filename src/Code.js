@@ -70,8 +70,10 @@ function api_(nom, fn, options) {
     try {
         verifierAcces_();
         if (o.espace !== false) {
-            sheetUtilisateur_();
-            migrerSiBesoin_();
+            // Pas d'ouverture du Sheet ici (0,5 à 1 s) : la fonction l'ouvre si elle en a besoin.
+            if (!propUtilisateur_("SHEET_ID")) throw erreurUtilisateur_("Ton espace n'est pas encore créé.", "ESPACE_ABSENT");
+            // Migration seulement si la version mémorisée (UserProperty) est en retard.
+            if (parseInt(propUtilisateur_("SCHEMA_VERSION") || "0", 10) < JT_SCHEMA_VERSION) migrerSiBesoin_();
         }
         return {ok: true, data: fn()};
     } catch (e) {
@@ -92,41 +94,44 @@ function api_(nom, fn, options) {
  * ------------------------------------------------------------------------- */
 
 /** État général : autorisé ? espace ? étape d'onboarding ? */
-function apiEtat() {
-    return api_("apiEtat", () => {
-        const etat = {
-            autorise: true,
-            email: utilisateurCourant_(),
-            etape: etapeOnboarding_(),
-            espace: {existe: false, introuvable: false, url: ""},
-            aCleGemini: aCleGemini_(),
-            automatisationActive: false,
-            // Lien vers la page de debug, uniquement pour les utilisateurs en mode debug (Réglages > Avancé).
-            lienDebug: debugActif_() ? ScriptApp.getService().getUrl() + "?page=debug" : ""
-        };
-        if (propUtilisateur_("SHEET_ID")) {
-            try {
-                const ss = sheetUtilisateur_();
-                migrerSiBesoin_();
-                etat.espace = {existe: true, introuvable: false, url: ss.getUrl()};
-                const r = reglages_();
-                etat.prenom = r.PRENOM;
-                // Thème appliqué dès le démarrage (la copie localStorage évite le flash, le Sheet fait foi).
-                etat.theme = r.THEME;
-                etat.sombre = r.MODE_SOMBRE;
-                etat.typesContrat = r.TYPES_CONTRAT;
-                etat.automatisationActive = automatisationActive_();
-                // Quota du jour, pause IA, erreur durable (modèle introuvable, clé refusée) : affichés par l'app.
-                etat.ia = etatIA_();
-                // Période de rodage : bandeau d'information, puis rappel pour désactiver le mode test.
-                etat.rodage = etatRodage_();
-            } catch (e) {
-                if (e.code !== "SHEET_INTROUVABLE") throw e;
-                etat.espace.introuvable = true;
-            }
+/** État général de l'app pour l'utilisateur courant (onboarding, espace, thème, IA, rodage). */
+function etatApp_() {
+    const etat = {
+        autorise: true,
+        email: utilisateurCourant_(),
+        etape: etapeOnboarding_(),
+        espace: {existe: false, introuvable: false, url: ""},
+        aCleGemini: aCleGemini_(),
+        automatisationActive: false,
+        // Lien vers la page de debug, uniquement pour les utilisateurs en mode debug (Réglages > Avancé).
+        lienDebug: debugActif_() ? ScriptApp.getService().getUrl() + "?page=debug" : ""
+    };
+    if (propUtilisateur_("SHEET_ID")) {
+        try {
+            const ss = sheetUtilisateur_();
+            migrerSiBesoin_();
+            etat.espace = {existe: true, introuvable: false, url: ss.getUrl()};
+            const r = reglages_();
+            etat.prenom = r.PRENOM;
+            // Thème appliqué dès le démarrage (la copie localStorage évite le flash, le Sheet fait foi).
+            etat.theme = r.THEME;
+            etat.sombre = r.MODE_SOMBRE;
+            etat.typesContrat = r.TYPES_CONTRAT;
+            etat.automatisationActive = automatisationActive_();
+            // Quota du jour, pause IA, erreur durable (modèle introuvable, clé refusée) : affichés par l'app.
+            etat.ia = etatIA_();
+            // Période de rodage : bandeau d'information, puis rappel pour désactiver le mode test.
+            etat.rodage = etatRodage_();
+        } catch (e) {
+            if (e.code !== "SHEET_INTROUVABLE") throw e;
+            etat.espace.introuvable = true;
         }
-        return etat;
-    }, {espace: false});
+    }
+    return etat;
+}
+
+function apiEtat() {
+    return api_("apiEtat", () => etatApp_(), {espace: false});
 }
 
 /** Étapes 1-2 : crée l'espace (ou le retrouve) et enregistre le prénom. */

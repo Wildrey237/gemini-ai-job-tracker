@@ -56,15 +56,26 @@ function ajouterOffres_(liste) {
     return {ajoutees: aAjouter.length, doublons: doublons};
 }
 
-/** Offres d'un état donné (NOUVELLE par défaut), FORTE d'abord puis plus récentes. */
+const JT_OFFRES_PAR_PAGE = 50;
+
+/** Offres d'un état donné (NOUVELLE par défaut), plus récentes d'abord (FORTE d'abord à date égale). */
 function listerOffres_(etat) {
     const e = etat || "NOUVELLE";
     return lireTable_("Offres").lignes
         .filter(o => o.etat === e)
         .sort((a, b) => {
-            if (a.pertinence !== b.pertinence) return a.pertinence === "FORTE" ? -1 : 1;
-            return dateTri_(b.recu_le) - dateTri_(a.recu_le);
+            const d = dateTri_(b.recu_le) - dateTri_(a.recu_le);
+            if (d !== 0) return d;
+            return a.pertinence === b.pertinence ? 0 : (a.pertinence === "FORTE" ? -1 : 1);
         });
+}
+
+/** Une page d'une liste (pure). Renvoie {elements, total, page, parPage, suivante}. */
+function paginer_(liste, page, parPage) {
+    const n = Math.max(1, parPage || 50);
+    const p = Math.max(0, parseInt(page, 10) || 0);
+    const elements = (liste || []).slice(p * n, (p + 1) * n);
+    return {elements: elements, total: (liste || []).length, page: p, parPage: n, suivante: (p + 1) * n < (liste || []).length};
 }
 
 /**

@@ -56,15 +56,30 @@ function propsUtilisateur_() {
     return PropertiesService.getUserProperties();
 }
 
+/**
+ * Propriétés utilisateur lues UNE fois par exécution (getProperties), puis servies depuis la mémoire :
+ * chaque getProperty est un aller-retour vers Google, et une requête de l'app en fait des dizaines.
+ * Les écritures passent par setPropUtilisateur_ / oublierPropUtilisateur_, qui tiennent la copie à jour.
+ */
+let _jtProps = null;
+
+function toutesPropsUtilisateur_() {
+    if (!_jtProps) _jtProps = propsUtilisateur_().getProperties() || {};
+    return _jtProps;
+}
+
 function propUtilisateur_(cle) {
-    return propsUtilisateur_().getProperty(cle);
+    const v = toutesPropsUtilisateur_()[cle];
+    return v === undefined ? null : v;
 }
 
 function setPropUtilisateur_(cle, valeur) {
     if (valeur === null || valeur === undefined || valeur === "") {
         propsUtilisateur_().deleteProperty(cle);
+        if (_jtProps) delete _jtProps[cle];
     } else {
         propsUtilisateur_().setProperty(cle, String(valeur));
+        if (_jtProps) _jtProps[cle] = String(valeur);
     }
 }
 

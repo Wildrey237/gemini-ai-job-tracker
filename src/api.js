@@ -12,23 +12,61 @@
  * ACCUEIL
  * ------------------------------------------------------------------------- */
 
+const JT_CACHE_ACCUEIL = "JT_ACCUEIL_V1";
+const JT_CACHE_ACCUEIL_S = 60;
+
+/** Oublie l'accueil mis en cache (appelé à chaque écriture dans le Sheet ou les réglages). */
+function invaliderCacheAccueil_() {
+    try {
+        CacheService.getUserCache().remove(JT_CACHE_ACCUEIL);
+    } catch (e) {
+        // Cache indisponible : rien à oublier.
+    }
+}
+
+/**
+ * Données de l'Accueil, en cache utilisateur 60 s (invalidé à chaque écriture).
+ * Offres : seules les colonnes etat / pertinence / entreprise sont lues (pas toute la table).
+ */
+function donneesAccueil_() {
+    const cache = CacheService.getUserCache();
+    const enCache = jsonSur_(cache.get(JT_CACHE_ACCUEIL), null);
+    if (enCache) return enCache;
+    const r = reglages_();
+    // Les données [TEST] (test_api_*) ne comptent ni dans les KPI, ni dans les relances.
+    const res = calculerAccueil_(
+        sansDonneesTest_(lireTable_("Candidatures").lignes), sansDonneesTest_(lireTable_("A_valider").lignes),
+        sansDonneesTest_(lireColonnes_("Offres", ["etat", "pertinence", "entreprise"])), r, new Date()
+    );
+    const dernier = parseInt(propUtilisateur_(JT_CURSEUR_SUIVI) || "0", 10);
+    res.dernierScan = dernier ? new Date(dernier * 1000).toISOString() : null;
+    res.automatisationActive = automatisationActive_();
+    res.ia = etatIA_();
+    res.rodage = etatRodage_();
+    res.prenom = r.PRENOM;
+    try {
+        cache.put(JT_CACHE_ACCUEIL, JSON.stringify(res), JT_CACHE_ACCUEIL_S);
+    } catch (e) {
+        // Trop gros pour le cache : on s'en passe.
+    }
+    return res;
+}
+
 /** KPI, à valider, nouvelles offres, actions (entretiens à venir, relances), dernier scan, quota IA, rodage. */
 function apiAccueil() {
-    return api_("apiAccueil", () => {
-        const r = reglages_();
-        // Les données [TEST] (test_api_*) ne comptent ni dans les KPI, ni dans les relances.
-        const res = calculerAccueil_(
-            sansDonneesTest_(lireTable_("Candidatures").lignes), sansDonneesTest_(lireTable_("A_valider").lignes),
-            sansDonneesTest_(lireTable_("Offres").lignes), r, new Date()
-        );
-        const dernier = parseInt(propUtilisateur_(JT_CURSEUR_SUIVI) || "0", 10);
-        res.dernierScan = dernier ? new Date(dernier * 1000).toISOString() : null;
-        res.automatisationActive = automatisationActive_();
-        res.ia = etatIA_();
-        res.rodage = etatRodage_();
-        res.prenom = r.PRENOM;
-        return res;
-    });
+    return api_("apiAccueil", () => donneesAccueil_());
+}
+
+/**
+ * Démarrage de l'app en UN aller-retour : état (onboarding, thème…), accueil et guide.
+ * accueil et guide sont null tant que l'onboarding n'est pas terminé.
+ */
+function apiDemarrage() {
+    return api_("apiDemarrage", () => {
+        const etat = etatApp_();
+        const pret = etat.espace.existe && etat.etape === "TERMINE";
+        return {etat: etat, accueil: pret ? donneesAccueil_() : null, guide: pret ? guideEtat_() : null};
+    }, {espace: false});
 }
 
 /* ---------------------------------------------------------------------------
@@ -124,11 +162,18 @@ function apiIgnorerProposition(id) {
  * OFFRES
  * ------------------------------------------------------------------------- */
 
-function apiListerOffres(etat) {
+/**
+ * Offres d'un état, plus récentes d'abord, par pages de 50 (page 0, 1, 2…).
+ * Renvoie {offres, total, page, parPage, suivante}.
+ */
+function apiListerOffres(etat, page) {
     return api_("apiListerOffres", () => {
         const e = etat || "NOUVELLE";
         if (JT_ENUMS.ETAT_OFFRE.indexOf(e) === -1) throw erreurUtilisateur_(`État inconnu : ${e}`);
-        return listerOffres_(e).map(objetPublic_);
+        const p = paginer_(listerOffres_(e), page, JT_OFFRES_PAR_PAGE);
+        p.offres = p.elements.map(objetPublic_);
+        delete p.elements;
+        return p;
     });
 }
 
@@ -147,17 +192,19 @@ function apiChangerEtatOffre(id, etat) {
 /** Étapes de la checklist « Premiers pas » (les autres clés sont refusées). */
 const JT_CHECKLIST_ETAPES = ["PREMIERE_CANDIDATURE", "PROPOSITION_VALIDEE", "OFFRE_GARDEE", "STATUT_CHANGE", "THEME_CHOISI", "ECRAN_ACCUEIL"];
 
+function guideEtat_() {
+    const r = reglages_();
+    return {
+        visiteFaite: r.GUIDE_VISITE_FAITE,
+        astucesVues: r.ASTUCES_VUES,
+        checklist: r.CHECKLIST || {},
+        checklistMasquee: r.CHECKLIST_MASQUEE,
+        etapesChecklist: JT_CHECKLIST_ETAPES
+    };
+}
+
 function apiGuide() {
-    return api_("apiGuide", () => {
-        const r = reglages_();
-        return {
-            visiteFaite: r.GUIDE_VISITE_FAITE,
-            astucesVues: r.ASTUCES_VUES,
-            checklist: r.CHECKLIST || {},
-            checklistMasquee: r.CHECKLIST_MASQUEE,
-            etapesChecklist: JT_CHECKLIST_ETAPES
-        };
-    });
+    return api_("apiGuide", () => guideEtat_());
 }
 
 /** etat : {visiteFaite?, astucesVues? (liste), checklist? ({ETAPE: true}), checklistMasquee?} — fusionné avec l'existant. */

@@ -110,7 +110,9 @@ function test_api_offres() {
     ajouterOffres_([{entreprise: JT_PREFIXE_TEST + "Maison Corail", poste: "Stage chargé(e) de communication " + Utilities.getUuid().substring(0, 4),
         lieu: "Paris", contrat: "STAGE", pertinence: "FORTE", raison: "Contrat et domaine (test)", lien: "https://exemple.fr/offre-test", source: "Test"}]);
     invaliderTable_("Offres");
-    const liste = afficherApi_("apiListerOffres", apiListerOffres("NOUVELLE"));
+    const page = afficherApi_("apiListerOffres", apiListerOffres("NOUVELLE", 0));
+    const liste = page && page.offres;
+    verifier_(page && page.offres.length <= 50 && typeof page.suivante === "boolean", "page de 50 offres au plus (" + (page ? page.total : 0) + " au total)");
     const o = liste && liste.find(x => x.entreprise === JT_PREFIXE_TEST + "Maison Corail");
     if (!verifier_(!!o, "offre de test listée")) return;
     const g1 = afficherApi_("apiChangerEtatOffre GARDEE", apiChangerEtatOffre(o.id, "GARDEE"));

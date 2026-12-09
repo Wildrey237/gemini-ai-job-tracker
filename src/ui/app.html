@@ -10,6 +10,12 @@
 /* ---------------------------------------------------------------------------
  * OUTILS
  * ------------------------------------------------------------------------- */
+/* Mesures de temps (console du navigateur) : « [perf] … ms ». */
+const JT_T0 = (window.performance && performance.now) ? performance.now() : 0;
+function perf(libelle, depuis) {
+  try { console.info("[perf] " + libelle + " : " + Math.round(performance.now() - (depuis === undefined ? JT_T0 : depuis)) + " ms"); } catch (e) {}
+}
+
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
 
@@ -117,7 +123,8 @@ const App = {
   route: {nom: "", id: ""},
   compteurs: {aValider: 0, offres: 0},
   ui: {statut: "", recherche: "", ongletOffres: "NOUVELLE", aide: -1, rechercheAide: "", choix: {}, onb: {}, avance: false},
-  guideEtat: null         // apiGuide (copie locale dans localStorage)
+  guideEtat: null,        // apiGuide (copie locale dans localStorage)
+  accueilFraisJusqua: 0   // l'accueil reçu au démarrage est réutilisé sans nouvel appel pendant 30 s
 };
 
 function cacheLire(cle) {
@@ -240,12 +247,14 @@ function peindre(jeton, html) {
 /** Charge des données : cache immédiat, squelette sinon, puis données fraîches. */
 function charger(cle, appel, rendu, squelette) {
   const jeton = App.jeton;
+  const t = performance.now();
   const enCache = cacheLire(cle);
   if (enCache) peindre(jeton, rendu(enCache));
   else peindre(jeton, squelette || squeletteGenerique());
   return appel().then(d => {
     cacheEcrire(cle, d);
     peindre(jeton, rendu(d));
+    perf("écran " + cle + " (données fraîches)", t);
     return d;
   }).catch(e => {
     if (!enCache) peindre(jeton, '<div class="page"><div class="bandeau erreur">' + esc(e.erreur) +
