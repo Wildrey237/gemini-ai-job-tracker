@@ -603,6 +603,9 @@ test("petit lot : attend le passage suivant, sauf mail ancien ou indice d'entret
     assert.ok(!p([recent, {date: new Date(now - 30 * 3600e3), analyse: {}}], now));
     assert.ok(!p([recent, {date: new Date(now - 3600e3), analyse: {categorie: "ENTRETIEN"}}], now));
     assert.ok(!p([recent, recent, recent, recent], now), "4 mails : lot suffisant");
+    const treizeH = {date: new Date(now - 13 * 3600e3), analyse: {}};
+    assert.ok(!p([recent, treizeH], now), "défaut LOT_ATTENTE_MAX_H = 12 h");
+    assert.ok(p([recent, treizeH], now, 24), "réglage à 24 h");
 });
 test("résultat IA : lien Ln converti par le code, URL inventée refusée, plateforme remplacée", () => {
     const n = g("normaliserResultatIA_");
@@ -839,7 +842,8 @@ function contexteSimule(options) {
         ia: o.ia,
         candidatures: o.candidatures || [],
         offresExistantes: o.offresExistantes || [],
-        quotaAtteint: !!o.quotaAtteint
+        quotaAtteint: !!o.quotaAtteint,
+        memo: o.memo
     };
     vm.runInContext(`
         reglages_ = () => mock.reglages;
@@ -854,6 +858,7 @@ function contexteSimule(options) {
         creerPropositions_ = l => { l.forEach(p => etat.propositions.push(p)); return l; };
         ajouterOffres_ = l => { l.forEach(x => etat.offres.push(x)); return {ajoutees: l.length, doublons: 0}; };
         idsEchantillons_ = () => ({});
+        resultatsIAEchantillons_ = () => mock.memo || {};
         ecrireEchantillonsSuivi_ = t => t.forEach(x => etat.echantillons.push(x));
         etatRodage_ = () => ({termine: false});
         appelsIAAujourdhui_ = () => mock.quotaAtteint ? 999 : etat.appelsIA.length;
@@ -978,6 +983,25 @@ test("Suivi : un seul petit lot récent attend le passage suivant (sauf scan man
     const S3 = contexteSimule({parThread: deux(30), ia: iaSuiviDepuisFixtures()});
     vm.runInContext("pipelineSuivi_({})", S3);
     assert.strictEqual(S3.etat.appelsIA.length, 1, "mails de plus de 24 h : appel sans attendre");
+});
+
+test("Fin de rodage : résultat IA mémorisé dans Echantillons réutilisé, seuls les mails jamais vus partent à l'IA", () => {
+    const n4 = fixtures.filter(f => ["ar-05", "ac-01", "ac-02", "en-04"].some(p => f.id.indexOf(p) === 0));
+    const parThread = {};
+    n4.forEach((fx, i) => { parThread["r" + i] = [msg("rid" + i, fx, new Date(Date.now() - 40 * 3600e3))]; });
+    const memo = {
+        rid0: {id: "m3", categorie: n4[0].attendu.categorie, confiance: 0.9, entreprise: n4[0].attendu.entreprise || "Memo SA", preuve: "mémorisé", lien: "L1"},
+        rid1: {id: "m1", categorie: n4[1].attendu.categorie, confiance: 0.9, entreprise: "Memo SA", preuve: "mémorisé"}
+    };
+    const S = contexteSimule({parThread: parThread, ia: iaSuiviDepuisFixtures(), memo: memo});
+    const stats = vm.runInContext("pipelineSuivi_({})", S);
+    assert.strictEqual(stats.reutilisesRodage, 2, JSON.stringify(stats));
+    assert.strictEqual(S.etat.appelsIA.length, 1);
+    const envoyes = (S.etat.appelsIA[0].contenu.match(/<mail id=/g) || []).length;
+    assert.strictEqual(envoyes, 2, "seuls les 2 mails jamais vus partent à l'IA");
+    assert.strictEqual(S.etat.propositions.length, 4);
+    assert.ok(S.etat.propositions.some(p => p.preuve === "mémorisé"));
+    assert.ok(S.etat.logs.some(l => /2 résultat\(s\) IA repris du rodage/.test(l[1])));
 });
 
 const ALERTE_SIM = {de: "LinkedIn <jobalerts-noreply@linkedin.com>", sujet: "Nouvelles offres : marketing", corps: ALERTE_LINKEDIN};

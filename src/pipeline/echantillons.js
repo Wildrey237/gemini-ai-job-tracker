@@ -15,8 +15,14 @@
 const JT_ONGLET_ECHANTILLONS = "Echantillons";
 const JT_COLONNES_ECHANTILLONS = [
     "message_id", "recu_le", "expediteur", "sujet", "extrait", "niveau", "decision", "score",
-    "motifs", "categorie", "entreprise", "poste", "attendu", "commentaire", "confiance", "preuve", "origine"
+    "motifs", "categorie", "entreprise", "poste", "attendu", "commentaire", "confiance", "preuve", "origine", "ia_brut"
 ];
+
+/**
+ * Colonne technique MASQUÉE : réponse brute de Gemini pour le mail (JSON, NON anonymisée), afin que les vrais
+ * scans d'après rodage la réutilisent au lieu de rappeler l'IA. Jamais exportée par test_exporterFixturesEchantillons.
+ */
+const JT_COLONNE_IA_BRUT = "ia_brut";
 
 /**
  * À lancer depuis l'éditeur (DRY_RUN=true requis dans Réglages).
@@ -80,7 +86,7 @@ function exporterEchantillons_(jours, max) {
  * info : résultat IA normalisé (pipeline Suivi en DRY_RUN), sinon null.
  * Tout ce qui vient du mail est anonymisé.
  */
-function objetEchantillon_(mail, info, noms, origine) {
+function objetEchantillon_(mail, info, noms, origine, brut) {
     const r = mail.analyse;
     const nomsMail = noms.concat(nomExpediteurPersonne_(mail.de));
     const texte = r.texte || nettoyerCorps_(mail.corps, mail.html, JT_TAILLE_MAX_TEXTE).texte;
@@ -102,7 +108,8 @@ function objetEchantillon_(mail, info, noms, origine) {
         commentaire: "",
         confiance: source.confiance === null || source.confiance === undefined ? "" : source.confiance,
         preuve: anonymiser_(source.preuve || "", nomsMail),
-        origine: origine
+        origine: origine,
+        ia_brut: brut ? JSON.stringify(brut).substring(0, 5000) : ""
     };
 }
 
@@ -119,7 +126,26 @@ function ecrireEchantillons_(objets) {
 function ecrireEchantillonsSuivi_(termines) {
     if (!termines || termines.length === 0) return;
     const noms = nomsAAnonymiser_();
-    ecrireEchantillons_(termines.map(t => objetEchantillon_(t.mail, t.info, noms, "suivi")));
+    ecrireEchantillons_(termines.map(t => objetEchantillon_(t.mail, t.info, noms, "suivi", t.brut)));
+}
+
+/**
+ * Réponses IA mémorisées pendant le rodage : {message_id: résultat brut de Gemini}.
+ * Le résultat est re-normalisé avec le mail réel (liens L1… retrouvés dans le mail, pas dans l'onglet).
+ */
+function resultatsIAEchantillons_() {
+    const res = {};
+    const f = sheetUtilisateur_().getSheetByName(JT_ONGLET_ECHANTILLONS);
+    if (!f || f.getLastRow() < 2) return res;
+    const entetes = f.getRange(1, 1, 1, f.getLastColumn()).getValues()[0].map(h => String(h).trim());
+    const iId = entetes.indexOf("message_id");
+    const iBrut = entetes.indexOf(JT_COLONNE_IA_BRUT);
+    if (iId === -1 || iBrut === -1) return res;
+    f.getRange(2, 1, f.getLastRow() - 1, entetes.length).getValues().forEach(r => {
+        const brut = r[iBrut] ? jsonSur_(String(r[iBrut]), null) : null;
+        if (brut && brut.categorie) res[String(r[iId])] = brut;
+    });
+    return res;
 }
 
 /** Ensemble des message_id déjà présents dans l'onglet Echantillons. */
@@ -150,6 +176,7 @@ function feuilleEchantillons_() {
             SpreadsheetApp.newDataValidation().requireValueInList(JT_ENUMS.CATEGORIE, true).setAllowInvalid(true).build()
         );
         f.setColumnWidth(5, 420);
+        f.hideColumns(JT_COLONNES_ECHANTILLONS.indexOf(JT_COLONNE_IA_BRUT) + 1);
         return f;
     }
     const actuelles = f.getRange(1, 1, 1, Math.max(1, f.getLastColumn())).getValues()[0].map(h => String(h).trim());
@@ -158,6 +185,8 @@ function feuilleEchantillons_() {
         const debut = f.getLastColumn() + 1;
         if (f.getMaxColumns() < debut + manquantes.length - 1) f.insertColumnsAfter(f.getMaxColumns(), manquantes.length);
         f.getRange(1, debut, 1, manquantes.length).setValues([manquantes]).setFontWeight("bold").setBackground("#f3f3f3");
+        const iBrut = manquantes.indexOf(JT_COLONNE_IA_BRUT);
+        if (iBrut !== -1) f.hideColumns(debut + iBrut);
     }
     return f;
 }

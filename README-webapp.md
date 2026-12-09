@@ -73,7 +73,7 @@ Les mails de recrutement ne se ressemblent pas d'un domaine à l'autre (marketin
 
 Pendant ces 7 jours, l'utilisateur (ou le développeur, avec lui) relit l'onglet Echantillons et remplit la colonne **attendu** quand la catégorie est fausse. `test_exporterFixturesEchantillons` (éditeur) transforme les lignes annotées en fixtures JSON pour ajuster les poids.
 
-**Fin du rodage :** le mode test n'est **jamais** désactivé automatiquement. À partir du 8e jour, l'app affiche un rappel (Accueil et **Réglages > Avancé**) : « Ta période de rodage est terminée… désactive le mode test ». Le bouton appelle `apiTerminerRodage()` (DRY_RUN → false). Les mails de la période de rodage n'ayant reçu aucun label, le curseur est placé au début du rodage : les scans réels suivants reprennent tous ces mails (40 conversations par requête et par passage) et créent les propositions correspondantes.
+**Fin du rodage :** le mode test n'est **jamais** désactivé automatiquement. À partir du 8e jour, l'app affiche un rappel (Accueil et **Réglages > Avancé**) : « Ta période de rodage est terminée… désactive le mode test ». Le bouton appelle `apiTerminerRodage()` (DRY_RUN → false). Les mails de la période de rodage n'ayant reçu aucun label, le curseur est placé au début du rodage : les scans réels suivants reprennent tous ces mails (40 conversations par requête et par passage) et créent les propositions correspondantes. Pour les mails déjà classés par l'IA pendant le rodage, la réponse mémorisée (colonne masquée `ia_brut` d'Echantillons, non anonymisée, jamais exportée) est réutilisée : seuls les mails jamais vus pendant le rodage partent à l'IA.
 
 Autres cas :
 
@@ -86,7 +86,7 @@ Autres cas :
 - **Modèles** : `MODELE_SUIVI` (défaut `gemini-2.5-flash-lite`) et `MODELE_SOURCING` (défaut `gemini-2.5-flash`) dans `Reglages`, modifiables sans toucher au code. Si Google répond « modèle introuvable », l'analyse IA s'arrête proprement, le message « Le modèle d'IA « … » n'existe pas ou n'est plus disponible. Choisis un autre modèle dans Réglages > Avancé » est écrit dans `logs` et exposé à l'app (`apiEtat().data.ia.erreur`) jusqu'au prochain appel réussi. Les mails concernés sont repris au passage suivant.
 - **Quota quotidien** : `APPELS_IA_MAX_JOUR` (défaut 40) par utilisateur. Au-delà, seul le tri sans IA tourne ; les mails qui avaient besoin de l'IA attendent le lendemain (`REPRISE_SUIVI`) et l'app affiche « Analyse IA en pause jusqu'à demain ».
 - **Cadence** : `RPM_MAX` (défaut 8) → au moins 8 s entre deux appels. En cas de 429 / 503 : nouvel essai après 20 s puis 40 s, si le budget de 4 min 30 le permet.
-- **Lots** : 5 à 8 mails par appel pour le Suivi (un lot de moins de 4 mails récents attend le passage suivant, sauf indice d'entretien ou d'offre, ou scan manuel) ; 15 blocs d'offres maximum par appel.
+- **Lots** : 5 à 8 mails par appel pour le Suivi (un lot de moins de 4 mails attend le passage suivant si tous ont moins de `LOT_ATTENTE_MAX_H` heures — 12 par défaut —, sauf indice d'entretien ou d'offre, ou scan manuel) ; 15 blocs d'offres maximum par appel.
 - **Aucune URL ne passe par l'IA** : les liens sont remplacés par `[L1]`, `[L2]`… et le code retrouve l'URL ; pour les offres, le lien vient toujours du bloc.
 - **Tests depuis l'éditeur** : `test_phase3_etat`, `test_phase3_gemini` (1 appel sur 3 mails fictifs), `test_phase3_modeleIntrouvable`, `test_phase3_suivi`, `test_phase3_offres`.
 

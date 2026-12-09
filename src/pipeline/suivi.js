@@ -15,8 +15,6 @@ const JT_PROP_REPRISE_SUIVI = "REPRISE_SUIVI";
 const JT_MAX_REPRISE = 250;
 const JT_MAX_TENTATIVES_REPRISE = 3;
 
-/** Un mail « IA » peut attendre le passage suivant (pour remplir un lot) s'il a moins de 24 h. */
-const JT_ATTENTE_MAX_LOT_MS = 24 * 3600 * 1000;
 
 /** Codes d'erreur IA qui arrêtent l'IA pour toute l'exécution (les autres ne concernent qu'un lot). */
 const JT_ERREURS_IA_BLOQUANTES = ["QUOTA_JOUR", "BUDGET", "MODELE_INTROUVABLE", "CLE_ABSENTE", "CLE_INVALIDE", "CLE_REFUSEE", "QUOTA", "INDISPONIBLE", "RESEAU"];
@@ -54,14 +52,16 @@ function decouperLots_(liste, cible, max) {
 
 /**
  * Un petit lot (moins de JT_LOT_MIN_SUIVI mails) peut-il attendre le passage suivant ?
- * Non s'il contient un mail de plus de 24 h ou un indice d'ENTRETIEN / OFFRE (un retard coûte trop cher).
+ * Non s'il contient un mail plus vieux que attenteMaxH (réglage LOT_ATTENTE_MAX_H, 12 h par défaut)
+ * ou un indice d'ENTRETIEN / OFFRE (un retard coûte trop cher).
  */
-function lotPeutAttendre_(lot, maintenantMs) {
+function lotPeutAttendre_(lot, maintenantMs, attenteMaxH) {
     if (lot.length >= JT_LOT_MIN_SUIVI) return false;
+    const maxMs = (attenteMaxH === undefined || attenteMaxH === null ? 12 : attenteMaxH) * 3600 * 1000;
     return lot.every(m => {
         const age = maintenantMs - (estDate_(m.date) ? m.date.getTime() : 0);
         const indice = m.analyse && m.analyse.categorie;
-        return age < JT_ATTENTE_MAX_LOT_MS && indice !== "ENTRETIEN" && indice !== "OFFRE";
+        return age < maxMs && indice !== "ENTRETIEN" && indice !== "OFFRE";
     });
 }
 
@@ -293,7 +293,7 @@ function pipelineSuivi_(options) {
     const maintenant = new Date();
     const stats = {
         dryRun: dryRun, vus: 0, dejaVusTest: 0, N1: 0, N2: 0, N3: 0, N4: 0, versOffres: 0, envoyesIA: 0, appelsIA: 0,
-        nonPertinentsIA: 0, propositions: 0, reportes: 0, abandonnes: 0, arretBudget: false, plafondGmail: false, arretIA: ""
+        nonPertinentsIA: 0, reutilisesRodage: 0, propositions: 0, reportes: 0, abandonnes: 0, arretBudget: false, plafondGmail: false, arretIA: ""
     };
 
     // N0 : reprise du passage précédent, puis requêtes Gmail depuis le curseur
@@ -342,13 +342,13 @@ function pipelineSuivi_(options) {
                 break;
             case "IGNORE":
                 aLabelliser.push({thread: el.thread, label: null});
-                termines.push({mail: mail, info: null});
+                termines.push({mail: mail, info: null, brut: null});
                 break;
             case "PROPOSITION": {
                 const info = infoDepuisN3_(mail.analyse);
                 propositions.push(construireProposition_(mail, info, candidatures, maintenant));
                 aLabelliser.push({thread: el.thread, label: info.categorie});
-                termines.push({mail: mail, info: info});
+                termines.push({mail: mail, info: info, brut: null});
                 break;
             }
             default:
@@ -356,11 +356,47 @@ function pipelineSuivi_(options) {
         }
     }
 
+    // Résultat IA d'un mail (réponse de Gemini, ou réponse mémorisée pendant le rodage).
+    const appliquerResultat = (mail, brut) => {
+        const info = normaliserResultatIA_(brut, mail);
+        if (!info) {
+            stats.abandonnes++;
+            writeLog_(nom, `Mail abandonné : pas de réponse exploitable de l'IA (« ${String(mail.sujet).substring(0, 80)} »).`, "Oui", "");
+            aLabelliser.push({thread: mail.thread, label: null});
+            termines.push({mail: mail, info: null, brut: null});
+            return;
+        }
+        if (resultatAProposer_(info)) {
+            propositions.push(construireProposition_(mail, info, candidatures, maintenant));
+            aLabelliser.push({thread: mail.thread, label: info.categorie});
+        } else {
+            stats.nonPertinentsIA++;
+            aLabelliser.push({thread: mail.thread, label: null});
+        }
+        termines.push({mail: mail, info: info, brut: brut});
+    };
+
+    // Fin de rodage : les mails déjà classés par l'IA en mode test réutilisent ce résultat (pas de second appel).
+    if (!dryRun && aIA.length > 0) {
+        const memo = resultatsIAEchantillons_();
+        const restants = [];
+        aIA.forEach(mail => {
+            if (memo[mail.id]) {
+                stats.reutilisesRodage++;
+                appliquerResultat(mail, memo[mail.id]);
+            } else {
+                restants.push(mail);
+            }
+        });
+        aIA.length = 0;
+        restants.forEach(m => aIA.push(m));
+    }
+
     // N4 : Gemini en lots
     let arret = null;
     if (aIA.length > 0 && appelsIAAujourdhui_() >= r.APPELS_IA_MAX_JOUR) arret = {code: "QUOTA_JOUR", message: messageErreurIA_("QUOTA_JOUR")};
     const lots = decouperLots_(aIA);
-    if (!o.manuel && lots.length === 1 && lotPeutAttendre_(lots[0], maintenant.getTime()) && !dryRun) {
+    if (!o.manuel && lots.length === 1 && lotPeutAttendre_(lots[0], maintenant.getTime(), r.LOT_ATTENTE_MAX_H) && !dryRun) {
         // Trop peu de mails pour un appel rentable : on attend le passage suivant (sans compter de tentative).
         lots[0].forEach(m => aReprendre.push([m.id, m.tentatives]));
         stats.reportes += lots[0].length;
@@ -389,29 +425,14 @@ function pipelineSuivi_(options) {
             return;
         }
         lot.forEach(mail => {
-            const info = normaliserResultatIA_(res.parId[mail.id], mail);
-            if (!info && res.arret) {
+            if (!res.parId[mail.id] && res.arret) {
                 // Pas de réponse à cause d'une interruption (quota, budget…) : repris au prochain passage.
                 aReprendre.push([mail.id, mail.tentatives]);
                 stats.reportes++;
                 stats.envoyesIA--;
                 return;
             }
-            if (!info) {
-                stats.abandonnes++;
-                writeLog_(nom, `Mail abandonné : pas de réponse exploitable de l'IA (« ${String(mail.sujet).substring(0, 80)} »).`, "Oui", "");
-                aLabelliser.push({thread: mail.thread, label: null});
-                termines.push({mail: mail, info: null});
-                return;
-            }
-            if (resultatAProposer_(info)) {
-                propositions.push(construireProposition_(mail, info, candidatures, maintenant));
-                aLabelliser.push({thread: mail.thread, label: info.categorie});
-            } else {
-                stats.nonPertinentsIA++;
-                aLabelliser.push({thread: mail.thread, label: null});
-            }
-            termines.push({mail: mail, info: info});
+            appliquerResultat(mail, res.parId[mail.id]);
         });
     });
     if (arret) {
@@ -440,6 +461,7 @@ function pipelineSuivi_(options) {
         `${stats.vus} mail(s) vus | ${sansIA} triés sans IA (N1 ${stats.N1} · N2 ${stats.N2} · N3 ${stats.N3}) | ` +
         `${stats.envoyesIA} envoyés à l'IA en ${stats.appelsIA} appel(s) (moy. ${moyenne}/appel) | ` +
         `${stats.propositions} proposition(s)${dryRun ? " (non enregistrées)" : ""}` +
+        (stats.reutilisesRodage ? ` | ${stats.reutilisesRodage} résultat(s) IA repris du rodage` : "") +
         (stats.reportes ? ` | ${stats.reportes} reporté(s)` : "") +
         (stats.versOffres ? ` | ${stats.versOffres} laissé(s) au pipeline Offres` : "") +
         (stats.dejaVusTest ? ` | ${stats.dejaVusTest} déjà analysé(s) en test` : "") +

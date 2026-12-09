@@ -35,6 +35,7 @@ const JT_REGLAGES_DEFAUT = {
     RPM_MAX: ["entier", 8],
     APPELS_IA_MAX_JOUR: ["entier", 40],
     DRY_RUN: ["bool", false],
+    LOT_ATTENTE_MAX_H: ["entier", 12],
     RODAGE_DEBUT: ["texte", ""]
 };
 
