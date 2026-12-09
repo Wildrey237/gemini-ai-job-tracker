@@ -20,7 +20,15 @@ function declencheurDetectionSources() {
 }
 
 function declencheurRappel() {
-    executerDeclencheur_("declencheurRappel", () => verifierRappel_());
+    executerDeclencheur_("declencheurRappel", () => {
+        // Refus automatique des candidatures sans réponse (une fois par jour), puis rappel du soir.
+        try {
+            appliquerRefusAuto_();
+        } catch (e) {
+            writeLog_("refusAuto", "Refus automatique non appliqué.", "Oui", e && e.stack ? e.stack : String(e));
+        }
+        return verifierRappel_();
+    });
 }
 
 function declencheurNettoyageLogs() {

@@ -23,6 +23,8 @@ const JT_REGLAGES_DEFAUT = {
     RAPPEL_WEEKEND: ["bool", false],
     OBJECTIF_JOUR: ["entier", 2],
     RELANCE_JOURS: ["entier", 14],
+    // Candidature « Envoyée » sans aucune activité depuis ce nombre de jours : classée en refus automatiquement (0 = jamais).
+    REFUS_AUTO_JOURS: ["entier", 60],
     SCAN_PAR_JOUR: ["entier", 2],
     TYPES_CONTRAT: ["liste", []],
     DOMAINES: ["liste", []],
@@ -220,6 +222,7 @@ const JT_REGLAGES_EDITABLES = {
     RAPPEL_WEEKEND: {libelle: "Rappel le week-end"},
     OBJECTIF_JOUR: {libelle: "Objectif du jour", min: 0, max: 20},
     RELANCE_JOURS: {libelle: "Délai avant relance", min: 3, max: 60},
+    REFUS_AUTO_JOURS: {libelle: "Refus automatique sans réponse (jours)", min: 0, max: 365},
     SCAN_PAR_JOUR: {libelle: "Analyses par jour", min: 1, max: 4},
     TYPES_CONTRAT: {libelle: "Types de contrat", valeurs: ["STAGE", "ALTERNANCE", "CDI", "CDD", "JOB", "AUTRE"]}, // = JT_ENUMS.TYPE_CONTRAT
     DOMAINES: {libelle: "Domaines", max: 100},

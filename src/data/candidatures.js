@@ -176,3 +176,51 @@ function libelleStatut_(statut) {
         OFFRE: "Offre", REFUS: "Refus", ABANDON: "Abandonnée"
     }[statut] || statut || "—";
 }
+
+/* ---------------------------------------------------------------------------
+ * REFUS AUTOMATIQUE SANS RÉPONSE
+ * Une candidature ENVOYEE sans aucune activité depuis REFUS_AUTO_JOURS jours (réglage, 60 par défaut,
+ * 0 = désactivé) passe en REFUS. L'événement est marqué auto = "REFUS_AUTO" : il reste visible dans
+ * l'historique, se défait d'un tap (statut « Envoyée ») et ne compte pas comme une vraie réponse
+ * dans les statistiques. Une relance notée remet le compteur à zéro (date de dernière activité).
+ * ------------------------------------------------------------------------- */
+
+const JT_PROP_DERNIER_REFUS_AUTO = "DERNIER_REFUS_AUTO";
+
+/** Candidatures à classer en refus (pure) : ENVOYEE, hors [TEST], dernière activité plus vieille que `jours`. */
+function candidaturesSansReponse_(candidatures, maintenant, jours) {
+    const j = parseInt(jours, 10) || 0;
+    if (j <= 0) return [];
+    return (candidatures || []).filter(c => {
+        if (c.statut !== "ENVOYEE" || estDonneeTest_(c)) return false;
+        const ref = versDate_(c.date_derniere_activite) || versDate_(c.date_envoi);
+        return !!ref && (maintenant.getTime() - ref.getTime()) / 86400000 >= j;
+    });
+}
+
+/**
+ * Applique le refus automatique. options.forcer : ignore la limite d'une fois par jour (changement de réglage).
+ * Renvoie {classees: [{id, entreprise, poste}], jours}.
+ */
+function appliquerRefusAuto_(options) {
+    const o = options || {};
+    const jours = reglage_("REFUS_AUTO_JOURS");
+    const tz = Session.getScriptTimeZone();
+    const aujourdhui = Utilities.formatDate(new Date(), tz, "yyyyMMdd");
+    if (!jours || (!o.forcer && propUtilisateur_(JT_PROP_DERNIER_REFUS_AUTO) === aujourdhui)) return {classees: [], jours: jours};
+    const maintenant = new Date();
+    const aClasser = candidaturesSansReponse_(lireTable_("Candidatures").lignes, maintenant, jours);
+    aClasser.forEach(c => {
+        ajouterEvenementMemoire_(c, "STATUT", `Classée en refus automatiquement : pas de réponse depuis ${jours} jours`, null,
+            {statut: "REFUS", auto: "REFUS_AUTO"});
+        c.statut = "REFUS";
+        c.maj_le = maintenant;
+    });
+    if (aClasser.length) majObjets_("Candidatures", aClasser);
+    setPropUtilisateur_(JT_PROP_DERNIER_REFUS_AUTO, aujourdhui);
+    if (aClasser.length) {
+        writeLog_("refusAuto", `${aClasser.length} candidature(s) sans réponse depuis ${jours} jours classée(s) en refus : ` +
+            aClasser.map(c => c.entreprise).join(", "), "Non", "");
+    }
+    return {classees: aClasser.map(c => ({id: c.id, entreprise: c.entreprise, poste: c.poste})), jours: jours};
+}

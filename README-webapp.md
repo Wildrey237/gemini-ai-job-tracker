@@ -173,6 +173,12 @@ Tests Node des fonctions pures (nettoyage, tri, extraction, rapprochement, impor
   - Les expéditeurs retenus apparaissent dans Réglages (« Ajouter X aux alertes suivies ? ») et à l'étape « critères » de l'onboarding. **Jamais d'ajout automatique**, et un refus n'est jamais reproposé.
   - Test : `test_phase6_detectionSources`.
 
+- **Refus automatique sans réponse** (`appliquerRefusAuto_`, une fois par jour avec le déclencheur horaire) :
+  - une candidature « Envoyée » sans aucune activité depuis `REFUS_AUTO_JOURS` jours passe en « Refus » (Réglages > Rappels, 60 par défaut, 0 = jamais) ;
+  - l'historique l'indique, et noter une relance remet le compteur à zéro ;
+  - ces refus ne comptent pas comme des réponses dans les statistiques ;
+  - quand le délai change dans Réglages, la règle est appliquée tout de suite.
+
 ## 10. Pas à pas pour une nouvelle utilisatrice
 
 1. **Ouvrir le lien** reçu (`https://script.google.com/macros/s/…/exec`) avec son compte Gmail, de préférence dans Safari (iPhone) ou Chrome (Android, ordinateur).

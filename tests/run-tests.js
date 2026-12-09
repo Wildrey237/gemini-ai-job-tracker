@@ -1563,6 +1563,56 @@ test("propriétés utilisateur lues une seule fois par exécution ; automatisati
     assert.strictEqual(vm.runInContext("triggers", S), 0, "pas de getProjectTriggers quand l'indicateur existe");
 });
 
+section("Refus automatique sans réponse");
+test("refus auto : ENVOYEE sans activité depuis N jours, relance = compteur remis à zéro, [TEST] et 0 exclus", () => {
+    const now = new Date(2026, 11, 9);
+    const j = n => new Date(now.getTime() - n * 86400000);
+    const cands = [
+        {id: "a", entreprise: "Acme", statut: "ENVOYEE", date_envoi: j(70), date_derniere_activite: j(70)},
+        {id: "b", entreprise: "Nova", statut: "ENVOYEE", date_envoi: j(70), date_derniere_activite: j(10), historique: [{type: "RELANCE"}]},
+        {id: "c", entreprise: "Zeta", statut: "ENTRETIEN", date_envoi: j(90), date_derniere_activite: j(90)},
+        {id: "d", entreprise: "[TEST] X", statut: "ENVOYEE", date_envoi: j(90), date_derniere_activite: j(90)},
+        {id: "e", entreprise: "Omega", statut: "ENVOYEE", date_envoi: j(61), date_derniere_activite: null}
+    ];
+    const r = g("candidaturesSansReponse_")(cands, now, 60);
+    assert.deepStrictEqual(Array.from(r.map(c => c.id)), ["a", "e"]);
+    assert.strictEqual(g("candidaturesSansReponse_")(cands, now, 0).length, 0, "0 = désactivé");
+    assert.strictEqual(g("JT_REGLAGES_DEFAUT").REFUS_AUTO_JOURS[1], 60);
+});
+test("stats : un refus automatique ne compte pas comme une réponse", () => {
+    const now = new Date(2026, 11, 9);
+    const s = g("calculerStats_")([
+        {id: "a", statut: "REFUS", date_envoi: new Date(2026, 8, 1), historique: [{date: new Date(2026, 10, 1).toISOString(), type: "STATUT", statut: "REFUS", auto: "REFUS_AUTO"}]},
+        {id: "b", statut: "REFUS", date_envoi: new Date(2026, 8, 1), historique: [{date: new Date(2026, 8, 11).toISOString(), type: "REFUS", statut: "REFUS"}]}
+    ], now);
+    assert.strictEqual(s.envoyees, 2);
+    assert.strictEqual(s.repondues, 1);
+    assert.strictEqual(s.delaiMoyenJours, 10);
+});
+test("refus auto : appliqué une fois par jour, historique marqué, rien si désactivé (simulation)", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`
+        var props = {}; var ecrits = []; var jours = 60;
+        var lignes = [{id: "a", entreprise: "Acme", statut: "ENVOYEE", date_envoi: new Date(Date.now() - 80 * 864e5), date_derniere_activite: new Date(Date.now() - 80 * 864e5), historique: [], _ligne: 2}];
+        reglage_ = k => k === "REFUS_AUTO_JOURS" ? jours : null;
+        propUtilisateur_ = k => props[k] || null; setPropUtilisateur_ = (k, v) => { props[k] = v; };
+        lireTable_ = () => ({lignes: lignes}); majObjets_ = (n, l) => { ecrits = ecrits.concat(l); }; writeLog_ = () => {};
+        Session = {getScriptTimeZone: () => "Europe/Paris"}; Utilities = {formatDate: () => "20261209"};
+    `, S);
+    const r1 = vm.runInContext("appliquerRefusAuto_()", S);
+    assert.strictEqual(r1.classees.length, 1);
+    assert.strictEqual(vm.runInContext("lignes[0].statut", S), "REFUS");
+    assert.ok(vm.runInContext("lignes[0].historique.some(e => e.auto === 'REFUS_AUTO' && /60 jours/.test(e.texte))", S));
+    assert.ok(vm.runInContext("Date.now() - lignes[0].date_derniere_activite.getTime() < 60000", S),
+        "le refus compte comme une activité : remise en « Envoyée », la candidature ne repasse pas en refus aussitôt");
+    vm.runInContext("lignes[0].statut = 'ENVOYEE'; lignes[0].date_derniere_activite = new Date(Date.now() - 80 * 864e5)", S);
+    assert.strictEqual(vm.runInContext("appliquerRefusAuto_()", S).classees.length, 0, "déjà fait aujourd'hui");
+    assert.strictEqual(vm.runInContext("appliquerRefusAuto_({forcer: true})", S).classees.length, 1, "forcé (changement de réglage)");
+    vm.runInContext("lignes[0].statut = 'ENVOYEE'; lignes[0].date_derniere_activite = new Date(Date.now() - 80 * 864e5); jours = 0", S);
+    assert.strictEqual(vm.runInContext("appliquerRefusAuto_({forcer: true})", S).classees.length, 0, "désactivé");
+});
+
 section("Phase 6 : rappels et détection des alertes emploi");
 test("rappel : seulement à l'heure choisie, jamais deux fois le même jour, week-end en option", () => {
     const d = g("decisionRappel_");

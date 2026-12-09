@@ -37,7 +37,7 @@ function joursSansNouvelles_(c, maintenant, relanceJours) {
 function premiereReponse_(c) {
     const hist = Array.isArray(c.historique) ? c.historique : [];
     const dates = hist
-        .filter(e => e && (JT_STATUTS_REPONSE.indexOf(e.statut) !== -1 || JT_STATUTS_REPONSE.indexOf(e.type) !== -1))
+        .filter(e => e && e.auto !== "REFUS_AUTO" && (JT_STATUTS_REPONSE.indexOf(e.statut) !== -1 || JT_STATUTS_REPONSE.indexOf(e.type) !== -1))
         .map(e => enDate_(e.date))
         .filter(Boolean)
         .sort((a, b) => a - b);
@@ -143,7 +143,9 @@ function calculerStats_(candidatures, maintenant) {
         if (c.statut === "A_POSTULER" || (!envoi && c.statut === "ABANDON")) return;
         envoyees++;
         const reponse = premiereReponse_(c);
-        const aReponse = JT_STATUTS_REPONSE.indexOf(c.statut) !== -1 || !!reponse;
+        // Un refus automatique (pas de réponse depuis N jours) n'est pas une réponse de l'entreprise.
+        const refusAuto = c.statut === "REFUS" && (Array.isArray(c.historique) ? c.historique : []).some(e => e && e.auto === "REFUS_AUTO");
+        const aReponse = (JT_STATUTS_REPONSE.indexOf(c.statut) !== -1 && !refusAuto) || !!reponse;
         if (aReponse) repondues++;
         const hist = Array.isArray(c.historique) ? c.historique : [];
         if (c.statut === "ENTRETIEN" || c.statut === "OFFRE" || hist.some(e => e && (e.statut === "ENTRETIEN" || e.type === "ENTRETIEN"))) entretiens++;

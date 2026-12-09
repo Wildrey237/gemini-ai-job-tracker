@@ -288,6 +288,10 @@ function apiEnregistrerReglages(obj) {
             activerAutomatisation_(true);
             effets.push("planification mise à jour");
         }
+        if (maj.REFUS_AUTO_JOURS !== undefined && maj.REFUS_AUTO_JOURS !== avant.REFUS_AUTO_JOURS && maj.REFUS_AUTO_JOURS > 0) {
+            const ra = appliquerRefusAuto_({forcer: true});
+            effets.push(ra.classees.length + " candidature(s) sans réponse classée(s) en refus");
+        }
         if ((maj.MODELE_SUIVI && maj.MODELE_SUIVI !== avant.MODELE_SUIVI) || (maj.MODELE_SOURCING && maj.MODELE_SOURCING !== avant.MODELE_SOURCING)) {
             memoriserErreurIA_(null);
             effets.push("modèle IA changé");
