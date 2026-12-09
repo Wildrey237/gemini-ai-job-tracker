@@ -1002,6 +1002,51 @@ test("Glassdoor : ligne [image: avatar] ignorée, lieu inconnu conservé", () =>
     const p = g("parserBlocStructure_")({sens: "avant", lignes: ["[image: avatar]", "Imperial College London 4.3 ★", "Research Assistant in Health Data Science", "White City", "£45K - £59K (Employer est.) | 3d"]}, "Glassdoor");
     assert.deepStrictEqual([p.poste, p.entreprise, p.lieu], ["Research Assistant in Health Data Science", "Imperial College London", "White City"]);
 });
+test("niveau du poste : expérimenté / débutant / rien (liste testée)", () => {
+    const n = g("niveauPoste_");
+    const exp = ["Senior Machine Learning Engineer - Search", "Sr. Data Scientist", "Lead Data Engineer", "Principal AI Scientist",
+        "Staff Engineer, ML", "Head of Data", "Director, AI Strategy", "Directeur des données", "Manager, Data and AI",
+        "Data Scientist confirmé", "Ingénieur IA expérimenté", "ML Engineer (5+ years)", "Data Scientist 3+ ans",
+        "Analyste - 5 ans d'expérience", "Engineer with 3 years of experience"];
+    exp.forEach(t => assert.strictEqual(n(t), "EXPERIMENTE", t));
+    const deb = ["AI Operations Intern", "Machine Learning Internship", "Stage Data Science", "Stagiaire IA", "Alternance data analyst",
+        "Apprenti(e) data", "Work-Study ML", "Junior Data Scientist", "Graduate Programme AI", "VIE - Data Scientist", "V.I.E Data",
+        "Stage de fin d’études - Computer Vision", "Product Manager Intern", "Chef de projet junior"];
+    deb.forEach(t => assert.strictEqual(n(t), "DEBUTANT", t));
+    const rien = ["Data Scientist", "Assistant Manager Marketing", "Assistante manager", "Assurance vie - chargé de clientèle",
+        "Leadership program coordinator", "Principales missions", "Research Associate in Machine Learning"];
+    rien.forEach(t => assert.strictEqual(n(t), null, t));
+});
+test("filtre d'expérience actif seulement avec des contrats débutants", () => {
+    const f = g("filtreExperienceActif_");
+    assert.ok(f(["STAGE"]) && f(["STAGE", "ALTERNANCE"]));
+    assert.ok(!f(["STAGE", "CDI"]) && !f([]) && !f(["CDI"]));
+});
+test("évaluation d'une offre : expérimenté -> HORS_CIBLE ; débutant + domaine -> FORTE ; sans contrat : MOYENNE ou masquée", () => {
+    const crit = g("criteresDepuisReglages_")({TYPES_CONTRAT: ["STAGE"], DOMAINES: ["Machine Learning", "IA"]});
+    const ev = (titre, mode, extra) => {
+        const corr = g("correspondanceCriteres_")(titre, crit);
+        return g("evaluerOffre_")(Object.assign({titre: titre, corr: corr, crit: crit, pertinence: null, contrat: corr.contrat, modeSansContrat: mode || "AFFICHER"}, extra || {}));
+    };
+    const senior = ev("Senior Machine Learning Engineer");
+    assert.ok(!senior.garder && senior.motif === "experimente" && senior.raison === "Poste expérimenté");
+    const junior = ev("Junior Machine Learning Engineer");
+    assert.ok(junior.garder && junior.pertinence === "FORTE", JSON.stringify(junior));
+    const intern = ev("AI Operations Intern");
+    assert.strictEqual(intern.pertinence, "FORTE");
+    const sansContrat = ev("Forward Deployed AI Engineer");
+    assert.ok(sansContrat.garder && sansContrat.pertinence === "MOYENNE");
+    const masquee = ev("Forward Deployed AI Engineer", "MASQUER");
+    assert.ok(!masquee.garder && masquee.motif === "masquee");
+    assert.ok(ev("Junior AI Engineer", "MASQUER").garder, "un marqueur débutant vaut contrat précisé");
+    assert.ok(ev("ML Engineer", "MASQUER", {contrat: "STAGE"}).garder, "contrat donné par l'IA");
+    const ia = ev("AI Engineer", "AFFICHER", {pertinence: "HORS_CIBLE", raison: "x"});
+    assert.ok(!ia.garder && ia.motif === "hors_cible");
+    // Pas de filtre d'expérience si l'utilisatrice cherche aussi un CDI
+    const critCdi = g("criteresDepuisReglages_")({TYPES_CONTRAT: ["STAGE", "CDI"], DOMAINES: ["IA"]});
+    const corr = g("correspondanceCriteres_")("Senior AI Engineer", critCdi);
+    assert.ok(g("evaluerOffre_")({titre: "Senior AI Engineer", corr: corr, crit: critCdi, pertinence: null, contrat: null, modeSansContrat: "AFFICHER"}).garder);
+});
 test("source structurée reconnue par le domaine d'envoi", () => {
     const s = g("sourceStructuree_");
     assert.strictEqual(s("LinkedIn <jobalerts-noreply@linkedin.com>"), "LinkedIn");
@@ -1308,7 +1353,8 @@ test("Offres : LinkedIn lu sans IA, newsletter générique notée par l'IA, lien
     assert.strictEqual(e.appelsIA.length, 1, "un seul appel pour la newsletter");
     assert.ok(e.appelsIA[0].contenu.indexOf("http") === -1, "aucune URL envoyée à l'IA");
     e.offres.forEach(o => assert.ok(o.lien.indexOf("invente") === -1 && /^https:\/\/(www\.linkedin\.com|carrieres\.ecole-exemple\.fr)/.test(o.lien), o.lien));
-    assert.strictEqual(e.offres.find(o => /linkedin/.test(o.lien) && /communication/.test(o.poste)).pertinence, "MOYENNE");
+    assert.strictEqual(e.offres.find(o => /linkedin/.test(o.lien) && /communication/.test(o.poste)).pertinence, "FORTE",
+        "« junior » + domaine = FORTE (contrats débutants seulement)");
     assert.strictEqual(e.offres.find(o => /Marketing digital/.test(o.poste)).pertinence, "FORTE");
     assert.deepStrictEqual(Array.from(new Set(e.labels["JT/offres"])).sort(), ["a", "n"]);
     assert.ok(e.props.DERNIER_SCAN_OFFRES);

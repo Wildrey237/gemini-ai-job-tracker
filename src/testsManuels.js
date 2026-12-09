@@ -309,7 +309,9 @@ function test_phase3_blocsAlerte() {
         blocs.slice(0, 12).forEach((b, i) => {
             const corr = correspondanceCriteres_(b.texte, crit);
             const p = structuree ? parserBlocStructure_(b, structuree) : null;
-            console.log(`  ${i + 1}. [${corr.garde ? "GARDÉ" : "écarté"}${corr.contrat ? " " + corr.contrat : ""}${corr.domaine ? " domaine" : ""}] ` +
+            const niveau = filtreExperienceActif_(crit.typesContrat) ? niveauPoste_(p ? p.poste : b.lignes[0]) : null;
+            console.log(`  ${i + 1}. [${corr.garde ? "GARDÉ" : "écarté"}${corr.contrat ? " " + corr.contrat : ""}${corr.domaine ? " domaine" : ""}` +
+                `${niveau ? " · " + niveau : ""}] ` +
                 `${b.lignes.join(" / ").substring(0, 140)}` + (structuree ? `\n     parseur : ${p ? p.poste + " | " + p.entreprise + " | " + (p.lieu || "-") : "ÉCHEC"}` : "") +
                 `\n     lien : ${b.lien.substring(0, 90)}`);
         });

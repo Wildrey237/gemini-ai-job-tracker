@@ -301,6 +301,84 @@ function pertinenceSansIA_(corr, crit) {
     return {pertinence: "MOYENNE", raison: "Domaine correspondant, contrat non précisé"};
 }
 
+/* ---------------------------------------------------------------------------
+ * NIVEAU D'EXPÉRIENCE (sans IA)
+ * Appliqué seulement si TYPES_CONTRAT ne contient que des contrats débutants (STAGE, ALTERNANCE).
+ * Testé sur le titre du poste (texte normalisé : minuscules, sans accents).
+ * ------------------------------------------------------------------------- */
+
+/** Contrats « débutants » : si l'utilisatrice ne cherche que ceux-là, le filtre d'expérience s'applique. */
+const JT_CONTRATS_DEBUTANTS = ["STAGE", "ALTERNANCE"];
+
+/** Marqueurs de poste débutant (prioritaires sur les marqueurs expérimentés : « Product Manager Intern »). */
+const JT_MARQUEURS_DEBUTANT = [
+    "stage", "stages", "stagiaire", "intern", "interns", "internship", "alternance", "alternant", "alternante",
+    "apprenti", "apprentie", "apprentissage", "apprenticeship", "work-study", "work study", "junior", "jr",
+    "graduate", "fin d'etudes", "fin d etudes", "v.i.e", "volontariat international"
+];
+
+/** « VIE » en majuscules seulement (« assurance vie » n'est pas un VIE). Testé sur le titre ORIGINAL. */
+const JT_MARQUEUR_VIE = /(?<![A-Za-z])V\.?I\.?E(?![A-Za-z])/;
+
+/** Marqueurs de poste expérimenté. */
+const JT_MARQUEURS_EXPERIMENTE = [
+    "senior", "sr", "lead", "principal", "staff", "head of", "director", "directeur", "directrice",
+    "manager", "confirme", "confirmee", "experimente", "experimentee"
+];
+
+/** « 5+ ans », « 3+ years », « 5 ans d'expérience », « 3 years of experience ». */
+const JT_EXPERIENCE_ANNEES = /(?<![a-z0-9])\d+\s*\+\s*(ans|years?|yrs)(?![a-z])|(?<![a-z0-9])\d+\s*(ans|years?)\s*(d'|de |of )\s*(experience|exp)/;
+
+/** Exceptions : « manager » qui n'en est pas un. */
+const JT_EXCEPTIONS_EXPERIMENTE = /(assistante? manager|chef de projet junior|manager trainee|management trainee)/;
+
+/**
+ * Niveau d'un intitulé de poste : "DEBUTANT", "EXPERIMENTE" ou null (rien d'explicite).
+ * Débutant prioritaire ; les exceptions (« assistant manager »…) ne comptent pas comme expérimentées.
+ */
+function niveauPoste_(titre) {
+    const brut = String(titre || "");
+    const n = normaliserPourMotifs_(brut).replace(/[’‘]/g, "'");
+    if (JT_MARQUEURS_DEBUTANT.some(m => contientTerme_(n, m)) || JT_MARQUEUR_VIE.test(brut)) return "DEBUTANT";
+    const sansExceptions = n.replace(new RegExp(JT_EXCEPTIONS_EXPERIMENTE.source, "g"), " ");
+    if (JT_MARQUEURS_EXPERIMENTE.some(m => contientTerme_(sansExceptions, m)) || JT_EXPERIENCE_ANNEES.test(sansExceptions)) return "EXPERIMENTE";
+    return null;
+}
+
+/** Le filtre d'expérience s'applique-t-il ? (uniquement des contrats débutants) */
+function filtreExperienceActif_(typesContrat) {
+    const t = (typesContrat || []).map(x => String(x).toUpperCase());
+    return t.length > 0 && t.every(x => JT_CONTRATS_DEBUTANTS.indexOf(x) !== -1);
+}
+
+/**
+ * Décision finale pour une offre (pure), après le pré-filtre mots-clés.
+ *  o : {titre, corr, crit, pertinence (proposée par l'IA ou null), raison, contrat (code ou texte), modeSansContrat}
+ * Renvoie {garder: bool, pertinence, raison, motif: "experimente" | "masquee" | "hors_cible" | null}
+ *  - contrats débutants seulement : titre expérimenté -> HORS_CIBLE ; titre débutant + domaine -> FORTE
+ *  - aucun contrat précisé (ni dans le texte, ni par l'IA, ni marqueur débutant) + réglage MASQUER -> masquée
+ */
+function evaluerOffre_(o) {
+    const filtre = filtreExperienceActif_(o.crit.typesContrat);
+    const niveau = filtre ? niveauPoste_(o.titre) : null;
+    if (niveau === "EXPERIMENTE") return {garder: false, motif: "experimente", pertinence: "HORS_CIBLE", raison: "Poste expérimenté"};
+    let pertinence = o.pertinence;
+    let raison = o.raison;
+    if (!pertinence) {
+        const p = pertinenceSansIA_(o.corr, o.crit);
+        pertinence = p.pertinence;
+        raison = p.raison;
+    }
+    if (pertinence === "HORS_CIBLE") return {garder: false, motif: "hors_cible", pertinence: pertinence, raison: raison};
+    if (niveau === "DEBUTANT" && (o.corr.domaine || o.crit.motsDomaine.length === 0)) {
+        pertinence = "FORTE";
+        raison = "Poste débutant dans ton domaine";
+    }
+    const contratConnu = !!o.contrat || niveau === "DEBUTANT";
+    if (!contratConnu && o.modeSansContrat === "MASQUER") return {garder: false, motif: "masquee", pertinence: pertinence, raison: raison};
+    return {garder: true, motif: null, pertinence: pertinence, raison: raison};
+}
+
 /** Contrat renvoyé par l'IA -> code connu si possible. */
 function contratNormalise_(texte, defaut) {
     if (!texte) return defaut || "";
@@ -342,7 +420,7 @@ function pipelineOffres_(options) {
     const q = requeteOffres_(ctx, "after:" + apres, true);
     const stats = {
         dryRun: dryRun, alertes: 0, blocs: 0, ecartesMotsCles: 0, doublons: 0, sansIA: 0, envoyesIA: 0, appelsIA: 0,
-        horsCible: 0, ajoutees: 0, arretBudget: false, plafondGmail: false, arretIA: ""
+        horsCible: 0, experimentes: 0, masquees: 0, ajoutees: 0, arretBudget: false, plafondGmail: false, arretIA: ""
     };
     if (!q) {
         writeLog_(nom, "Aucune source d'alertes emploi suivie : rien à analyser (ajoute-en dans Réglages).", "Non", "");
@@ -400,6 +478,11 @@ function pipelineOffres_(options) {
             }
             liens[canon] = true;
             const p = structuree ? parserBlocStructure_(bloc, structuree) : null;
+            // Poste expérimenté alors qu'on ne cherche qu'un stage / une alternance : écarté sans IA.
+            if (filtreExperienceActif_(crit.typesContrat) && niveauPoste_(p ? p.poste : bloc.lignes[0]) === "EXPERIMENTE") {
+                stats.experimentes++;
+                return;
+            }
             if (p) {
                 const cle = cleOffre_(p.entreprise, p.poste);
                 if (cles[cle]) {
@@ -407,11 +490,15 @@ function pipelineOffres_(options) {
                     return;
                 }
                 cles[cle] = true;
-                const pert = pertinenceSansIA_(corr, crit);
+                const ev = evaluerOffre_({titre: p.poste, corr: corr, crit: crit, pertinence: null, contrat: corr.contrat, modeSansContrat: r.OFFRES_SANS_CONTRAT});
                 stats.sansIA++;
+                if (!ev.garder) {
+                    stats[ev.motif === "masquee" ? "masquees" : "horsCible"]++;
+                    return;
+                }
                 offres.push({
                     entreprise: p.entreprise, poste: p.poste, lieu: p.lieu || "", contrat: corr.contrat || "",
-                    pertinence: pert.pertinence, raison: pert.raison, lien: bloc.lien, source: source, recu_le: mail.date, cle: cle
+                    pertinence: ev.pertinence, raison: ev.raison, lien: bloc.lien, source: source, recu_le: mail.date, cle: cle
                 });
                 return;
             }
@@ -462,10 +549,19 @@ function pipelineOffres_(options) {
             }
             const entreprise = nettoyerEntreprise_(o.entreprise);
             const poste = nettoyerPoste_(o.poste);
+            const contrat = contratNormalise_(o.contrat, e.corr.contrat);
+            const ev = evaluerOffre_({
+                titre: poste || e.bloc.lignes[0], corr: e.corr, crit: crit, pertinence: o.pertinence,
+                raison: couperMots_(o.raison, 12), contrat: contrat, modeSansContrat: r.OFFRES_SANS_CONTRAT
+            });
+            if (!ev.garder) {
+                stats[ev.motif === "masquee" ? "masquees" : ev.motif === "experimente" ? "experimentes" : "horsCible"]++;
+                return;
+            }
             offres.push({
                 entreprise: entreprise || "", poste: poste || "", lieu: o.lieu ? String(o.lieu).substring(0, 100) : "",
-                contrat: contratNormalise_(o.contrat, e.corr.contrat),
-                pertinence: o.pertinence, raison: couperMots_(o.raison, 12),
+                contrat: contrat,
+                pertinence: ev.pertinence, raison: ev.raison,
                 lien: e.bloc.lien, source: e.source, recu_le: e.mail.date,
                 cle: entreprise || poste ? cleOffre_(entreprise, poste) : "lien|" + canonLien_(e.bloc.lien)
             });
@@ -498,7 +594,8 @@ function pipelineOffres_(options) {
     writeLog_(nom + (dryRun ? " [TEST]" : ""),
         `${stats.alertes} alerte(s) | ${stats.blocs} bloc(s) | ${stats.ecartesMotsCles} écarté(s) par mots-clés | ${stats.doublons} doublon(s) | ` +
         `${stats.sansIA} offre(s) lue(s) sans IA | ${stats.envoyesIA} bloc(s) notés par l'IA en ${stats.appelsIA} appel(s) | ` +
-        `${stats.horsCible} hors cible | ${stats.ajoutees} offre(s) ${dryRun ? "trouvée(s) (non enregistrées)" : "ajoutée(s)"}` +
+        `${stats.horsCible} hors cible | ${stats.experimentes} poste(s) expérimenté(s) écarté(s)` +
+        (stats.masquees ? ` | ${stats.masquees} sans contrat précisé masquée(s)` : "") + ` | ${stats.ajoutees} offre(s) ${dryRun ? "trouvée(s) (non enregistrées)" : "ajoutée(s)"}` +
         (stats.arretBudget ? " | arrêt budget temps" : "") + (stats.plafondGmail ? " | plafond Gmail atteint" : "") +
         ` | durées : ${chrono.texte()}`,
         "Non", "");
@@ -525,6 +622,6 @@ function poserLabelsOffres_(finis, tous, archiver) {
 if (typeof module !== "undefined") {
     module.exports = {
         canonLien_, lienOffrePlausible_, decouperBlocs_, parserBlocStructure_, criteresDepuisReglages_,
-        correspondanceCriteres_, pertinenceSansIA_, contratNormalise_, sourceStructuree_
+        correspondanceCriteres_, pertinenceSansIA_, contratNormalise_, sourceStructuree_, niveauPoste_, filtreExperienceActif_, evaluerOffre_
     };
 }

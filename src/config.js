@@ -37,6 +37,8 @@ const JT_REGLAGES_DEFAUT = {
     APPELS_IA_MAX_JOUR: ["entier", 40],
     DRY_RUN: ["bool", false],
     LOT_ATTENTE_MAX_H: ["entier", 12],
+    // Offres dont le contrat n'est pas précisé (ni dans le titre, ni par l'IA) : AFFICHER (en MOYENNE) ou MASQUER.
+    OFFRES_SANS_CONTRAT: ["texte", "AFFICHER"],
     RODAGE_DEBUT: ["texte", ""]
 };
 
@@ -227,6 +229,7 @@ const JT_REGLAGES_EDITABLES = {
     RPM_MAX: {libelle: "Appels IA par minute", min: 1, max: 30},
     APPELS_IA_MAX_JOUR: {libelle: "Appels IA par jour", min: 1, max: 500},
     LOT_ATTENTE_MAX_H: {libelle: "Attente max d'un petit lot (h)", min: 0, max: 48},
+    OFFRES_SANS_CONTRAT: {libelle: "Offres sans contrat précisé", valeurs: ["AFFICHER", "MASQUER"]},
     DRY_RUN: {libelle: "Mode test"}
 };
 
