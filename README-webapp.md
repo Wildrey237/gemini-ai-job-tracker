@@ -1,6 +1,6 @@
 # Mes candidatures — web app (guide développeur)
 
-> Document en cours : complété à chaque phase. La version finale (pas à pas utilisatrice, limites, captures décrites) arrive en phase 6.
+> Guide du développeur, avec en fin de document le pas à pas pour une nouvelle utilisatrice (section 10) et les limites connues (section 11).
 
 Une seule web app Apps Script, plusieurs utilisateurs, données séparées : chaque personne autorisée ouvre le même lien, l'app crée **son** Google Sheet dans **son** Drive et analyse **sa** boîte Gmail avec **sa** clé Gemini.
 
@@ -158,3 +158,63 @@ node tests/run-tests.js
 ```
 
 Tests Node des fonctions pures (nettoyage, tri, extraction, rapprochement, import, prompts, lecture des réponses Gemini, découpage des alertes), simulation complète des deux pipelines avec des services Google factices, et contrôles du scope global Apps Script (aucun nom en double entre fichiers, aucun code au chargement dépendant d'un autre fichier, aucune fonction interne appelable depuis le navigateur).
+
+## 9 bis. Rappels et détection des alertes emploi (phase 6)
+
+- **Rappel quotidien** (`src/rappels.js`, déclencheur horaire `declencheurRappel`) :
+  - Il se déclenche à l'heure `RAPPEL_HEURE`, si `RAPPEL_ACTIF`, et le week-end seulement si `RAPPEL_WEEKEND`.
+  - Si les candidatures envoyées aujourd'hui, plus les accusés validés aujourd'hui, restent sous `OBJECTIF_JOUR`, un mail court part à `EMAIL_RAPPEL`, ou à soi-même par défaut. Il contient le compteur, les 3 meilleures offres nouvelles (FORTE), les relances à faire et un bouton vers l'app.
+  - **Jamais deux rappels le même jour** : `DERNIER_RAPPEL` est posé dès que la journée est traitée.
+  - Les données `[TEST]` ne comptent pas.
+  - Test : `test_phase6_rappel`. Il affiche la décision pour l'heure actuelle, puis envoie un rappel d'essai à soi-même.
+- **Alertes emploi détectées** (`src/pipeline/detectionSources.js`, le dimanche, ou depuis Réglages > Alertes d'offres > « Repérer mes alertes emploi ») :
+  - Les candidats sont les expéditeurs inconnus avec au moins 2 mails en 14 jours et au moins 3 liens d'offres dans un mail.
+  - Un seul appel IA est fait, avec 10 échantillons de 400 caractères maximum.
+  - Les expéditeurs retenus apparaissent dans Réglages (« Ajouter X aux alertes suivies ? ») et à l'étape « critères » de l'onboarding. **Jamais d'ajout automatique**, et un refus n'est jamais reproposé.
+  - Test : `test_phase6_detectionSources`.
+
+## 10. Pas à pas pour une nouvelle utilisatrice
+
+1. **Ouvrir le lien** reçu (`https://script.google.com/macros/s/…/exec`) avec son compte Gmail, de préférence dans Safari (iPhone) ou Chrome (Android, ordinateur).
+2. **Écran « Google n'a pas validé cette application »** :
+   - C'est normal pour une app privée.
+   - Toucher « Paramètres avancés » (en bas, petit lien gris), puis « Accéder à Mes candidatures (non sécurisé) ».
+3. **Autorisations** :
+   - Google liste ce que l'app pourra faire : lire et classer les mails, créer un fichier Sheets, ajouter des événements à l'agenda, envoyer le mail de rappel.
+   - Toucher « Autoriser ». L'app tourne avec ce compte, et personne d'autre n'a accès aux données.
+4. **Onboarding (5 étapes, reprend où on s'est arrêté)** :
+   1. **Bienvenue** : le prénom.
+   2. **Ton espace** : « Créer mon espace ». Un fichier « Mes candidatures - données » est créé dans le Drive.
+   3. **Ta clé d'IA** :
+      - Le bouton « Ouvrir Google AI Studio » mène à la page de création de clé.
+      - Toucher « Create API key », copier la clé et la coller dans l'app.
+      - L'app la vérifie et choisit seule les modèles disponibles.
+   4. **Ce que tu cherches** :
+      - Indiquer les types de contrat, les domaines (ex. « marketing, communication ») et les villes.
+      - Le bouton « Repérer mes alertes emploi » propose les alertes reçues (LinkedIn, Indeed…) : toucher « Suivre » ou « Non ».
+   5. **Dernière étape** : « Activer l'analyse automatique ».
+5. **Visite guidée** : 8 bulles présentent l'écran d'accueil. « Passer » l'arrête, et elle se relance depuis Réglages > Aide.
+6. **Période de rodage (7 jours)** :
+   - L'app observe sans rien modifier. Un bandeau l'indique sur l'accueil.
+   - À la fin, un rappel propose de désactiver le mode test. Les réponses détectées arrivent alors dans « À valider ».
+7. **Ajouter l'app à l'écran d'accueil** :
+   - iPhone : bouton Partager, puis « Sur l'écran d'accueil ».
+   - Android : menu ⋮, puis « Ajouter à l'écran d'accueil ».
+   - La fiche « Ajouter l'app à mon écran d'accueil » de l'écran Aide détaille la marche à suivre selon l'appareil.
+8. **Au quotidien** :
+   - La tuile « À valider » contient les réponses trouvées : 1 tap pour valider, ou 2 si l'app demande « C'est pour quelle candidature ? ».
+   - La tuile « Offres » contient les offres trouvées : « Je veux postuler » les ajoute aux candidatures, en « À postuler ».
+   - Le bouton + permet d'ajouter une candidature à la main.
+
+## 11. Limites connues
+
+- **App non vérifiée par Google** : l'écran d'avertissement s'affiche à la première autorisation (100 utilisateurs maximum, largement suffisant).
+- **Quotas comptés par utilisateur** :
+  - Apps Script : 6 min par exécution (l'app s'arrête proprement à 4 min 30), mails envoyés, appels externes.
+  - Gemini : `APPELS_IA_MAX_JOUR`.
+  - Les utilisateurs ne se gênent pas entre eux.
+- **Web app servie dans un cadre** : l'app ne peut pas fixer l'icône d'écran d'accueil ni la couleur de la barre. iOS utilise une capture de la page. Le bouton « Coller » peut être bloqué : il faut alors coller dans le champ.
+- **Gmail** :
+  - La lecture se limite à 40 conversations par requête et par passage ; le reste est pris au passage suivant.
+  - Les mails arrivés dans une conversation déjà marquée `JT/vu` sont repérés grâce au curseur de date.
+- **Modèles Gemini** : leurs noms changent. L'app les détecte et les choisit seule, mais un compte récent n'a pas accès aux modèles 2.5.

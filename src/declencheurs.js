@@ -16,11 +16,11 @@ function declencheurOffres() {
 }
 
 function declencheurDetectionSources() {
-    executerDeclencheur_("declencheurDetectionSources", () => appelerSiDisponible_("detecterSources_"), {scan: true});
+    executerDeclencheur_("declencheurDetectionSources", () => detecterSources_(), {scan: true});
 }
 
 function declencheurRappel() {
-    executerDeclencheur_("declencheurRappel", () => appelerSiDisponible_("verifierRappel_"));
+    executerDeclencheur_("declencheurRappel", () => verifierRappel_());
 }
 
 function declencheurNettoyageLogs() {

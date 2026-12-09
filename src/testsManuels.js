@@ -338,3 +338,35 @@ function test_phase3_blocsAlerte() {
         if (blocs.length === 0) console.log("  Début du texte : " + texte.replace(/\s+/g, " ").substring(0, 400));
     });
 }
+
+/* ---------------------------------------------------------------------------
+ * PHASE 6 — RAPPELS ET DÉTECTION DE SOURCES
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Rappel : affiche la décision pour l'heure actuelle (sans rien envoyer), puis envoie un rappel d'essai
+ * À TOI-MÊME (adresse de Réglages > Rappels, sinon ton adresse), même si l'objectif est atteint.
+ * Le vrai rappel (déclencheur) reste limité à un par jour : ce test ne pose pas DERNIER_RAPPEL.
+ */
+function test_phase6_rappel() {
+    verifierAcces_();
+    const r = reglages_();
+    const tz = Session.getScriptTimeZone();
+    const n = new Date();
+    const d = decisionRappel_(r, parseInt(Utilities.formatDate(n, tz, "H"), 10), parseInt(Utilities.formatDate(n, tz, "u"), 10) % 7,
+        Utilities.formatDate(n, tz, "yyyyMMdd"), propUtilisateur_(JT_PROP_DERNIER_RAPPEL));
+    console.log(`Réglages : actif=${r.RAPPEL_ACTIF}, heure=${r.RAPPEL_HEURE}h, week-end=${r.RAPPEL_WEEKEND}, objectif=${r.OBJECTIF_JOUR} | dernier rappel : ${propUtilisateur_(JT_PROP_DERNIER_RAPPEL) || "jamais"}`);
+    console.log(`Décision maintenant : ${d.traiter ? "envoyer" : "ne rien faire"} (${d.raison})`);
+    const res = verifierRappel_({forcer: true});
+    console.log("Rappel d'essai : " + JSON.stringify(res));
+    console.log("✅ Regarde ta boîte : sujet « Ta recherche du jour » ou « Encore N candidature(s)… ».");
+}
+
+/** Détection des alertes emploi maintenant (1 appel IA au plus) ; les propositions apparaissent dans Réglages. */
+function test_phase6_detectionSources() {
+    verifierAcces_();
+    sheetUtilisateur_();
+    const res = detecterSources_();
+    console.log(JSON.stringify(res, null, 2));
+    console.log("Propositions en attente : " + JSON.stringify(sourcesProposees_().proposees.map(p => p.expediteur)));
+}

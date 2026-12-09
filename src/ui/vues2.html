@@ -346,9 +346,15 @@ function htmlReglages(d) {
       '<div class="champ"><label for="r-villes">Villes</label><input id="r-villes" data-reglage="VILLES" value="' + esc((r.VILLES || []).join(", ")) + '" placeholder="Paris, Lyon"></div>' +
       ligne("Offres sans contrat précisé", selection("OFFRES_SANS_CONTRAT", [["AFFICHER", "Afficher"], ["MASQUER", "Masquer"]], r.OFFRES_SANS_CONTRAT, "Offres sans contrat")) +
       ligne("Archiver les alertes lues", interrupteur("ARCHIVER_NEWSLETTERS", r.ARCHIVER_NEWSLETTERS)) +
+      ((d.sourcesProposees || []).length ? '<div class="bandeau info"><b>Alertes emploi repérées dans tes mails</b>' +
+        d.sourcesProposees.map(p => '<div class="ligne-reglage" style="flex-wrap:wrap"><span>Ajouter <b>' + esc(p.nom || p.expediteur) + "</b> (" + esc(p.expediteur) +
+          ") aux alertes suivies ?" + (p.raison ? '<br><span class="sous-titre">' + esc(p.raison) + "</span>" : "") + '</span><span class="rangee">' +
+          '<button class="btn principal" data-act="repondreSource" data-oui="1" data-adr="' + esc(p.expediteur) + '">Ajouter</button>' +
+          '<button class="btn" data-act="repondreSource" data-oui="0" data-adr="' + esc(p.expediteur) + '">Non merci</button></span></div>').join("") + "</div>" : "") +
       '<span class="label" style="font-size:13px;font-weight:600">Alertes suivies</span><div class="choix">' +
         sources.map(s => '<span class="puce on">' + esc(s) + '<button class="x" data-act="retirerSource" data-source="' + esc(s) + '" aria-label="Retirer ' + esc(s) + '">×</button></span>').join("") +
         '<button class="puce" data-act="ajouterSource">+ Ajouter</button></div>' +
+      '<button class="btn" data-act="detecterSources">Repérer mes alertes emploi dans mes mails</button>' +
     "</section>" +
     // Aide
     '<section class="carte"><h2 class="titre-2" style="font-size:16px">Aide</h2>' +
@@ -458,6 +464,26 @@ ACTIONS.confirmerSource = () => {
   const liste = (d.reglages.SOURCES_NEWSLETTERS || []).concat([v]);
   fermerFeuille();
   sauverReglages({SOURCES_NEWSLETTERS: liste.join(",")}).then(() => vueReglages()).catch(() => {});
+};
+ACTIONS.detecterSources = el => {
+  el.disabled = true;
+  el.textContent = "Recherche dans tes mails…";
+  api("apiDetecterSources").then(r => {
+    try { sessionStorage.removeItem("jt-c-reglages"); } catch (e) {}
+    toast(r.erreur ? r.erreur : (r.nouvelles.length ? pluriel(r.nouvelles.length, "alerte emploi repérée", "alertes emploi repérées") : "Aucune nouvelle alerte emploi repérée"), {duree: 6000});
+    if (App.route.nom === "reglages") vueReglages();
+    else if (App.etat && App.etat.etape !== "TERMINE") { App.ui.onb.sources = r.proposees; vueOnboarding(); }
+  }).catch(e => { el.disabled = false; el.textContent = "Repérer mes alertes emploi dans mes mails"; erreur(e); });
+};
+ACTIONS.repondreSource = el => {
+  const oui = el.getAttribute("data-oui") === "1";
+  el.disabled = true;
+  api("apiRepondreSource", el.getAttribute("data-adr"), oui).then(r => {
+    try { sessionStorage.removeItem("jt-c-reglages"); } catch (e) {}
+    toast(oui ? "Alerte ajoutée à tes alertes suivies" : "Elle ne te sera plus proposée");
+    if (App.route.nom === "reglages" && App.etat.etape === "TERMINE") vueReglages();
+    else { App.ui.onb.sources = r.proposees; vueOnboarding(); }
+  }).catch(e => { el.disabled = false; erreur(e); });
 };
 ACTIONS.changerCle = () => {
   ouvrirFeuille('<h2 class="titre-2">Ta clé Gemini</h2><p class="sous-titre" style="font-size:15px">Crée-la gratuitement sur <a style="color:var(--accent);font-weight:600" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>, puis colle-la ici. Elle reste privée : elle n\'est jamais affichée.</p>' +
@@ -573,6 +599,11 @@ function vueOnboarding() {
         '<button type="button" class="pilule' + (types.indexOf(t) !== -1 ? " on" : "") + '" data-act="onbType" data-type="' + t + '">' + CONTRATS[t] + "</button>").join("") + "</div></div>" +
       '<div class="champ"><label for="o-dom">Domaines</label><input id="o-dom" placeholder="Marketing, Communication" value="' + esc(o.domaines || "") + '"><span class="aide">Séparés par des virgules.</span></div>' +
       '<div class="champ"><label for="o-villes">Villes (facultatif)</label><input id="o-villes" placeholder="Paris, Lyon" value="' + esc(o.villes || "") + '"></div>' +
+      '<div class="carte"><span style="font-weight:600">Tes alertes emploi</span><span class="sous-titre" style="font-size:14px">Si tu reçois des alertes (LinkedIn, Indeed…), l\'app peut les repérer dans tes mails et en tirer des offres.</span>' +
+        (o.sources && o.sources.length ? o.sources.map(p => '<div class="ligne-reglage" style="flex-wrap:wrap"><span>' + esc(p.nom || p.expediteur) + '<br><span class="sous-titre">' + esc(p.expediteur) + "</span></span>" +
+          '<span class="rangee"><button class="btn principal" data-act="repondreSource" data-oui="1" data-adr="' + esc(p.expediteur) + '">Suivre</button>' +
+          '<button class="btn" data-act="repondreSource" data-oui="0" data-adr="' + esc(p.expediteur) + '">Non</button></span></div>').join("") :
+          '<button class="btn" data-act="detecterSources">Repérer mes alertes emploi dans mes mails</button>') + "</div>" +
       '<button class="btn principal grand" data-act="onbCriteres">Continuer</button>';
   } else {
     corps = '<h1 class="gros">Dernière étape</h1><p>L\'app peut analyser tes mails toute seule, quelques fois par jour. Pendant les 7 premiers jours, elle observe sans rien modifier (période de rodage).</p>' +

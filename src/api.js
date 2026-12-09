@@ -213,6 +213,8 @@ function apiReglages() {
             ia: etatIA_(),
             // Menus déroulants de Réglages > Avancé : modèles réellement disponibles avec la clé (recommandé en tête).
             modeles: menusModeles_(),
+            // Alertes emploi repérées dans les mails, en attente d'une réponse (jamais ajoutées toutes seules).
+            sourcesProposees: sourcesProposees_().proposees,
             rodage: etatRodage_(),
             lienDebug: debugActif_() ? ScriptApp.getService().getUrl() + "?page=debug" : ""
         };
@@ -260,6 +262,25 @@ function apiRafraichirModeles(auto) {
         const r = reglages_();
         return {menus: menusModeles_(), MODELE_SUIVI: r.MODELE_SUIVI, MODELE_SOURCING: r.MODELE_SOURCING};
     });
+}
+
+/* ---------------------------------------------------------------------------
+ * ALERTES EMPLOI DÉTECTÉES (propositions)
+ * ------------------------------------------------------------------------- */
+
+/** Cherche maintenant les alertes emploi reçues mais pas encore suivies (1 appel IA au plus). */
+function apiDetecterSources() {
+    return api_("apiDetecterSources", () => {
+        if (!aCleGemini_()) throw erreurUtilisateur_("Enregistre d'abord ta clé Gemini.", "PREREQUIS_MANQUANTS");
+        const res = avecVerrouUtilisateur_("apiDetecterSources", () => detecterSources_(), 2000);
+        if (!res.ok) throw erreurUtilisateur_("Une analyse est déjà en cours. Réessaie dans quelques minutes.", "OCCUPE");
+        return {nouvelles: res.data.proposees, proposees: sourcesProposees_().proposees, erreur: res.data.erreur || ""};
+    });
+}
+
+/** Ajouter (accepter = true) ou ne plus proposer une alerte emploi repérée. */
+function apiRepondreSource(expediteur, accepter) {
+    return api_("apiRepondreSource", () => repondreSource_(expediteur, !!accepter));
 }
 
 /* ---------------------------------------------------------------------------

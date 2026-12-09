@@ -1511,6 +1511,71 @@ test("RECU_LE : « AAAA-MM-JJ (jour) » en français, sans services Google", () 
     assert.strictEqual(g("jourRecu_")(null), null);
 });
 
+section("Phase 6 : rappels et détection des alertes emploi");
+test("rappel : seulement à l'heure choisie, jamais deux fois le même jour, week-end en option", () => {
+    const d = g("decisionRappel_");
+    const r = {RAPPEL_ACTIF: true, RAPPEL_HEURE: 19, RAPPEL_WEEKEND: false};
+    assert.ok(d(r, 19, 3, "20261209", "20261208").traiter);
+    assert.ok(!d(r, 18, 3, "20261209", "").traiter, "pas encore l'heure");
+    assert.ok(!d(r, 19, 3, "20261209", "20261209").traiter, "déjà traité aujourd'hui");
+    assert.ok(!d(r, 19, 6, "20261212", "").traiter, "samedi sans option week-end");
+    assert.ok(d(Object.assign({}, r, {RAPPEL_WEEKEND: true}), 19, 0, "20261213", "").traiter);
+    assert.ok(!d(Object.assign({}, r, {RAPPEL_ACTIF: false}), 19, 3, "20261209", "").traiter);
+});
+test("rappel : un seul envoi sur une journée de déclencheurs horaires (simulation)", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`
+        var props = {}; var envois = []; var heure = 0;
+        reglages_ = () => ({RAPPEL_ACTIF: true, RAPPEL_HEURE: 19, RAPPEL_WEEKEND: true, OBJECTIF_JOUR: 2, PRENOM: "Camille", RELANCE_JOURS: 14});
+        reglage_ = k => k === "EMAIL_RAPPEL" ? "" : reglages_()[k];
+        propUtilisateur_ = k => props[k] || ""; setPropUtilisateur_ = (k, v) => { props[k] = v; };
+        lireTable_ = () => ({lignes: []}); etatRodage_ = () => ({termine: false}); writeLog_ = () => {};
+        utilisateurCourant_ = () => "moi@exemple.fr";
+        Session = {getScriptTimeZone: () => "Europe/Paris"};
+        Utilities = {formatDate: (d, tz, f) => f === "yyyyMMdd" ? "20261209" : f === "H" ? String(heure) : "3"};
+        ScriptApp = {getService: () => ({getUrl: () => "https://script.google.com/macros/s/x/exec"})};
+        MailApp = {sendEmail: o => envois.push(o)};
+    `, S);
+    for (let h = 0; h < 24; h++) { vm.runInContext("heure = " + h + "; verifierRappel_()", S); vm.runInContext("heure = " + h + "; verifierRappel_()", S); }
+    const envois = vm.runInContext("envois", S);
+    assert.strictEqual(envois.length, 1, "un seul rappel");
+    assert.strictEqual(envois[0].to, "moi@exemple.fr");
+    assert.ok(/Ouvrir mes candidatures/.test(envois[0].htmlBody));
+    assert.strictEqual(vm.runInContext("props.DERNIER_RAPPEL", S), "20261209");
+});
+test("rappel : contenu bienveillant, offres avec lien, relances, texte échappé", () => {
+    const c = g("contenuRappel_")({prenom: "Cam<b>", fait: 1, objectif: 3, urlApp: "https://app",
+        offres: [{poste: "Stage IA", entreprise: "Acme", lieu: "Paris", lien: "https://exemple.fr/o"}, {poste: "Sans lien", lien: "javascript:alert(1)"}],
+        relances: [{entreprise: "Decathlon", poste: "Stage RH", jours: 15}], rodageTermine: true});
+    assert.ok(/Encore 2 candidatures/.test(c.sujet));
+    assert.ok(c.html.indexOf("Cam&lt;b&gt;") !== -1 && c.html.indexOf("<b>Cam") === -1);
+    assert.ok(/href="https:\/\/exemple\.fr\/o"/.test(c.html) && c.html.indexOf("javascript:") === -1);
+    assert.ok(/sans réponse depuis 15 jours/.test(c.html) && /mode test/.test(c.html));
+    assert.ok(!/(retard|dois|aurais dû|échec)/i.test(c.html), "jamais culpabilisant");
+    assert.strictEqual(g("contenuRappel_")({fait: 0, objectif: 2}).sujet, "Ta recherche du jour");
+});
+test("détection : expéditeurs inconnus, >= 2 mails et >= 3 liens d'offres ; suivis, ignorés, ATS, webmails et refus exclus", () => {
+    const m = (de, n) => ({de: de, nbLiensOffre: n, extrait: "Offres de la semaine " + de});
+    const c = g("candidatsSources_")([
+        m("Ecole Carrières <carrieres@ecole.fr>", 5), m("Ecole Carrières <carrieres@ecole.fr>", 1),
+        m("Une fois <news@unefois.fr>", 6),
+        m("Peu de liens <info@peu.fr>", 2), m("Peu de liens <info@peu.fr>", 2),
+        m("Suivie <alertes@suivie.fr>", 8), m("Suivie <alertes@suivie.fr>", 8),
+        m("Ignorée <x@ignore.fr>", 8), m("Ignorée <x@ignore.fr>", 8),
+        m("Ami <ami@gmail.com>", 9), m("Ami <ami@gmail.com>", 9),
+        m("Lever <no-reply@hire.lever.co>", 9), m("Lever <no-reply@hire.lever.co>", 9),
+        m("Refusée <jobs@refusee.fr>", 9), m("Refusée <jobs@refusee.fr>", 9)
+    ], {sourcesNewsletters: ["alertes@suivie.fr"], domainesIgnores: ["ignore.fr"], dejaVus: ["jobs@refusee.fr"]});
+    assert.deepStrictEqual(Array.from(c.map(x => x.expediteur)), ["carrieres@ecole.fr"]);
+    assert.strictEqual(c[0].nbMails, 2);
+    assert.ok(c[0].extrait.length <= 400);
+    const contenu = g("contenuSources_")(c);
+    assert.ok(/<expediteur adresse="carrieres@ecole.fr"/.test(contenu));
+    const memo = g("lireSourcesProposees_")(null);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(memo)), {proposees: [], refusees: []});
+});
+
 section("Comparaison des prompts (Echantillons)");
 test("comparerPrompts_ : taux par version, entreprise seulement si attendue, lignes non annotées ignorées", () => {
     const r = g("comparerPrompts_")([
