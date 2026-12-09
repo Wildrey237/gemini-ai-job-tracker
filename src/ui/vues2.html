@@ -251,7 +251,7 @@ ACTIONS.garderOffre = el => {
   const id = el.getAttribute("data-id");
   const annuler = retirerOffre(id);
   api("apiChangerEtatOffre", id, "GARDEE").then(r => {
-    ["offres-GARDEE"].concat([]).forEach(k => { try { sessionStorage.removeItem("jt-c-" + k); } catch (e) {} });
+    ["offres-GARDEE"].concat([]).forEach(k => { try { localStorage.removeItem("jt-c-" + k); } catch (e) {} });
     cacheOublierListes();
     if (window.Guide) Guide.cocher("OFFRE_GARDEE");
     toast("Ajoutée à tes candidatures (À postuler)", r.candidature ? {action: {libelle: "Voir", fn: () => aller("#/candidature/" + encodeURIComponent(r.candidature.id))}} : null);
@@ -262,7 +262,7 @@ ACTIONS.etatOffre = el => {
   const etat = el.getAttribute("data-etat");
   const annuler = retirerOffre(id);
   api("apiChangerEtatOffre", id, etat).then(() => {
-    ["offres-NOUVELLE", "offres-IGNOREE", "accueil"].forEach(k => { try { sessionStorage.removeItem("jt-c-" + k); } catch (e) {} });
+    ["offres-NOUVELLE", "offres-IGNOREE", "accueil"].forEach(k => { try { localStorage.removeItem("jt-c-" + k); } catch (e) {} });
     toast(etat === "IGNOREE" ? "Offre ignorée" : "Offre remise dans les nouvelles");
   }).catch(e => { annuler(); erreur(e); });
 };
@@ -490,7 +490,7 @@ ACTIONS.detecterSources = el => {
   el.disabled = true;
   el.textContent = "Recherche dans tes mails…";
   api("apiDetecterSources").then(r => {
-    try { sessionStorage.removeItem("jt-c-reglages"); } catch (e) {}
+    try { localStorage.removeItem("jt-c-reglages"); } catch (e) {}
     toast(r.erreur ? r.erreur : (r.nouvelles.length ? pluriel(r.nouvelles.length, "alerte emploi repérée", "alertes emploi repérées") : "Aucune nouvelle alerte emploi repérée"), {duree: 6000});
     if (App.route.nom === "reglages") vueReglages();
     else if (App.etat && App.etat.etape !== "TERMINE") { App.ui.onb.sources = r.proposees; vueOnboarding(); }
@@ -500,7 +500,7 @@ ACTIONS.repondreSource = el => {
   const oui = el.getAttribute("data-oui") === "1";
   el.disabled = true;
   api("apiRepondreSource", el.getAttribute("data-adr"), oui).then(r => {
-    try { sessionStorage.removeItem("jt-c-reglages"); } catch (e) {}
+    try { localStorage.removeItem("jt-c-reglages"); } catch (e) {}
     toast(oui ? "Alerte ajoutée à tes alertes suivies" : "Elle ne te sera plus proposée");
     if (App.route.nom === "reglages" && App.etat.etape === "TERMINE") vueReglages();
     else { App.ui.onb.sources = r.proposees; vueOnboarding(); }
@@ -520,7 +520,7 @@ ACTIONS.enregistrerCle = el => {
     if (!r.ok) { el.disabled = false; el.textContent = "Vérifier et enregistrer"; return toast(r.message, {erreur: true}); }
     fermerFeuille();
     toast(r.avertissement || "Clé enregistrée", {duree: r.avertissement ? 7000 : 3500});
-    try { sessionStorage.removeItem("jt-c-reglages"); } catch (e) {}
+    try { localStorage.removeItem("jt-c-reglages"); } catch (e) {}
     if (App.route.nom === "reglages") vueReglages();
     return r;
   }).catch(e => { el.disabled = false; el.textContent = "Vérifier et enregistrer"; erreur(e); });
@@ -528,7 +528,7 @@ ACTIONS.enregistrerCle = el => {
 ACTIONS.avance = () => { App.ui.avance = !App.ui.avance; const d = cacheLire("reglages"); if (d) $("#app").innerHTML = htmlReglages(d); };
 ACTIONS.rafraichirModeles = el => {
   el.disabled = true;
-  api("apiRafraichirModeles", false).then(() => { try { sessionStorage.removeItem("jt-c-reglages"); } catch (e) {} vueReglages(); toast("Liste des modèles à jour"); })
+  api("apiRafraichirModeles", false).then(() => { try { localStorage.removeItem("jt-c-reglages"); } catch (e) {} vueReglages(); toast("Liste des modèles à jour"); })
     .catch(e => { el.disabled = false; erreur(e); });
 };
 ACTIONS.terminerRodage = el => {
@@ -707,20 +707,34 @@ ACTIONS.rattacherEspace = el => etapeSuivante(api("apiUtiliserSheetExistant", $(
  * DÉMARRAGE
  * ------------------------------------------------------------------------- */
 function demarrer() {
-  $("#app").innerHTML = squeletteAccueil();
-  // UN seul aller-retour : état + accueil + guide.
+  // 1. Affichage immédiat depuis l'appareil (dernière visite), s'il y en a une.
+  const prec = cacheLire("demarrage");
+  if (prec && prec.etat && prec.etat.espace && prec.etat.espace.existe && prec.etat.etape === "TERMINE" && cacheLire("accueil")) {
+    App.etat = prec.etat;
+    App.accueilFraisJusqua = Date.now() + 60000;
+    rendre();
+    perf("écran affiché depuis l'appareil");
+  } else {
+    $("#app").innerHTML = squeletteAccueil();
+  }
+  // 2. UN seul aller-retour : état + accueil + guide, puis mise à jour de l'écran.
   api("apiDemarrage").then(d => {
     perf("réponse apiDemarrage");
     const e = d.etat;
+    if (prec && prec.etat && prec.etat.email !== e.email) cacheOublier(); // autre compte sur ce navigateur
+    const changement = !App.etat || App.etat.etape !== e.etape || !!App.etat.espace.introuvable !== !!e.espace.introuvable;
     App.etat = e;
+    cacheEcrire("demarrage", {etat: e});
     if (e.theme) appliquerTheme(e.theme, e.sombre);
     if (d.accueil) {
       cacheEcrire("accueil", d.accueil);
       App.accueilFraisJusqua = Date.now() + 30000;
     }
     if (d.guide && window.Guide) Guide.charger(d.guide);
-    rendre();
+    if (changement || !prec) rendre();
+    else if (App.route.nom === "accueil") { App.jeton++; vueAccueil(); perf("accueil à jour"); }
   }).catch(e => {
+    if (App.etat) return erreur(e); // un écran est déjà affiché : simple message
     $("#app").innerHTML = '<div class="onboarding"><div class="bandeau erreur">' + esc(e.erreur) + '<button class="btn" data-act="redemarrer">Réessayer</button></div></div>';
   });
 }

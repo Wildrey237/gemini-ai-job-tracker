@@ -591,6 +591,7 @@ function pipelineOffres_(options) {
         if (!stats.arretBudget && !stats.plafondGmail && !arret && finis.length === mails.length) avancerCurseur_(JT_CURSEUR_OFFRES, debutEpoch);
     }
 
+    invaliderCachesLecture_();
     chrono.etape("écriture");
     stats.durees = chrono.durees();
     writeLog_(nom + (dryRun ? " [TEST]" : ""),

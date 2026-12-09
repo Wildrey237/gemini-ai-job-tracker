@@ -377,7 +377,7 @@ function automatisationActive_() {
 function activerAutomatisation_(actif) {
     mesDeclencheurs_().forEach(t => ScriptApp.deleteTrigger(t));
     setPropUtilisateur_("AUTOMATISATION_ACTIVE", String(!!actif));
-    invaliderCacheAccueil_();
+    invaliderCachesLecture_();
     if (!actif) {
         writeLog_("automatisation", "Détection automatique désactivée.", "Non", "");
         return {actif: false, planning: []};

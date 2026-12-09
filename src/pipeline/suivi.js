@@ -483,6 +483,7 @@ function pipelineSuivi_(options) {
     }
     if (dryRun) stats.propositions = propositions.length;
 
+    invaliderCachesLecture_();
     chrono.etape("écriture");
     stats.durees = chrono.durees();
     const sansIA = stats.N1 + stats.N2 + stats.N3;

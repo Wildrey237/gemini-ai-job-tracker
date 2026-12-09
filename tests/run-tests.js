@@ -1645,6 +1645,23 @@ test("logement : « état des lieux » d'un recruteur n'est pas du logement, cel
     assert.ok(d("Agence <contact@agence-exemple.fr>", "Rendez-vous", "L'état des lieux d'entrée de l'appartement aura lieu lundi, remise des clés."));
 });
 
+test("cache des lectures : 2e lecture sans recalcul, effacé par une écriture, clé du jour", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`
+        var stock = {}; var calculs = 0;
+        CacheService = {getUserCache: () => ({get: k => stock[k] || null, put: (k, v) => { stock[k] = v; },
+            remove: k => { delete stock[k]; }, removeAll: ks => ks.forEach(k => delete stock[k])})};
+        Session = {getScriptTimeZone: () => "Europe/Paris"}; Utilities = {formatDate: () => "20261209"};
+    `, S);
+    const lire = () => vm.runInContext(`lectureEnCache_("stats", () => { calculs++; return {n: calculs}; })`, S);
+    assert.strictEqual(lire().n, 1);
+    assert.strictEqual(lire().n, 1, "servi par le cache");
+    vm.runInContext("invaliderCachesLecture_()", S);
+    assert.strictEqual(lire().n, 2, "recalculé après une écriture");
+    assert.ok(Object.keys(vm.runInContext("stock", S))[0].indexOf("20261209") !== -1, "clé du jour");
+});
+
 section("Phase 6 : rappels et détection des alertes emploi");
 test("rappel : seulement à l'heure choisie, jamais deux fois le même jour, week-end en option", () => {
     const d = g("decisionRappel_");

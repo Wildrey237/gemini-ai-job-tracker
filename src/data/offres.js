@@ -161,7 +161,7 @@ function purgerOffres_(options) {
     // Du bas vers le haut, par blocs contigus : les numéros des lignes restantes ne bougent pas.
     blocsLignes_(aSupprimer.map(x => x._ligne)).forEach(b => table.feuille.deleteRows(b[0], b[1]));
     invaliderTable_("Offres");
-    invaliderCacheAccueil_();
+    invaliderCachesLecture_();
     setPropUtilisateur_(JT_PROP_DERNIERE_PURGE, aujourdhui);
     if (aSupprimer.length) writeLog_("purgeOffres", `${aSupprimer.length} offre(s) non gardée(s) de plus de ${jours} jours supprimée(s).`, "Non", "");
     return {supprimees: aSupprimer.length, jours: jours};

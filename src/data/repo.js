@@ -95,7 +95,7 @@ function ajouterObjets_(nomOnglet, objets) {
     const debut = table.feuille.getLastRow() + 1;
     const lignes = objets.map(o => objetVersLigne_(table, o));
     table.feuille.getRange(debut, 1, lignes.length, table.entetes.length).setValues(lignes);
-    invaliderCacheAccueil_();
+    invaliderCachesLecture_();
     objets.forEach((o, i) => {
         o._ligne = debut + i;
         table.lignes.push(o);
@@ -113,7 +113,7 @@ function majObjets_(nomOnglet, objets) {
     objets.forEach(o => {
         if (!o._ligne) throw new Error(`majObjets_ : objet sans _ligne dans ${nomOnglet}`);
     });
-    invaliderCacheAccueil_();
+    invaliderCachesLecture_();
     if (objets.length <= 5) {
         objets.forEach(o => {
             table.feuille.getRange(o._ligne, 1, 1, table.entetes.length).setValues([objetVersLigne_(table, o)]);

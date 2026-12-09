@@ -127,14 +127,18 @@ const App = {
   accueilFraisJusqua: 0   // l'accueil reçu au démarrage est réutilisé sans nouvel appel pendant 30 s
 };
 
+/*
+ * Cache de l'appareil (localStorage) : à la réouverture de l'app, les derniers écrans vus s'affichent
+ * tout de suite, puis les données fraîches les remplacent. Effacé si un autre compte ouvre l'app.
+ */
 function cacheLire(cle) {
-  try { return JSON.parse(sessionStorage.getItem("jt-c-" + cle) || "null"); } catch (e) { return null; }
+  try { return JSON.parse(localStorage.getItem("jt-c-" + cle) || "null"); } catch (e) { return null; }
 }
 function cacheEcrire(cle, v) {
-  try { sessionStorage.setItem("jt-c-" + cle, JSON.stringify(v)); } catch (e) { /* stockage plein : on s'en passe */ }
+  try { localStorage.setItem("jt-c-" + cle, JSON.stringify(v)); } catch (e) { /* stockage plein : on s'en passe */ }
 }
 function cacheOublier() {
-  try { Object.keys(sessionStorage).filter(k => k.indexOf("jt-c-") === 0).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
+  try { Object.keys(localStorage).filter(k => k.indexOf("jt-c-") === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {}
 }
 
 /* ---------------------------------------------------------------------------

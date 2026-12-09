@@ -309,7 +309,7 @@ ACTIONS.confirmerAbandon = el => {
   }).catch(erreur);
 };
 function cacheOublierListes() {
-  ["candidatures", "accueil", "stats"].forEach(k => { try { sessionStorage.removeItem("jt-c-" + k); } catch (e) {} });
+  ["candidatures", "accueil", "stats"].forEach(k => { try { localStorage.removeItem("jt-c-" + k); } catch (e) {} });
 }
 
 /* ---------------------------------------------------------------------------
@@ -385,7 +385,7 @@ ACTIONS.enregistrerCandidature = el => {
   el.textContent = "Enregistrement…";
   api("apiEnregistrerCandidature", obj).then(c => {
     cacheOublierListes();
-    try { sessionStorage.removeItem("jt-c-fiche-" + c.id); } catch (e) {}
+    try { localStorage.removeItem("jt-c-fiche-" + c.id); } catch (e) {}
     if (!id && window.Guide) Guide.cocher("PREMIERE_CANDIDATURE");
     toast(id ? "Modifications enregistrées" : "Candidature ajoutée");
     history.replaceState(null, "", "#/candidature/" + encodeURIComponent(c.id));

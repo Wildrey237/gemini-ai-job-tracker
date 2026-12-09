@@ -12,26 +12,58 @@
  * ACCUEIL
  * ------------------------------------------------------------------------- */
 
-const JT_CACHE_ACCUEIL = "JT_ACCUEIL_V1";
-const JT_CACHE_ACCUEIL_S = 60;
+/*
+ * Cache des lectures (CacheService utilisateur, 6 h) : accueil, listes, stats, pages d'offres.
+ * Effacé à CHAQUE écriture (repo, réglages, pipelines) : jamais périmé. La clé contient le jour,
+ * pour que les calculs « depuis N jours » (relances, ancienneté) soient refaits chaque jour.
+ */
+const JT_CACHE_LECTURES_S = 21600;
+const JT_CACHE_PREFIXE = "JT_L1_";
+const JT_CACHE_NOMS = ["accueil", "candidatures", "propositions", "stats"].concat(
+    ["NOUVELLE", "GARDEE", "IGNOREE"].reduce((acc, e) => acc.concat([0, 1, 2, 3, 4, 5].map(p => "offres_" + e + "_" + p)), []));
 
-/** Oublie l'accueil mis en cache (appelé à chaque écriture dans le Sheet ou les réglages). */
-function invaliderCacheAccueil_() {
+function cleCacheLecture_(nom) {
+    return JT_CACHE_PREFIXE + nom + "_" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd");
+}
+
+/** Résultat de fn() en cache utilisateur (6 h, effacé à chaque écriture). */
+function lectureEnCache_(nom, fn) {
+    const cache = CacheService.getUserCache();
+    const cle = cleCacheLecture_(nom);
     try {
-        CacheService.getUserCache().remove(JT_CACHE_ACCUEIL);
+        const v = cache.get(cle);
+        if (v) return JSON.parse(v);
+    } catch (e) {
+        // Cache illisible : on recalcule.
+    }
+    const res = fn();
+    try {
+        const texte = JSON.stringify(res);
+        if (texte.length < 95000) cache.put(cle, texte, JT_CACHE_LECTURES_S);
+    } catch (e) {
+        // Trop gros pour le cache (100 Ko max) : on s'en passe.
+    }
+    return res;
+}
+
+/** Efface toutes les lectures en cache (appelé à chaque écriture dans le Sheet, les réglages ou après un scan). */
+function invaliderCachesLecture_() {
+    try {
+        CacheService.getUserCache().removeAll(JT_CACHE_NOMS.map(cleCacheLecture_));
     } catch (e) {
         // Cache indisponible : rien à oublier.
     }
 }
 
 /**
- * Données de l'Accueil, en cache utilisateur 60 s (invalidé à chaque écriture).
+ * Données de l'Accueil, en cache utilisateur (6 h, effacé à chaque écriture).
  * Offres : seules les colonnes etat / pertinence / entreprise sont lues (pas toute la table).
  */
 function donneesAccueil_() {
-    const cache = CacheService.getUserCache();
-    const enCache = jsonSur_(cache.get(JT_CACHE_ACCUEIL), null);
-    if (enCache) return enCache;
+    return lectureEnCache_("accueil", calculerDonneesAccueil_);
+}
+
+function calculerDonneesAccueil_() {
     const r = reglages_();
     // Les données [TEST] (test_api_*) ne comptent ni dans les KPI, ni dans les relances.
     const res = calculerAccueil_(
@@ -44,11 +76,6 @@ function donneesAccueil_() {
     res.ia = etatIA_();
     res.rodage = etatRodage_();
     res.prenom = r.PRENOM;
-    try {
-        cache.put(JT_CACHE_ACCUEIL, JSON.stringify(res), JT_CACHE_ACCUEIL_S);
-    } catch (e) {
-        // Trop gros pour le cache : on s'en passe.
-    }
     return res;
 }
 
@@ -75,15 +102,20 @@ function apiDemarrage() {
 
 /** Liste filtrée {statut, recherche}, triée par dernière activité. */
 function apiListerCandidatures(filtre) {
-    return api_("apiListerCandidatures", () => {
-        const r = reglages_();
-        const maintenant = new Date();
-        return listerCandidatures_(filtre || {}).map(c => {
-            const o = objetPublic_(c);
-            delete o.historique;
-            o.joursSansNouvelles = estDonneeTest_(c) ? 0 : joursSansNouvelles_(c, maintenant, r.RELANCE_JOURS);
-            return o;
-        });
+    const f = filtre || {};
+    const sansFiltre = !f.statut && !f.recherche;
+    return api_("apiListerCandidatures", () => sansFiltre ? lectureEnCache_("candidatures", () => listeCandidaturesPublique_(f)) : listeCandidaturesPublique_(f));
+}
+
+/** Liste des candidatures pour le front (sans historique, avec le nombre de jours sans nouvelles). */
+function listeCandidaturesPublique_(filtre) {
+    const r = reglages_();
+    const maintenant = new Date();
+    return listerCandidatures_(filtre || {}).map(c => {
+        const o = objetPublic_(c);
+        delete o.historique;
+        o.joursSansNouvelles = estDonneeTest_(c) ? 0 : joursSansNouvelles_(c, maintenant, r.RELANCE_JOURS);
+        return o;
     });
 }
 
@@ -133,13 +165,13 @@ function apiSupprimerCandidature(id) {
 
 /** Cartes « À valider » (plus récentes d'abord), avec les candidatures possibles. */
 function apiListerPropositions() {
-    return api_("apiListerPropositions", () => listerPropositions_("EN_ATTENTE").map(p => {
+    return api_("apiListerPropositions", () => lectureEnCache_("propositions", () => listerPropositions_("EN_ATTENTE").map(p => {
         const o = objetPublic_(p);
         o.libelle = JT_LIBELLES_CATEGORIE[p.categorie] || p.categorie;
         o.faibleConfiance = typeof p.confiance === "number" && p.confiance < 0.7;
         o.choixRequis = !p.candidature_id && p.type !== "NOUVELLE";
         return o;
-    }));
+    })));
 }
 
 /**
@@ -170,10 +202,14 @@ function apiListerOffres(etat, page) {
     return api_("apiListerOffres", () => {
         const e = etat || "NOUVELLE";
         if (JT_ENUMS.ETAT_OFFRE.indexOf(e) === -1) throw erreurUtilisateur_(`État inconnu : ${e}`);
-        const p = paginer_(listerOffres_(e), page, JT_OFFRES_PAR_PAGE);
-        p.offres = p.elements.map(objetPublic_);
-        delete p.elements;
-        return p;
+        const n = Math.max(0, parseInt(page, 10) || 0);
+        const calcul = () => {
+            const p = paginer_(listerOffres_(e), n, JT_OFFRES_PAR_PAGE);
+            p.offres = p.elements.map(objetPublic_);
+            delete p.elements;
+            return p;
+        };
+        return n <= 5 ? lectureEnCache_("offres_" + e + "_" + n, calcul) : calcul();
     });
 }
 
@@ -237,7 +273,7 @@ function apiEnregistrerGuide(etat) {
  * ------------------------------------------------------------------------- */
 
 function apiStats() {
-    return api_("apiStats", () => calculerStats_(sansDonneesTest_(lireTable_("Candidatures").lignes), new Date()));
+    return api_("apiStats", () => lectureEnCache_("stats", () => calculerStats_(sansDonneesTest_(lireTable_("Candidatures").lignes), new Date())));
 }
 
 /* ---------------------------------------------------------------------------
@@ -256,7 +292,7 @@ function apiReglages() {
             email: utilisateurCourant_(),
             automatisationActive: automatisationActive_(),
             dernierScan: (() => { const n = parseInt(propUtilisateur_(JT_CURSEUR_SUIVI) || "0", 10); return n ? new Date(n * 1000).toISOString() : null; })(),
-            urlFichier: sheetUtilisateur_().getUrl(),
+            urlFichier: "https://docs.google.com/spreadsheets/d/" + propUtilisateur_("SHEET_ID") + "/edit",
             ia: etatIA_(),
             // Menus déroulants de Réglages > Avancé : modèles réellement disponibles avec la clé (recommandé en tête).
             modeles: menusModeles_(),

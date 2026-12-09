@@ -96,7 +96,9 @@ function reglagesBruts_() {
         if (l.cle) brut[String(l.cle)] = estDate_(l.valeur) ? l.valeur.toISOString() : l.valeur;
     });
     try {
-        cache.put(JT_CACHE_REGLAGES, JSON.stringify(brut), 300);
+        // 30 min : effacé à chaque écriture par l'app ; une modification faite à la main dans l'onglet
+        // Reglages est prise en compte au plus tard 30 min après.
+        cache.put(JT_CACHE_REGLAGES, JSON.stringify(brut), 1800);
     } catch (e) {
         // Cache plein ou valeur trop grosse : on s'en passe.
     }
@@ -148,7 +150,7 @@ function setReglages_(valeurs) {
     majObjets_("Reglages", aModifier);
     ajouterObjets_("Reglages", aAjouter);
     CacheService.getUserCache().remove(JT_CACHE_REGLAGES);
-    invaliderCacheAccueil_();
+    invaliderCachesLecture_();
 }
 
 function setReglage_(cle, valeur) {

@@ -108,9 +108,9 @@ function etatApp_() {
     };
     if (propUtilisateur_("SHEET_ID")) {
         try {
-            const ss = sheetUtilisateur_();
-            migrerSiBesoin_();
-            etat.espace = {existe: true, introuvable: false, url: ss.getUrl()};
+            // Le fichier n'est ouvert que s'il faut migrer ; sinon les réglages viennent du cache.
+            if (parseInt(propUtilisateur_("SCHEMA_VERSION") || "0", 10) < JT_SCHEMA_VERSION) migrerSiBesoin_();
+            etat.espace = {existe: true, introuvable: false, url: "https://docs.google.com/spreadsheets/d/" + propUtilisateur_("SHEET_ID") + "/edit"};
             const r = reglages_();
             etat.prenom = r.PRENOM;
             // Thème appliqué dès le démarrage (la copie localStorage évite le flash, le Sheet fait foi).
