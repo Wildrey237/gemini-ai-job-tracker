@@ -40,6 +40,7 @@ html[data-theme="LAVANDE"][data-mode="sombre"] {
   --b-postuler: #FEF9C3; --t-postuler: #854D0E; --b-envoyee: #E0E7FF; --t-envoyee: #3730A3;
   --b-entretien: #FFEDD5; --t-entretien: #9A3412; --b-offre: #DCFCE7; --t-offre: #166534;
   --b-refus: #ECEBEF; --t-refus: #4B4A52; --b-abandon: #ECEBEF; --t-abandon: #6B6A72;
+  --b-sansrep: #E0F2FE; --t-sansrep: #0E7490;
   --succes-fond: #DCFCE7; --succes-texte: #166534; --alerte-fond: #FEF9C3; --alerte-texte: #854D0E;
   --erreur-fond: #FEE2E2; --erreur-texte: #991B1B;
 }
@@ -48,6 +49,7 @@ html[data-mode="sombre"] {
   --b-postuler: #3F3510; --t-postuler: #FDE68A; --b-envoyee: #2B2F5E; --t-envoyee: #C7D2FE;
   --b-entretien: #4A2A16; --t-entretien: #FDBA74; --b-offre: #173A26; --t-offre: #86EFAC;
   --b-refus: #2E2D33; --t-refus: #C9C8D0; --b-abandon: #2E2D33; --t-abandon: #A9A7B3;
+  --b-sansrep: #133A47; --t-sansrep: #7DD3FC;
   --succes-fond: #173A26; --succes-texte: #86EFAC; --alerte-fond: #3F3510; --alerte-texte: #FDE68A;
   --erreur-fond: #451A1A; --erreur-texte: #FCA5A5;
 }
@@ -171,6 +173,7 @@ h1, h2, h3, .chiffre { font-family: "Space Grotesk", Inter, -apple-system, syste
 .badge.ENTRETIEN { background: var(--b-entretien); color: var(--t-entretien); }
 .badge.OFFRE { background: var(--b-offre); color: var(--t-offre); }
 .badge.REFUS { background: var(--b-refus); color: var(--t-refus); }
+.badge.SANS_REPONSE { background: var(--b-sansrep); color: var(--t-sansrep); }
 .badge.ABANDON { background: var(--b-abandon); color: var(--t-abandon); }
 .badge.ACTION_REQUISE { background: var(--alerte-fond); color: var(--alerte-texte); }
 .badge.FORTE { background: var(--b-offre); color: var(--t-offre); }
@@ -281,13 +284,14 @@ table.tableau .discret { color: var(--second); }
 .segmente button.on.ENTRETIEN { background: var(--b-entretien); color: var(--t-entretien); }
 .segmente button.on.OFFRE { background: var(--b-offre); color: var(--t-offre); }
 .segmente button.on.REFUS { background: var(--b-refus); color: var(--t-refus); }
+.segmente button.on.SANS_REPONSE { background: var(--b-sansrep); color: var(--t-sansrep); }
 
 /* Historique */
 .historique { background: var(--carte); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 .evt { display: flex; gap: 12px; }
 .evt .point { width: 12px; height: 12px; border-radius: 6px; margin-top: 4px; flex-shrink: 0; background: var(--t-envoyee); }
 .evt .point.ENTRETIEN { background: var(--t-entretien); } .evt .point.OFFRE { background: var(--t-offre); }
-.evt .point.REFUS, .evt .point.ABANDON { background: var(--t-refus); } .evt .point.A_POSTULER { background: var(--t-postuler); }
+.evt .point.REFUS, .evt .point.ABANDON { background: var(--t-refus); } .evt .point.SANS_REPONSE { background: var(--t-sansrep); } .evt .point.A_POSTULER { background: var(--t-postuler); }
 .evt .t1 { font-size: 14px; font-weight: 600; }
 .evt .t2 { font-size: 13px; color: var(--second); }
 .notes { margin: 0; background: var(--carte); border-radius: 16px; padding: 14px 16px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; }

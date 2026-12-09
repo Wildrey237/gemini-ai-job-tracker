@@ -16,7 +16,8 @@
     {id: "c3", entreprise: "Sephora", poste: "Stage Business Developer", lieu: "Paris", type_contrat: "STAGE", statut: "ENVOYEE", date_envoi: jour(21), date_derniere_activite: jour(21), cree_le: jour(21), joursSansNouvelles: 21},
     {id: "c4", entreprise: "BNP Paribas", poste: "Stage Analyste", lieu: "Paris", type_contrat: "STAGE", statut: "REFUS", date_envoi: jour(27), date_derniere_activite: jour(7), cree_le: jour(27), joursSansNouvelles: 0},
     {id: "c5", entreprise: "Danone", poste: "Stage Supply Chain", lieu: "Paris", type_contrat: "STAGE", statut: "A_POSTULER", date_envoi: null, date_derniere_activite: jour(1), cree_le: jour(1), joursSansNouvelles: 0},
-    {id: "c6", entreprise: "Airbus", poste: "Stage Contrôle de gestion", lieu: "Toulouse", type_contrat: "STAGE", statut: "ENVOYEE", date_envoi: jour(3), date_derniere_activite: jour(3), cree_le: jour(3), joursSansNouvelles: 0}
+    {id: "c6", entreprise: "Airbus", poste: "Stage Contrôle de gestion", lieu: "Toulouse", type_contrat: "STAGE", statut: "ENVOYEE", date_envoi: jour(3), date_derniere_activite: jour(3), cree_le: jour(3), joursSansNouvelles: 0},
+    {id: "c8", entreprise: "Michelin", poste: "Stage Marketing produit", lieu: "Clermont-Ferrand", type_contrat: "STAGE", statut: "SANS_REPONSE", date_envoi: jour(75), date_derniere_activite: jour(15), cree_le: jour(75), joursSansNouvelles: 0}
   ];
   const propositions = vide ? [] : [
     {id: "p1", type: "NOUVELLE", categorie: "ACCUSE_RECEPTION", confiance: 0.92, entreprise: "Danone", poste: "Stage Supply Chain", lieu: "Paris",
@@ -37,7 +38,7 @@
   ];
   const reglages = {
     PRENOM: "Camille", EMAIL_RAPPEL: "", THEME: q.get("theme") || "CLASSIQUE", MODE_SOMBRE: q.get("sombre") === "1", RAPPEL_ACTIF: true, RAPPEL_HEURE: 19, RAPPEL_WEEKEND: false,
-    OBJECTIF_JOUR: 2, RELANCE_JOURS: 14, SCAN_PAR_JOUR: 3, TYPES_CONTRAT: ["STAGE", "ALTERNANCE"], DOMAINES: ["Marketing", "Communication"], VILLES: ["Paris"],
+    OBJECTIF_JOUR: 2, RELANCE_JOURS: 14, SANS_REPONSE_JOURS: 60, SCAN_PAR_JOUR: 3, TYPES_CONTRAT: ["STAGE", "ALTERNANCE"], DOMAINES: ["Marketing", "Communication"], VILLES: ["Paris"],
     SOURCES_NEWSLETTERS: ["jobalerts-noreply@linkedin.com", "alert@indeed.com"], DOMAINES_IGNORES: [], ARCHIVER_NEWSLETTERS: false, MODELE_SUIVI: "gemini-3.5-flash-lite",
     MODELE_SOURCING: "gemini-3.8-flash", RPM_MAX: 8, APPELS_IA_MAX_JOUR: 40, DRY_RUN: q.get("rodage") !== null, LOT_ATTENTE_MAX_H: 12, OFFRES_SANS_CONTRAT: "AFFICHER",
     RODAGE_DEBUT: "2026-12-09"
@@ -66,7 +67,7 @@
     apiListerPropositions: () => propositions,
     apiListerOffres: (etat, page) => { const l = offres.filter(o => o.etat === etat); return {offres: l, total: l.length, page: page || 0, parPage: 50, suivante: false}; },
     apiDemarrage: () => ({etat: R.apiEtat(), accueil: R.apiEtat().etape === "TERMINE" ? R.apiAccueil() : null, guide: R.apiEtat().etape === "TERMINE" ? R.apiGuide() : null}),
-    apiStats: () => ({semaines: semaines, repartition: vide ? {A_POSTULER: 0, ENVOYEE: 0, ENTRETIEN: 0, OFFRE: 0, REFUS: 0, ABANDON: 0} : {A_POSTULER: 4, ENVOYEE: 15, ENTRETIEN: 3, OFFRE: 0, REFUS: 6, ABANDON: 0},
+    apiStats: () => ({semaines: semaines, repartition: vide ? {A_POSTULER: 0, ENVOYEE: 0, ENTRETIEN: 0, OFFRE: 0, SANS_REPONSE: 0, REFUS: 0, ABANDON: 0} : {A_POSTULER: 4, ENVOYEE: 12, ENTRETIEN: 3, OFFRE: 0, SANS_REPONSE: 3, REFUS: 6, ABANDON: 0},
       envoyees: vide ? 0 : 24, repondues: 9, tauxReponse: vide ? 0 : 38, tauxEntretien: 13, delaiMoyenJours: vide ? null : 12, nbDelais: 9}),
     apiReglages: () => ({reglages: reglages, modifiables: [], aCleGemini: true, email: "camille@exemple.fr", automatisationActive: true, urlFichier: "https://docs.google.com/spreadsheets/d/x",
       ia: {}, rodage: rodage, lienDebug: "", sourcesProposees: [{expediteur: "carrieres@ecole-exemple.fr", nom: "École Carrières", raison: "Liste chaque semaine des offres de stage"}], modeles: {connus: true, MODELE_SUIVI: [{id: "gemini-3.5-flash-lite", recommande: true}, {id: "gemini-3.8-flash"}, {id: "gemini-3.1-flash-lite"}],

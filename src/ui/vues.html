@@ -153,6 +153,7 @@ function metaCandidature(c) {
   if (c.statut === "A_POSTULER") morceaux.push("ajoutée " + ilYa(c.cree_le));
   else if (c.statut === "ENVOYEE") morceaux.push(c.joursSansNouvelles ? "sans réponse depuis " + c.joursSansNouvelles + " jours" : (c.date_envoi ? "envoyée " + ilYa(c.date_envoi) : ""));
   else if (c.statut === "REFUS") morceaux.push("réponse le " + dateCourte(c.date_derniere_activite));
+  else if (c.statut === "SANS_REPONSE") morceaux.push(c.date_envoi ? "envoyée le " + dateCourte(c.date_envoi) + ", sans nouvelle" : "sans nouvelle");
   else if (c.date_envoi) morceaux.push("envoyée le " + dateCourte(c.date_envoi));
   return morceaux.filter(Boolean).join(" · ");
 }
@@ -245,7 +246,9 @@ function htmlFiche(c) {
     '<div class="pile" style="gap:8px"><span class="label" style="font-size:13px;font-weight:600">Statut</span>' +
       '<div class="segmente" data-guide="statut-fiche">' + etapes.map(s => '<button class="' + s + (c.statut === s ? " on" : "") + '" data-act="statut" data-statut="' + s +
         '" data-id="' + esc(c.id) + '">' + STATUTS[s] + "</button>").join("") + "</div>" +
-      (c.statut === "A_POSTULER" ? '<span class="sous-titre">À postuler : touche « Envoyée » quand c\'est fait.</span>' : "") + "</div>" +
+      (c.statut === "A_POSTULER" ? '<span class="sous-titre">À postuler : touche « Envoyée » quand c\'est fait.</span>' : "") +
+      (c.statut === "SANS_REPONSE" ? '<div class="bandeau info"><span><span class="badge SANS_REPONSE">Sans réponse</span> Pas de nouvelle depuis longtemps : ce n\'est pas un refus. ' +
+        'Une réponse reçue plus tard mettra le statut à jour, ou touche un statut ci-dessus.</span></div>' : "") + "</div>" +
     '<div class="rangee deux">' +
       (urlSure(c.lien_offre) ? '<a class="btn principal" href="' + esc(c.lien_offre) + '" target="_blank" rel="noopener">Voir l\'offre</a>' : '<a class="btn" href="#/modifier/' + encodeURIComponent(c.id) + '">Ajouter le lien</a>') +
       // Pas de relance pour une candidature refusée ou retirée.

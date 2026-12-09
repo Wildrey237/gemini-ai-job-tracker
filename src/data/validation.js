@@ -101,7 +101,8 @@ function planValidation_(p, corr, cible, choixNouvelle, maintenant) {
     const statutVise = JT_STATUT_PAR_CATEGORIE[v.categorie];
     // Un accusé de réception ne fait jamais reculer une candidature déjà plus avancée.
     if (v.categorie === "ACCUSE_RECEPTION") {
-        if (cible.statut === "A_POSTULER") maj.statut = "ENVOYEE";
+        // « À postuler » -> envoyée ; « Sans réponse » -> l'entreprise s'est manifestée, retour en attente.
+        if (cible.statut === "A_POSTULER" || cible.statut === "SANS_REPONSE") maj.statut = "ENVOYEE";
         if (!cible.date_envoi) maj.date_envoi = recu;
     } else if (statutVise && statutVise !== cible.statut) {
         maj.statut = statutVise;

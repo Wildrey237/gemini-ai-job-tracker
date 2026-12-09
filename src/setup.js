@@ -172,8 +172,30 @@ function completerReglagesParDefaut_() {
  */
 const JT_MIGRATIONS = {
     2: migrerModelesV2_,
-    3: migrerReferenceV3_
+    3: migrerReferenceV3_,
+    4: migrerSansReponseV4_
 };
+
+/**
+ * v4 — Statut « Sans réponse » et historique propre :
+ *  - les candidatures classées « en refus automatiquement » passent en SANS_REPONSE (migrerCandidatureV4_) ;
+ *  - événements vides ou « ****** » retirés, « Importée depuis l'ancien tableau » datée du jour de l'import ;
+ *  - réglage REFUS_AUTO_JOURS recopié dans SANS_REPONSE_JOURS.
+ * La liste déroulante du statut (nouvelle valeur) est remise par assurerSchema_, appelé juste après. Idempotent.
+ */
+function migrerSansReponseV4_() {
+    const brut = reglagesBruts_();
+    if (brut.REFUS_AUTO_JOURS !== undefined && brut.REFUS_AUTO_JOURS !== "" && brut.SANS_REPONSE_JOURS === undefined) {
+        setReglage_("SANS_REPONSE_JOURS", convertirReglage_("entier", brut.REFUS_AUTO_JOURS, JT_REGLAGES_DEFAUT.SANS_REPONSE_JOURS[1]));
+    }
+    const lignes = lireTable_("Candidatures").lignes;
+    const avant = lignes.filter(c => c.statut === "REFUS").length;
+    const modifiees = lignes.filter(c => migrerCandidatureV4_(c));
+    if (modifiees.length) majObjets_("Candidatures", modifiees);
+    const passees = avant - lignes.filter(c => c.statut === "REFUS").length;
+    writeLog_("migration", `Statut « Sans réponse » : ${passees} candidature(s) classée(s) automatiquement en refus passent en « Sans réponse » ; ` +
+        `${modifiees.length} historique(s) nettoyé(s).`, "Non", "");
+}
 
 /**
  * v3 — Colonne « reference » (code de l'offre) dans Candidatures et A_valider.
@@ -262,7 +284,7 @@ function importerSheet_(url, prenom) {
     creerEspace_(prenom);
     const conf = lireAncienneConfig_(source);
     const maintenant = new Date();
-    const bilan = {candidatures: {importees: 0, deja: 0}, offres: {importees: 0, deja: 0}, reglages: [], cleDisponible: !!conf.GEMINI_KEY};
+    const bilan = {candidatures: {importees: 0, deja: 0, ignorees: 0}, offres: {importees: 0, deja: 0}, reglages: [], cleDisponible: !!conf.GEMINI_KEY};
 
     // 1. Applications -> Candidatures
     const apps = lireOngletAncien_(source, conf.SHEET_NAME || "Applications");
@@ -276,6 +298,10 @@ function importerSheet_(url, prenom) {
         for (let r = 1; r < apps.valeurs.length; r++) {
             const c = candidatureDepuisAncien_(apps.valeurs[r], apps.formules[r], idx, maintenant);
             if (!c) continue;
+            if (c.ignoree) { // sans poste et « entreprise » = un nom de domaine (ex. base44.com) : pas une candidature
+                bilan.candidatures.ignorees++;
+                continue;
+            }
             const cle = cleImportCandidature_(c.entreprise, c.poste, c.date_envoi);
             if (dejaLa[cle]) {
                 bilan.candidatures.deja++;
@@ -326,7 +352,7 @@ function importerSheet_(url, prenom) {
     }
 
     writeLog_("importerSheet",
-        `Import : ${bilan.candidatures.importees} candidature(s) (+${bilan.candidatures.deja} déjà présentes), ` +
+        `Import : ${bilan.candidatures.importees} candidature(s) (+${bilan.candidatures.deja} déjà présentes, ${bilan.candidatures.ignorees} ignorée(s) sans poste), ` +
         `${bilan.offres.importees} offre(s) (+${bilan.offres.deja} doublons), réglages : ${bilan.reglages.join(", ") || "aucun"}.`,
         "Non", "");
     return bilan;

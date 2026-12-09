@@ -107,7 +107,8 @@ function historiqueDepuisRemarque_(remarque, dateDefaut) {
             dateCourante = dateDepuisAncien_(m[1]) || dateCourante;
             t = t.substring(m[0].length).trim();
         }
-        if (!t || t === "IA Auto-Détection") return;
+        // Morceau vide, « ****** » ou séparateur seul : pas un événement.
+        if (!/[0-9A-Za-zÀ-ÖØ-öø-ÿ]/.test(t) || t === "IA Auto-Détection") return;
         evts.push({date: dateCourante ? dateCourante.toISOString() : null, type: "NOTE_IMPORT", texte: t});
     });
     return evts;
@@ -123,6 +124,13 @@ function contratDepuisTexte_(t) {
     if (/\bcdd\b|\btemporaire\b|\binterim\b|fixed term/.test(s)) return "CDD";
     if (/\bjob\b|etudiant|saisonnier|part time/.test(s)) return "JOB";
     return "AUTRE";
+}
+
+/** Ligne de l'ancien tableau sans poste dont l'« entreprise » est un nom de domaine (ex. base44.com). */
+function ligneAncienneSansInteret_(entreprise, poste) {
+    const p = String(poste || "").trim();
+    if (p && p !== "Inconnu") return false;
+    return /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(entreprise || "").trim());
 }
 
 /** Clé d'un import de candidature (pour ne pas importer deux fois la même ligne). */
@@ -145,14 +153,17 @@ function candidatureDepuisAncien_(row, formules, idx, maintenant) {
     const dateEnvoi = dateDepuisAncien_(val("date"));
     const statutFormule = /^=/.test(String(form("statut") || ""));
     const statut = statutDepuisAncien_(val("statut"), statutFormule, val("postule"), !!dateEnvoi);
-    const historique = [{date: (dateEnvoi || maintenant).toISOString(), type: "CREATION", texte: "Importée depuis l'ancien tableau"}]
-        .concat(historiqueDepuisRemarque_(val("remarque"), dateEnvoi));
+    const poste = String(val("poste") || "").trim();
+    // Sans poste, une « entreprise » qui est un nom de domaine (base44.com) vient d'un mail mal lu : ignorée.
+    if (ligneAncienneSansInteret_(entreprise, poste)) return {ignoree: true, entreprise: entreprise};
+    const remarques = historiqueDepuisRemarque_(val("remarque"), dateEnvoi);
+    // L'événement d'import est daté du jour réel de l'import ; l'envoi garde sa propre date (date_envoi).
+    const historique = [{date: maintenant.toISOString(), type: "CREATION", texte: "Importée depuis l'ancien tableau"}].concat(remarques);
     const dateMaj = dateDepuisAncien_(val("maj"));
-    const dernierEvt = historique.reduce((max, e) => {
+    const dernierEvt = remarques.reduce((max, e) => {
         const d = e.date ? new Date(e.date) : null;
         return d && (!max || d > max) ? d : max;
     }, null);
-    const poste = String(val("poste") || "").trim();
     const lieu = String(val("lieu") || "").trim();
 
     return {
@@ -183,6 +194,12 @@ function offreImportable_(o, maintenant, jours) {
     return (maintenant.getTime() - d.getTime()) / 86400000 <= (jours || 30);
 }
 
+/** « Non spécifié », « N/A », « - »… : pas une vraie valeur. */
+function valeurNonSpecifiee_(v) {
+    const s = normaliserTexte_(v);
+    return !s || /^(non specifiee?s?|non precisee?s?|n a|na|aucune?|inconnue?)$/.test(s); // ponctuation déjà retirée
+}
+
 function offreDepuisAncien_(row, formules, idx, maintenant) {
     const val = champ => (idx[champ] >= 0 ? row[idx[champ]] : "");
     const form = champ => (idx[champ] >= 0 && formules ? formules[idx[champ]] : "");
@@ -200,7 +217,7 @@ function offreDepuisAncien_(row, formules, idx, maintenant) {
         lieu: propre(val("lieu")),
         contrat: contratDepuisTexte_(poste) === "AUTRE" ? "" : contratDepuisTexte_(poste),
         pertinence: "MOYENNE",
-        raison: stack ? `Compétences : ${stack}`.substring(0, 200) : "",
+        raison: stack && !valeurNonSpecifiee_(stack) ? `Compétences : ${stack}`.substring(0, 200) : "",
         lien: lienDepuisAncien_(form("lien"), val("lien")),
         source: "Import ancien tableau",
         recu_le: dateDepuisAncien_(val("date")) || maintenant,
@@ -235,7 +252,7 @@ function reglagesDepuisParametres_(valeurs) {
 if (typeof module !== "undefined") {
     module.exports = {offreImportable_, 
         indexColonnes_, dateDepuisAncien_, lienDepuisAncien_, statutDepuisAncien_,
-        historiqueDepuisRemarque_, contratDepuisTexte_, cleImportCandidature_,
+        historiqueDepuisRemarque_, contratDepuisTexte_, cleImportCandidature_, ligneAncienneSansInteret_, valeurNonSpecifiee_,
         candidatureDepuisAncien_, offreDepuisAncien_, reglagesDepuisParametres_
     };
 }

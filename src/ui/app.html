@@ -25,8 +25,8 @@ function esc(s) {
 function urlSure(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : ""; }
 function pluriel(n, un, plusieurs) { return n + " " + (n > 1 ? plusieurs : un); }
 
-const STATUTS = {A_POSTULER: "À postuler", ENVOYEE: "Envoyée", ENTRETIEN: "Entretien", OFFRE: "Offre", REFUS: "Refus", ABANDON: "Abandonnée"};
-const ORDRE_STATUTS = ["A_POSTULER", "ENVOYEE", "ENTRETIEN", "OFFRE", "REFUS"];
+const STATUTS = {A_POSTULER: "À postuler", ENVOYEE: "Envoyée", ENTRETIEN: "Entretien", OFFRE: "Offre", SANS_REPONSE: "Sans réponse", REFUS: "Refus", ABANDON: "Abandonnée"};
+const ORDRE_STATUTS = ["A_POSTULER", "ENVOYEE", "ENTRETIEN", "OFFRE", "SANS_REPONSE", "REFUS"];
 const CONTRATS = {STAGE: "Stage", ALTERNANCE: "Alternance", CDI: "CDI", CDD: "CDD", JOB: "Job", AUTRE: "Autre"};
 const CATEGORIES = {ACCUSE_RECEPTION: "Candidature bien reçue", REFUS: "Refus", ENTRETIEN: "Entretien", OFFRE: "Offre", ACTION_REQUISE: "Action demandée"};
 const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -40,7 +40,10 @@ function enDate(v) {
   const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v);
   return isNaN(d.getTime()) ? null : d;
 }
-function dateCourte(v) { const d = enDate(v); return d ? d.getDate() + " " + MOIS[d.getMonth()] : ""; }
+// L'année n'est affichée que si elle diffère de l'année en cours (« 12 mars 2025 »).
+function dateCourte(v) { const d = enDate(v); return d ? d.getDate() + " " + MOIS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "") : ""; }
+// Tag sans contenu (« Compétences : Non spécifié », « N/A »…) : masqué.
+function tagVide(t) { return /^\s*(?:[^:]{1,40}:\s*)?(?:non\s+sp[ée]cifi[ée]e?s?|non\s+pr[ée]cis[ée]e?s?|n\/?a|aucune?|inconnue?|-+|\?)?\s*\.?\s*$/i.test(String(t || "")); }
 function dateLongue(v) { const d = enDate(v); return d ? JOURS[d.getDay()].charAt(0).toUpperCase() + JOURS[d.getDay()].slice(1) + " " + d.getDate() + " " + MOIS[d.getMonth()] : ""; }
 function heureFr(h) { return h ? String(h).replace(":", "h") : ""; }
 function joursDepuis(v) { const d = enDate(v); return d ? Math.floor((Date.now() - d.getTime()) / 86400000) : null; }

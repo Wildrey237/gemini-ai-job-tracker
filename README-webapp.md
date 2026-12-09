@@ -173,12 +173,17 @@ Tests Node des fonctions pures (nettoyage, tri, extraction, rapprochement, impor
   - Les expéditeurs retenus apparaissent dans Réglages (« Ajouter X aux alertes suivies ? ») et à l'étape « critères » de l'onboarding. **Jamais d'ajout automatique**, et un refus n'est jamais reproposé.
   - Test : `test_phase6_detectionSources`.
 
-- **Refus automatique sans réponse** (`appliquerRefusAuto_`, une fois par jour avec le déclencheur horaire) :
-  - une candidature « Envoyée » ou « Entretien » sans aucune nouvelle depuis `REFUS_AUTO_JOURS` jours passe en « Refus » (Réglages > Rappels, 60 par défaut, 0 = jamais). Après un entretien daté, le délai court depuis la date de l'entretien : un entretien à venir n'est jamais classé en refus ;
-  - une candidature refusée n'est jamais proposée en relance (bouton « Noter une relance » masqué) ;
+- **Statut « Sans réponse »** (`appliquerSansReponseAuto_`, une fois par jour avec le déclencheur horaire) :
+  - une candidature « Envoyée » ou « Entretien » sans aucune nouvelle depuis `SANS_REPONSE_JOURS` jours passe en « Sans réponse », pas en « Refus » : l'entreprise n'a rien dit (Réglages > Rappels > « Classer en Sans réponse après », 60 par défaut, 0 = jamais). Après un entretien daté, le délai court depuis la date de l'entretien : un entretien à venir n'est jamais classé ;
+  - statut distinct : filtre et couleur à part ; pas de relance proposée ;
+  - une réponse reçue plus tard met le statut à jour (un accusé de réception la remet en « Envoyée ») ;
   - l'historique l'indique, et noter une relance remet le compteur à zéro ;
-  - ces refus ne comptent pas comme des réponses dans les statistiques ;
-  - quand le délai change dans Réglages, la règle est appliquée tout de suite.
+  - dans les statistiques, « Sans réponse » n'est jamais une réponse : la candidature reste comptée dans les envoyées (dénominateur du taux de réponse) et n'entre pas dans le délai moyen ;
+  - quand le délai change dans Réglages, la règle est appliquée tout de suite ;
+  - migration v4 : les candidatures déjà « classées en refus automatiquement » passent en « Sans réponse », et la valeur de l'ancien réglage `REFUS_AUTO_JOURS` est reprise.
+- **Délai moyen** (Stats) : de l'envoi à la première réponse réelle (entretien, offre, refus), hors événements automatiques. Pour une candidature importée sans événement daté, la date de dernière mise à jour de l'ancien tableau sert de date de réponse. La tuile est masquée s'il n'y a aucune donnée.
+- **Historique d'une fiche** : événements vides ou « ****** » ignorés, tri du plus récent au plus ancien, année affichée si elle diffère de l'année en cours ; « Importée depuis l'ancien tableau » porte la date réelle de l'import.
+- **Import de l'ancien tableau** : une ligne sans poste dont l'entreprise est un nom de domaine (ex. `base44.com`) est ignorée et comptée dans le bilan.
 - **Purge des offres périmées** (`purgerOffres_`, une fois par jour) :
   - les offres non gardées (nouvelles ou ignorées) reçues il y a plus de `OFFRES_PURGE_JOURS` jours sont supprimées (Réglages > Alertes d'offres, 90 par défaut, 0 = jamais) ;
   - les offres gardées, liées à une candidature, ne sont jamais supprimées.

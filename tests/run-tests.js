@@ -111,6 +111,19 @@ test("interface : aucune balise <base target> (l'app tourne dans un cadre : elle
     });
 });
 
+test("interface : année affichée seulement si différente de l'année en cours ; tag « Non spécifié » masqué", () => {
+    const html = fs.readFileSync(path.join(SRC, "ui", "app.html"), "utf8");
+    const ligne = nom => html.split("\n").find(l => l.indexOf("function " + nom + "(") === 0);
+    const U = vm.createContext({});
+    vm.runInContext(['const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];',
+        "function enDate(v) { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d : null; }", ligne("dateCourte"), ligne("tagVide")].join("\n"), U);
+    const annee = new Date().getFullYear();
+    assert.ok(!/\d{4}/.test(U.dateCourte(new Date(annee, 2, 12))), "année en cours : pas d'année");
+    assert.ok(/ 2024$/.test(U.dateCourte(new Date(2024, 2, 12))), U.dateCourte(new Date(2024, 2, 12)));
+    ["Compétences : Non spécifié", "Compétences : non précisées", "N/A", "Stack : -", ""].forEach(t => assert.ok(U.tagVide(t), t));
+    ["Compétences : Python, SQL", "Stage", "Correspond à data"].forEach(t => assert.ok(!U.tagVide(t), t));
+});
+
 // Contexte partagé avec tous les fichiers chargés (ordre alphabétique, comme un ordre quelconque)
 const G = vm.createContext({console});
 fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), G, {filename: f}));
@@ -1563,8 +1576,8 @@ test("propriétés utilisateur lues une seule fois par exécution ; automatisati
     assert.strictEqual(vm.runInContext("triggers", S), 0, "pas de getProjectTriggers quand l'indicateur existe");
 });
 
-section("Refus automatique sans réponse");
-test("refus auto : ENVOYEE sans activité depuis N jours, relance = compteur remis à zéro, [TEST] et 0 exclus", () => {
+section("Statut « Sans réponse » automatique");
+test("sans réponse : ENVOYEE sans activité depuis N jours, relance = compteur remis à zéro, [TEST] et 0 exclus", () => {
     const now = new Date(2026, 11, 9);
     const j = n => new Date(now.getTime() - n * 86400000);
     const cands = [
@@ -1583,7 +1596,10 @@ test("refus auto : ENVOYEE sans activité depuis N jours, relance = compteur rem
     assert.deepStrictEqual(Array.from(r.map(c => c.id)), ["a", "c", "e"],
         "Zeta : entretien sans nouvelle depuis 90 j ; Futur (entretien à venir) et Recent (entretien il y a 20 j) gardés ; déjà refusée ignorée");
     assert.strictEqual(g("candidaturesSansReponse_")(cands, now, 0).length, 0, "0 = désactivé");
-    assert.strictEqual(g("JT_REGLAGES_DEFAUT").REFUS_AUTO_JOURS[1], 60);
+    assert.strictEqual(g("JT_REGLAGES_DEFAUT").SANS_REPONSE_JOURS[1], 60);
+    assert.strictEqual(g("JT_REGLAGES_DEFAUT").REFUS_AUTO_JOURS, undefined, "ancien réglage renommé");
+    assert.ok(Array.from(g("JT_ENUMS").STATUT).indexOf("SANS_REPONSE") !== -1, "statut dans la liste déroulante du Sheet");
+    assert.strictEqual(g("libelleStatut_")("SANS_REPONSE"), "Sans réponse");
 });
 test("relances : jamais pour une candidature refusée (même sans nouvelles depuis longtemps)", () => {
     const now = new Date(2026, 11, 9);
@@ -1591,7 +1607,41 @@ test("relances : jamais pour une candidature refusée (même sans nouvelles depu
     assert.strictEqual(g("joursSansNouvelles_")({statut: "REFUS", date_envoi: vieux, date_derniere_activite: vieux}, now, 14), 0);
     assert.ok(g("joursSansNouvelles_")({statut: "ENVOYEE", date_envoi: vieux, date_derniere_activite: vieux}, now, 14) > 0);
 });
-test("stats : un refus automatique ne compte pas comme une réponse", () => {
+test("relances : jamais pour une candidature « Sans réponse »", () => {
+    const vieux = new Date(2026, 8, 1);
+    assert.strictEqual(g("joursSansNouvelles_")({statut: "SANS_REPONSE", date_envoi: vieux, date_derniere_activite: vieux}, new Date(2026, 11, 9), 14), 0);
+});
+test("stats : « Sans réponse » reste dans les envoyées mais n'est jamais une réponse ni un délai", () => {
+    const now = new Date(2026, 11, 9);
+    const s = g("calculerStats_")([
+        {id: "a", statut: "SANS_REPONSE", date_envoi: new Date(2026, 8, 1),
+            historique: [{date: new Date(2026, 10, 1).toISOString(), type: "STATUT", statut: "SANS_REPONSE", auto: "SANS_REPONSE_AUTO"}]},
+        {id: "b", statut: "REFUS", date_envoi: new Date(2026, 8, 1), historique: [{date: new Date(2026, 8, 5).toISOString(), type: "REFUS", statut: "REFUS"}]},
+        {id: "c", statut: "ENVOYEE", date_envoi: new Date(2026, 8, 1), historique: []}
+    ], now);
+    assert.strictEqual(s.envoyees, 3, "Sans réponse compté dans le dénominateur");
+    assert.strictEqual(s.repondues, 1);
+    assert.strictEqual(s.tauxReponse, 33);
+    assert.strictEqual(s.delaiMoyenJours, 4);
+    assert.strictEqual(s.nbDelais, 1);
+    assert.strictEqual(s.repartition.SANS_REPONSE, 1);
+    const a = g("calculerAccueil_")([{id: "a", statut: "SANS_REPONSE", date_envoi: new Date(2026, 8, 1)}], [], [], {OBJECTIF_JOUR: 2, RELANCE_JOURS: 14}, now);
+    assert.strictEqual(a.kpi.sansReponse, 1);
+    assert.strictEqual(a.nbRelances, 0);
+});
+test("stats : délai moyen nul sans réponse datée ; import avec statut de réponse = date de mise à jour", () => {
+    const now = new Date(2026, 11, 9);
+    const vide = g("calculerStats_")([{id: "a", statut: "ENVOYEE", date_envoi: new Date(2026, 8, 1)},
+        {id: "n", statut: "ENVOYEE", source: "IMPORT", date_envoi: new Date(2026, 8, 1), historique: [{date: new Date(2026, 8, 20).toISOString(), type: "NOTE_IMPORT", texte: "Refus poli"}]}], now);
+    assert.strictEqual(vide.delaiMoyenJours, null, "pas de donnée -> tuile masquée");
+    const imp = g("calculerStats_")([
+        {id: "i", statut: "REFUS", source: "IMPORT", date_envoi: new Date(2026, 8, 1), date_derniere_activite: new Date(2026, 8, 13), historique: [{type: "CREATION", date: new Date(2026, 11, 1).toISOString()}]},
+        {id: "j", statut: "REFUS", source: "IMPORT", date_envoi: new Date(2026, 8, 1), date_derniere_activite: new Date(2026, 8, 1)}
+    ], now);
+    assert.strictEqual(imp.delaiMoyenJours, 12);
+    assert.strictEqual(imp.nbDelais, 1, "mise à jour le jour même de l'envoi : pas un délai");
+});
+test("stats : un ancien refus automatique ne compte pas comme une réponse", () => {
     const now = new Date(2026, 11, 9);
     const s = g("calculerStats_")([
         {id: "a", statut: "REFUS", date_envoi: new Date(2026, 8, 1), historique: [{date: new Date(2026, 10, 1).toISOString(), type: "STATUT", statut: "REFUS", auto: "REFUS_AUTO"}]},
@@ -1601,28 +1651,95 @@ test("stats : un refus automatique ne compte pas comme une réponse", () => {
     assert.strictEqual(s.repondues, 1);
     assert.strictEqual(s.delaiMoyenJours, 10);
 });
-test("refus auto : appliqué une fois par jour, historique marqué, rien si désactivé (simulation)", () => {
+test("sans réponse : appliqué une fois par jour, historique marqué, rien si désactivé (simulation)", () => {
     const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
     fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
     vm.runInContext(`
         var props = {}; var ecrits = []; var jours = 60;
-        var lignes = [{id: "a", entreprise: "Acme", statut: "ENVOYEE", date_envoi: new Date(Date.now() - 80 * 864e5), date_derniere_activite: new Date(Date.now() - 80 * 864e5), historique: [], _ligne: 2}];
-        reglage_ = k => k === "REFUS_AUTO_JOURS" ? jours : null;
+        var lignes = [{id: "a", entreprise: "Acme", statut: "ENTRETIEN", date_envoi: new Date(Date.now() - 80 * 864e5), date_derniere_activite: new Date(Date.now() - 80 * 864e5), historique: [], _ligne: 2}];
+        reglage_ = k => k === "SANS_REPONSE_JOURS" ? jours : null;
         propUtilisateur_ = k => props[k] || null; setPropUtilisateur_ = (k, v) => { props[k] = v; };
         lireTable_ = () => ({lignes: lignes}); majObjets_ = (n, l) => { ecrits = ecrits.concat(l); }; writeLog_ = () => {};
         Session = {getScriptTimeZone: () => "Europe/Paris"}; Utilities = {formatDate: () => "20261209"};
     `, S);
-    const r1 = vm.runInContext("appliquerRefusAuto_()", S);
+    const r1 = vm.runInContext("appliquerSansReponseAuto_()", S);
     assert.strictEqual(r1.classees.length, 1);
-    assert.strictEqual(vm.runInContext("lignes[0].statut", S), "REFUS");
-    assert.ok(vm.runInContext("lignes[0].historique.some(e => e.auto === 'REFUS_AUTO' && /60 jours/.test(e.texte))", S));
+    assert.strictEqual(vm.runInContext("lignes[0].statut", S), "SANS_REPONSE", "plus jamais REFUS");
+    assert.ok(vm.runInContext("lignes[0].historique.some(e => e.auto === 'SANS_REPONSE_AUTO' && e.statut === 'SANS_REPONSE' && /après l'entretien depuis 60 jours/.test(e.texte))", S));
     assert.ok(vm.runInContext("Date.now() - lignes[0].date_derniere_activite.getTime() < 60000", S),
-        "le refus compte comme une activité : remise en « Envoyée », la candidature ne repasse pas en refus aussitôt");
+        "le classement compte comme une activité : remise en « Envoyée », la candidature n'y repasse pas aussitôt");
     vm.runInContext("lignes[0].statut = 'ENVOYEE'; lignes[0].date_derniere_activite = new Date(Date.now() - 80 * 864e5)", S);
-    assert.strictEqual(vm.runInContext("appliquerRefusAuto_()", S).classees.length, 0, "déjà fait aujourd'hui");
-    assert.strictEqual(vm.runInContext("appliquerRefusAuto_({forcer: true})", S).classees.length, 1, "forcé (changement de réglage)");
+    assert.strictEqual(vm.runInContext("appliquerSansReponseAuto_()", S).classees.length, 0, "déjà fait aujourd'hui");
+    assert.strictEqual(vm.runInContext("appliquerSansReponseAuto_({forcer: true})", S).classees.length, 1, "forcé (changement de réglage)");
     vm.runInContext("lignes[0].statut = 'ENVOYEE'; lignes[0].date_derniere_activite = new Date(Date.now() - 80 * 864e5); jours = 0", S);
-    assert.strictEqual(vm.runInContext("appliquerRefusAuto_({forcer: true})", S).classees.length, 0, "désactivé");
+    assert.strictEqual(vm.runInContext("appliquerSansReponseAuto_({forcer: true})", S).classees.length, 0, "désactivé");
+});
+test("migration v4 : ancien refus automatique -> Sans réponse, historique nettoyé, import daté du jour d'import", () => {
+    const m = g("migrerCandidatureV4_");
+    const creeLe = new Date(2026, 10, 20, 10, 0);
+    const c = {statut: "REFUS", source: "IMPORT", cree_le: creeLe, historique: [
+        {date: "2026-03-01T00:00:00.000Z", type: "CREATION", texte: "Importée depuis l'ancien tableau"},
+        {date: "2026-03-05T00:00:00.000Z", type: "NOTE_IMPORT", texte: "******"},
+        {date: "2026-03-06T00:00:00.000Z", type: "NOTE_IMPORT", texte: ""},
+        {date: "2026-03-07T00:00:00.000Z", type: "NOTE_IMPORT", texte: "Relancé par mail"},
+        {date: "2026-12-01T00:00:00.000Z", type: "STATUT", statut: "REFUS", auto: "REFUS_AUTO", texte: "Classée en refus automatiquement : pas de réponse après l'entretien depuis 45 jours"}
+    ]};
+    assert.strictEqual(m(c), true);
+    assert.strictEqual(c.statut, "SANS_REPONSE");
+    assert.strictEqual(c.historique.length, 3);
+    const auto = c.historique.find(e => e.type === "STATUT");
+    assert.strictEqual(auto.auto, "SANS_REPONSE_AUTO");
+    assert.strictEqual(auto.statut, "SANS_REPONSE");
+    assert.ok(/Sans réponse.*après l'entretien depuis 45 jours/.test(auto.texte), auto.texte);
+    assert.strictEqual(c.historique[0].date, creeLe.toISOString());
+    assert.strictEqual(m(c), false, "idempotente");
+    // Refus automatique défait puis vrai refus ensuite : le statut REFUS reste.
+    const d = {statut: "REFUS", historique: [
+        {date: "2026-11-01T00:00:00.000Z", type: "STATUT", statut: "REFUS", auto: "REFUS_AUTO", texte: "Classée en refus automatiquement : pas de réponse depuis 60 jours"},
+        {date: "2026-11-05T00:00:00.000Z", type: "STATUT", statut: "ENVOYEE", texte: "Statut : Refus → Envoyée"},
+        {date: "2026-11-20T00:00:00.000Z", type: "STATUT", statut: "REFUS", texte: "Statut : Envoyée → Refus"}
+    ]};
+    m(d);
+    assert.strictEqual(d.statut, "REFUS");
+    assert.strictEqual(d.historique[0].auto, "SANS_REPONSE_AUTO", "texte réécrit quand même");
+    const e = {statut: "REFUS", historique: [{date: "2026-11-01T00:00:00.000Z", type: "REFUS", statut: "REFUS", texte: "Réponse négative"}]};
+    assert.strictEqual(m(e), false, "vrai refus intact");
+    assert.strictEqual(e.statut, "REFUS");
+});
+test("historique affiché : sans événements vides, du plus récent au plus ancien", () => {
+    const h = g("historiqueAffichable_")([
+        {date: "2025-03-01T00:00:00.000Z", texte: "Envoyée"}, {date: "2026-12-01T00:00:00.000Z", texte: "Importée depuis l'ancien tableau"},
+        {date: "2026-01-01T00:00:00.000Z", texte: " ****** "}, {date: null, texte: "Sans date"}, {date: "2025-06-01T00:00:00.000Z", texte: "Entretien"}
+    ]);
+    assert.deepStrictEqual(Array.from(h.map(e => e.texte)), ["Importée depuis l'ancien tableau", "Entretien", "Envoyée", "Sans date"]);
+});
+test("validation : une réponse reçue sur une candidature « Sans réponse » met le statut à jour", () => {
+    const prop = cat => ({categorie: cat, entreprise: "Acme", poste: "Stage", recu_le: new Date(2026, 11, 1), resume: ""});
+    const cible = {statut: "SANS_REPONSE", date_envoi: new Date(2026, 8, 1)};
+    assert.strictEqual(g("planValidation_")(prop("REFUS"), {}, cible, false, new Date()).maj.statut, "REFUS");
+    assert.strictEqual(g("planValidation_")(prop("ENTRETIEN"), {}, cible, false, new Date()).maj.statut, "ENTRETIEN");
+    assert.strictEqual(g("planValidation_")(prop("ACCUSE_RECEPTION"), {}, cible, false, new Date()).maj.statut, "ENVOYEE");
+});
+test("import : ligne sans poste dont l'entreprise est un domaine ignorée ; « ****** » et « Non spécifié » écartés", () => {
+    const f = g("ligneAncienneSansInteret_");
+    assert.strictEqual(f("base44.com", ""), true);
+    assert.strictEqual(f("www.base44.com", "Inconnu"), true);
+    assert.strictEqual(f("base44.com", "Stage data"), false, "avec un poste : gardée");
+    assert.strictEqual(f("Base 44", ""), false, "vrai nom d'entreprise");
+    const idx = g("indexColonnes_")(["Entreprise", "Date", "Poste", "Statut", "Lieu", "Remarque", "Postulé ?", "Lien", "Date de mise à jour"], g("JT_ALIAS_APPLICATIONS"));
+    const now = new Date(2026, 11, 9, 10, 0);
+    assert.strictEqual(g("candidatureDepuisAncien_")(["base44.com", "01/12/2026", "", "", "", "", "Oui", "", ""], null, idx, now).ignoree, true);
+    const c = g("candidatureDepuisAncien_")(["Acme", "01/10/2026", "Stage", "En attente", "", "****** | [05/10/2026] Relancé", "Oui", "", ""], null, idx, now);
+    assert.strictEqual(c.historique[0].date, now.toISOString(), "import daté du jour réel de l'import");
+    assert.deepStrictEqual(Array.from(c.historique.slice(1).map(e => e.texte)), ["Relancé"]);
+    assert.strictEqual(new Date(c.date_derniere_activite).getDate(), 5, "dernière activité = dernière remarque, pas le jour de l'import");
+    const sansDate = g("candidatureDepuisAncien_")(["Nova", "01/10/2026", "Stage", "En attente", "", "", "Oui", "", ""], null, idx, now);
+    assert.strictEqual(new Date(sansDate.date_derniere_activite).getMonth(), 9, "sans remarque : date d'envoi");
+    const v = g("valeurNonSpecifiee_");
+    assert.ok(v("Non spécifié") && v("non precise") && v("N/A") && v("-") && !v("Python, SQL"));
+    const idxN = g("indexColonnes_")(["Entreprise", "Poste", "Lieu", "Stack", "Lien", "Date", "Etat"], g("JT_ALIAS_NEWSLETTER"));
+    assert.strictEqual(g("offreDepuisAncien_")(["Acme", "Stage", "Paris", "Non spécifié", "", "01/12/2026", ""], null, idxN, now).raison, "");
+    assert.strictEqual(g("offreDepuisAncien_")(["Acme", "Stage", "Paris", "Python", "", "01/12/2026", ""], null, idxN, now).raison, "Compétences : Python");
 });
 
 section("Purge des offres et logement");

@@ -173,23 +173,28 @@ function abandonnerCandidature_(id) {
 function libelleStatut_(statut) {
     return {
         A_POSTULER: "À postuler", ENVOYEE: "Envoyée", ENTRETIEN: "Entretien",
-        OFFRE: "Offre", REFUS: "Refus", ABANDON: "Abandonnée"
+        OFFRE: "Offre", SANS_REPONSE: "Sans réponse", REFUS: "Refus", ABANDON: "Abandonnée"
     }[statut] || statut || "—";
 }
 
 /* ---------------------------------------------------------------------------
- * REFUS AUTOMATIQUE SANS RÉPONSE
- * Une candidature ENVOYEE ou ENTRETIEN sans aucune activité depuis REFUS_AUTO_JOURS jours (réglage, 60 par
- * défaut, 0 = désactivé) passe en REFUS. Après un entretien daté, le délai court à partir de la date de
- * l'entretien (un entretien à venir n'est jamais classé en refus). L'événement est marqué auto = "REFUS_AUTO" : il reste visible dans
- * l'historique, se défait d'un tap (statut « Envoyée ») et ne compte pas comme une vraie réponse
- * dans les statistiques. Une relance notée remet le compteur à zéro (date de dernière activité).
+ * « SANS RÉPONSE » AUTOMATIQUE
+ * Une candidature ENVOYEE ou ENTRETIEN sans aucune nouvelle depuis SANS_REPONSE_JOURS jours (réglage, 60 par
+ * défaut, 0 = désactivé) passe en SANS_REPONSE (et non plus en REFUS : l'entreprise n'a rien dit). Après un
+ * entretien daté, le délai court à partir de la date de l'entretien (un entretien à venir n'est jamais classé).
+ * L'événement est marqué auto = "SANS_REPONSE_AUTO" : il reste visible dans l'historique, se défait d'un tap
+ * (statut « Envoyée ») et ne compte jamais comme une réponse dans les statistiques. Une relance notée remet
+ * le compteur à zéro (date de dernière activité). Une vraie réponse reçue plus tard met à jour le statut.
  * ------------------------------------------------------------------------- */
 
-const JT_PROP_DERNIER_REFUS_AUTO = "DERNIER_REFUS_AUTO";
+const JT_PROP_DERNIER_SANS_REPONSE = "DERNIER_SANS_REPONSE";
 
-/** Statuts « en attente d'une réponse » concernés par le refus automatique. */
-const JT_STATUTS_REFUS_AUTO = ["ENVOYEE", "ENTRETIEN"];
+/** Statuts « en attente d'une réponse » concernés. */
+const JT_STATUTS_EN_ATTENTE = ["ENVOYEE", "ENTRETIEN"];
+
+/** Marqueurs des événements posés automatiquement (pas des réponses de l'entreprise). */
+const JT_AUTO_SANS_REPONSE = "SANS_REPONSE_AUTO";
+const JT_AUTO_ANCIEN_REFUS = "REFUS_AUTO"; // versions < 4
 
 /**
  * Date à partir de laquelle on attend une réponse : la plus récente entre la dernière activité (ou l'envoi)
@@ -204,41 +209,105 @@ function dateDerniereAttente_(c) {
     return valides.length ? new Date(Math.max.apply(null, valides)) : null;
 }
 
-/** Candidatures à classer en refus (pure) : ENVOYEE ou ENTRETIEN, hors [TEST], sans nouvelle depuis `jours` jours. */
+/** Candidatures à classer en « Sans réponse » (pure) : ENVOYEE ou ENTRETIEN, hors [TEST], sans nouvelle depuis `jours` jours. */
 function candidaturesSansReponse_(candidatures, maintenant, jours) {
     const j = parseInt(jours, 10) || 0;
     if (j <= 0) return [];
     return (candidatures || []).filter(c => {
-        if (JT_STATUTS_REFUS_AUTO.indexOf(c.statut) === -1 || estDonneeTest_(c)) return false;
+        if (JT_STATUTS_EN_ATTENTE.indexOf(c.statut) === -1 || estDonneeTest_(c)) return false;
         const ref = dateDerniereAttente_(c);
         return !!ref && (maintenant.getTime() - ref.getTime()) / 86400000 >= j;
     });
 }
 
+/** Texte de l'événement posé automatiquement. */
+function texteSansReponseAuto_(jours, apresEntretien) {
+    return `Classée en « Sans réponse » automatiquement : pas de nouvelle${apresEntretien ? " après l'entretien" : ""} depuis ${jours} jours`;
+}
+
 /**
- * Applique le refus automatique. options.forcer : ignore la limite d'une fois par jour (changement de réglage).
+ * Applique le classement automatique. options.forcer : ignore la limite d'une fois par jour (changement de réglage).
  * Renvoie {classees: [{id, entreprise, poste}], jours}.
  */
-function appliquerRefusAuto_(options) {
+function appliquerSansReponseAuto_(options) {
     const o = options || {};
-    const jours = reglage_("REFUS_AUTO_JOURS");
+    const jours = reglage_("SANS_REPONSE_JOURS");
     const tz = Session.getScriptTimeZone();
     const aujourdhui = Utilities.formatDate(new Date(), tz, "yyyyMMdd");
-    if (!jours || (!o.forcer && propUtilisateur_(JT_PROP_DERNIER_REFUS_AUTO) === aujourdhui)) return {classees: [], jours: jours};
+    if (!jours || (!o.forcer && propUtilisateur_(JT_PROP_DERNIER_SANS_REPONSE) === aujourdhui)) return {classees: [], jours: jours};
     const maintenant = new Date();
     const aClasser = candidaturesSansReponse_(lireTable_("Candidatures").lignes, maintenant, jours);
     aClasser.forEach(c => {
-        const apres = c.statut === "ENTRETIEN" ? " après l'entretien" : "";
-        ajouterEvenementMemoire_(c, "STATUT", `Classée en refus automatiquement : pas de réponse${apres} depuis ${jours} jours`, null,
-            {statut: "REFUS", auto: "REFUS_AUTO"});
-        c.statut = "REFUS";
+        ajouterEvenementMemoire_(c, "STATUT", texteSansReponseAuto_(jours, c.statut === "ENTRETIEN"), null,
+            {statut: "SANS_REPONSE", auto: JT_AUTO_SANS_REPONSE});
+        c.statut = "SANS_REPONSE";
         c.maj_le = maintenant;
     });
     if (aClasser.length) majObjets_("Candidatures", aClasser);
-    setPropUtilisateur_(JT_PROP_DERNIER_REFUS_AUTO, aujourdhui);
+    setPropUtilisateur_(JT_PROP_DERNIER_SANS_REPONSE, aujourdhui);
     if (aClasser.length) {
-        writeLog_("refusAuto", `${aClasser.length} candidature(s) sans réponse depuis ${jours} jours classée(s) en refus : ` +
+        writeLog_("sansReponse", `${aClasser.length} candidature(s) sans nouvelle depuis ${jours} jours classée(s) en « Sans réponse » : ` +
             aClasser.map(c => c.entreprise).join(", "), "Non", "");
     }
     return {classees: aClasser.map(c => ({id: c.id, entreprise: c.entreprise, poste: c.poste})), jours: jours};
+}
+
+/* ---------------------------------------------------------------------------
+ * HISTORIQUE AFFICHÉ ET MIGRATION v4 (pures)
+ * ------------------------------------------------------------------------- */
+
+/** Événement sans contenu utile (texte vide ou seulement « ****** », tirets, points…). */
+function evenementVide_(e) {
+    if (!e || typeof e !== "object") return true;
+    return !/[0-9A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(e.texte || ""));
+}
+
+/** Historique pour l'affichage : sans événements vides, du plus récent au plus ancien (sans date à la fin). */
+function historiqueAffichable_(historique) {
+    const t = e => {
+        const d = e.date ? new Date(e.date) : null;
+        return d && !isNaN(d.getTime()) ? d.getTime() : -Infinity;
+    };
+    return (Array.isArray(historique) ? historique : []).filter(e => !evenementVide_(e)).sort((a, b) => t(b) - t(a));
+}
+
+/**
+ * Migration v4 d'une candidature (pure, idempotente). Modifie `c` et renvoie true si quelque chose a changé :
+ *  - ancien refus automatique (« Classée en refus automatiquement ») -> statut SANS_REPONSE si c'est encore
+ *    le dernier changement de statut, événement réécrit (auto SANS_REPONSE_AUTO, statut SANS_REPONSE) ;
+ *  - événements vides ou « ****** » retirés ;
+ *  - « Importée depuis l'ancien tableau » datée du jour réel de l'import (cree_le).
+ */
+function migrerCandidatureV4_(c) {
+    const hist = Array.isArray(c.historique) ? c.historique : [];
+    let change = false;
+    const estAncienAuto = e => e && e.type === "STATUT" && (e.auto === JT_AUTO_ANCIEN_REFUS || /^Classée en refus automatiquement/.test(String(e.texte || "")));
+    const statuts = hist.filter(e => e && e.type === "STATUT")
+        .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+    const dernier = statuts[statuts.length - 1];
+    if (c.statut === "REFUS" && dernier && estAncienAuto(dernier)) {
+        c.statut = "SANS_REPONSE";
+        change = true;
+    }
+    hist.forEach(e => {
+        if (!estAncienAuto(e)) return;
+        const m = String(e.texte || "").match(/(\d+) jours/);
+        e.texte = texteSansReponseAuto_(m ? m[1] : "?", /après l'entretien/.test(String(e.texte || "")));
+        e.auto = JT_AUTO_SANS_REPONSE;
+        e.statut = "SANS_REPONSE";
+        change = true;
+    });
+    const propres = hist.filter(e => !evenementVide_(e));
+    if (propres.length !== hist.length) change = true;
+    const creeLe = versDate_(c.cree_le);
+    if (c.source === "IMPORT" && creeLe) {
+        propres.forEach(e => {
+            if (e.type === "CREATION" && e.texte === "Importée depuis l'ancien tableau" && e.date !== creeLe.toISOString()) {
+                e.date = creeLe.toISOString();
+                change = true;
+            }
+        });
+    }
+    c.historique = propres;
+    return change;
 }

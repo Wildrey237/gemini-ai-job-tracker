@@ -125,8 +125,7 @@ function apiCandidature(id) {
         const c = trouverParId_("Candidatures", id);
         if (!c) throw erreurUtilisateur_("Candidature introuvable.");
         const o = objetPublic_(c);
-        o.historique = (Array.isArray(c.historique) ? c.historique.slice() : [])
-            .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+        o.historique = historiqueAffichable_(c.historique);
         o.joursSansNouvelles = joursSansNouvelles_(c, new Date(), reglage_("RELANCE_JOURS"));
         o.propositionsEnAttente = listerPropositions_("EN_ATTENTE")
             .filter(p => p.candidature_id === id || (p.candidats || []).some(x => x.id === id))
@@ -324,9 +323,9 @@ function apiEnregistrerReglages(obj) {
             activerAutomatisation_(true);
             effets.push("planification mise à jour");
         }
-        if (maj.REFUS_AUTO_JOURS !== undefined && maj.REFUS_AUTO_JOURS !== avant.REFUS_AUTO_JOURS && maj.REFUS_AUTO_JOURS > 0) {
-            const ra = appliquerRefusAuto_({forcer: true});
-            effets.push(ra.classees.length + " candidature(s) sans réponse classée(s) en refus");
+        if (maj.SANS_REPONSE_JOURS !== undefined && maj.SANS_REPONSE_JOURS !== avant.SANS_REPONSE_JOURS && maj.SANS_REPONSE_JOURS > 0) {
+            const ra = appliquerSansReponseAuto_({forcer: true});
+            effets.push(ra.classees.length + " candidature(s) classée(s) en « Sans réponse »");
         }
         if (maj.OFFRES_PURGE_JOURS !== undefined && maj.OFFRES_PURGE_JOURS !== avant.OFFRES_PURGE_JOURS && maj.OFFRES_PURGE_JOURS > 0) {
             effets.push(purgerOffres_({forcer: true}).supprimees + " offre(s) périmée(s) supprimée(s)");

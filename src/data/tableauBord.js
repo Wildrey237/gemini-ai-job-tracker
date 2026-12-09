@@ -3,7 +3,11 @@
  * Les dates « du jour » utilisent l'heure locale (fuseau du script dans Apps Script).
  */
 
+// Réponses de l'entreprise. « Sans réponse » (SANS_REPONSE) n'en est pas une : la candidature reste dans les
+// envoyées (dénominateur du taux de réponse) sans jamais compter comme répondue.
 const JT_STATUTS_REPONSE = ["ENTRETIEN", "OFFRE", "REFUS"];
+// Événements posés automatiquement par l'app (pas des réponses), anciens et nouveaux.
+const JT_EVTS_AUTO = ["SANS_REPONSE_AUTO", "REFUS_AUTO"];
 
 /** "AAAA-MM-JJ" local d'une date. */
 function jourLocal_(d) {
@@ -33,15 +37,32 @@ function joursSansNouvelles_(c, maintenant, relanceJours) {
     return j >= relanceJours ? j : 0;
 }
 
-/** Première réponse reçue (événement avec statut ou type ENTRETIEN / OFFRE / REFUS), ou null. */
+/** Le statut actuel vient-il d'un classement automatique (et non d'une réponse) ? */
+function statutAutomatique_(c) {
+    if (c.statut === "SANS_REPONSE") return true;
+    const hist = Array.isArray(c.historique) ? c.historique : [];
+    return c.statut === "REFUS" && hist.some(e => e && JT_EVTS_AUTO.indexOf(e.auto) !== -1);
+}
+
+/**
+ * Première réponse réelle reçue (événement avec statut ou type ENTRETIEN / OFFRE / REFUS, hors événements
+ * automatiques), ou null. Candidature importée de l'ancien tableau avec un statut de réponse mais sans
+ * événement daté : on prend sa date de dernière mise à jour si elle est postérieure à l'envoi.
+ */
 function premiereReponse_(c) {
     const hist = Array.isArray(c.historique) ? c.historique : [];
     const dates = hist
-        .filter(e => e && e.auto !== "REFUS_AUTO" && (JT_STATUTS_REPONSE.indexOf(e.statut) !== -1 || JT_STATUTS_REPONSE.indexOf(e.type) !== -1))
+        .filter(e => e && JT_EVTS_AUTO.indexOf(e.auto) === -1 && (JT_STATUTS_REPONSE.indexOf(e.statut) !== -1 || JT_STATUTS_REPONSE.indexOf(e.type) !== -1))
         .map(e => enDate_(e.date))
         .filter(Boolean)
         .sort((a, b) => a - b);
-    return dates[0] || null;
+    if (dates[0]) return dates[0];
+    if (c.source === "IMPORT" && JT_STATUTS_REPONSE.indexOf(c.statut) !== -1 && !statutAutomatique_(c)) {
+        const envoi = enDate_(c.date_envoi);
+        const maj = enDate_(c.date_derniere_activite);
+        if (envoi && maj && maj > envoi) return maj;
+    }
+    return null;
 }
 
 /**
@@ -92,7 +113,7 @@ function calculerAccueil_(candidatures, propositions, offres, r, maintenant) {
     return {
         kpi: {
             total: actives.length, aPostuler: compte("A_POSTULER"), envoyees: compte("ENVOYEE"), entretiens: compte("ENTRETIEN"),
-            offres: compte("OFFRE"), refus: compte("REFUS"),
+            offres: compte("OFFRE"), refus: compte("REFUS"), sansReponse: compte("SANS_REPONSE"),
             envoyeesTotal: envoyeesTotal.length,
             envoyeesSemaine: envoyeesTotal.filter(c => enDate_(c.date_envoi) && enDate_(c.date_envoi).getTime() >= debutSemaine).length,
             tauxReponse: stats.tauxReponse
@@ -143,9 +164,8 @@ function calculerStats_(candidatures, maintenant) {
         if (c.statut === "A_POSTULER" || (!envoi && c.statut === "ABANDON")) return;
         envoyees++;
         const reponse = premiereReponse_(c);
-        // Un refus automatique (pas de réponse depuis N jours) n'est pas une réponse de l'entreprise.
-        const refusAuto = c.statut === "REFUS" && (Array.isArray(c.historique) ? c.historique : []).some(e => e && e.auto === "REFUS_AUTO");
-        const aReponse = (JT_STATUTS_REPONSE.indexOf(c.statut) !== -1 && !refusAuto) || !!reponse;
+        // « Sans réponse » (classement automatique) n'est pas une réponse de l'entreprise.
+        const aReponse = (JT_STATUTS_REPONSE.indexOf(c.statut) !== -1 && !statutAutomatique_(c)) || !!reponse;
         if (aReponse) repondues++;
         const hist = Array.isArray(c.historique) ? c.historique : [];
         if (c.statut === "ENTRETIEN" || c.statut === "OFFRE" || hist.some(e => e && (e.statut === "ENTRETIEN" || e.type === "ENTRETIEN"))) entretiens++;
@@ -165,5 +185,5 @@ function calculerStats_(candidatures, maintenant) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {calculerAccueil_, calculerStats_, joursSansNouvelles_, premiereReponse_};
+    module.exports = {calculerAccueil_, calculerStats_, joursSansNouvelles_, premiereReponse_, statutAutomatique_};
 }

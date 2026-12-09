@@ -21,11 +21,11 @@ function declencheurDetectionSources() {
 
 function declencheurRappel() {
     executerDeclencheur_("declencheurRappel", () => {
-        // Refus automatique des candidatures sans réponse (une fois par jour), puis rappel du soir.
+        // Classement « Sans réponse » des candidatures sans nouvelle (une fois par jour), puis rappel du soir.
         try {
-            appliquerRefusAuto_();
+            appliquerSansReponseAuto_();
         } catch (e) {
-            writeLog_("refusAuto", "Refus automatique non appliqué.", "Oui", e && e.stack ? e.stack : String(e));
+            writeLog_("sansReponse", "Classement « Sans réponse » non appliqué.", "Oui", e && e.stack ? e.stack : String(e));
         }
         // Offres non gardées trop anciennes (une fois par jour).
         try {
