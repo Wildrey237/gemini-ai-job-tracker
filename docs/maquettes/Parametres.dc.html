@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Réglages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+input,select{font:inherit}
+</style>
+</helmet>
+<div style="{{root}}">
+  <div style="padding: 56px 20px 0 20px">
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.5px">Réglages</h1>
+  </div>
+
+  <div style="padding: 16px 20px 110px 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; flex: 1">
+
+    <section style="{{card}}">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 700">Apparence</h2>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{palettes}}" as="p" hint-placeholder-count="3">
+          <button onClick="{{p.pick}}" style="{{p.style}}">
+            <span style="{{p.swatch}}"></span>{{p.label}}
+          </button>
+        </sc-for>
+      </div>
+      <div style="{{row}}">
+        <span style="font-size: 15px">Mode sombre</span>
+        <button onClick="{{toggleDark}}" aria-label="Mode sombre" style="{{darkTrack}}"><span style="{{darkKnob}}"></span></button>
+      </div>
+    </section>
+
+    <section style="{{card}}">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 700">Rappels</h2>
+      <div style="{{row}}">
+        <span style="font-size: 15px">Rappel si pas de candidature du jour</span>
+        <button onClick="{{toggleRem}}" aria-label="Rappel quotidien" style="{{remTrack}}"><span style="{{remKnob}}"></span></button>
+      </div>
+      <div style="{{row}}"><span style="font-size: 15px">Heure du rappel</span><span style="{{value}}">19:00</span></div>
+      <div style="{{row}}"><span style="font-size: 15px">Objectif par jour</span><span style="{{value}}">2 candidatures</span></div>
+      <div style="{{row}}"><span style="font-size: 15px">Proposer une relance après</span><span style="{{value}}">14 jours</span></div>
+      <div style="{{row}}"><span style="font-size: 15px">Envoyer le rappel à</span><span style="{{value}}">prenom@gmail.com</span></div>
+    </section>
+
+    <section style="{{card}}">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 700">Détection par IA</h2>
+      <div style="{{row}}"><span style="font-size: 15px">Scanner mes mails</span><span style="{{value}}">3 fois par jour</span></div>
+      <div style="{{row}}"><span style="font-size: 15px">Dernier scan</span><span style="{{value}}">aujourd'hui 7h00</span></div>
+      <span style="font-size: 13px; font-weight: 600">Types de contrat suivis</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <span style="{{chipOn}}">Stage</span><span style="{{chipOn}}">Alternance</span><span style="{{chipOff}}">CDI</span><span style="{{chipOff}}">CDD</span><span style="{{chipOff}}">Job</span>
+      </div>
+    </section>
+    <section style="{{card}}">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 700">Alertes d'offres</h2>
+      <div style="{{row}}"><span style="font-size: 15px">Domaines recherchés</span><span style="{{value}}">Marketing, Communication</span></div>
+      <div style="{{row}}"><span style="font-size: 15px">Villes</span><span style="{{value}}">Paris, Île-de-France</span></div>
+      <span style="font-size: 13px; font-weight: 600">Alertes suivies</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <span style="{{chipOn}}">LinkedIn</span><span style="{{chipOn}}">Indeed</span><span style="{{chipOn}}">Welcome to the Jungle</span><span style="{{chipOff}}">HelloWork</span><span style="{{chipOff}}">+ Ajouter</span>
+      </div>
+    </section>
+  </div>
+
+  <div style="{{nav}}">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; font-size: 11px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"></path></svg>Accueil</a>
+    <a href="Candidatures.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; font-size: 11px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="10" rx="1"></rect><rect x="17" y="4" width="4" height="13" rx="1"></rect></svg>Candidatures</a>
+    <a href="Ajouter.dc.html" aria-label="Ajouter une candidature" style="{{fab}}">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></a>
+    <a href="Stats.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; font-size: 11px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Stats</a>
+    <a href="Parametres.dc.html" style="{{navOn}}">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Réglages</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { pal: 'Rose', dark: false, rem: true }; }
+  renderVals() {
+    const P = {
+      Classique: { light: { bg: '#F6F5F1', card: '#FFFFFF', ink: '#1C1B22', muted: '#5E5C66', line: '#E7E5DF', acc: '#4338CA', on: '#FFFFFF' },
+                   dark:  { bg: '#141318', card: '#1F1E25', ink: '#F2F1F5', muted: '#A9A7B3', line: '#2E2C36', acc: '#A5A1FF', on: '#141318' } },
+      Rose:      { light: { bg: '#FBF3F4', card: '#FFFFFF', ink: '#2A1A22', muted: '#6B5560', line: '#F0DDE2', acc: '#B83A6B', on: '#FFFFFF' },
+                   dark:  { bg: '#1A1216', card: '#261A20', ink: '#F7EDF1', muted: '#C3AAB5', line: '#3A2A31', acc: '#F48FB8', on: '#1A1216' } },
+      Lavande:   { light: { bg: '#F5F3FA', card: '#FFFFFF', ink: '#211C2E', muted: '#5F5870', line: '#E4DFF0', acc: '#7C3AED', on: '#FFFFFF' },
+                   dark:  { bg: '#15121D', card: '#211C2B', ink: '#F1EEF8', muted: '#B0A8C2', line: '#332B42', acc: '#C4A6FF', on: '#15121D' } }
+    };
+    const t = P[this.state.pal][this.state.dark ? 'dark' : 'light'];
+    const track = (on) => 'width: 52px; height: 32px; border-radius: 16px; border: 0; padding: 3px; cursor: pointer; display: flex; flex-shrink: 0; justify-content: ' + (on ? 'flex-end' : 'flex-start') + '; background: ' + (on ? t.acc : t.line);
+    const knob = 'width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)';
+    const chip = 'font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 14px; ';
+    return {
+      root: 'width: 390px; height: 844px; box-sizing: border-box; font-family: Inter, sans-serif; display: flex; flex-direction: column; position: relative; overflow: hidden; background: ' + t.bg + '; color: ' + t.ink,
+      card: 'background: ' + t.card + '; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px',
+      row: 'display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px',
+      value: 'font-size: 14px; font-weight: 600; color: ' + t.acc + '; text-align: right',
+      palettes: Object.keys(P).map((k) => ({
+        label: k, pick: () => this.setState({ pal: k }),
+        swatch: 'width: 22px; height: 22px; border-radius: 11px; background: ' + P[k][this.state.dark ? 'dark' : 'light'].acc,
+        style: 'height: 72px; border-radius: 14px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: ' + t.ink + '; background: ' + t.bg + '; border: 2px solid ' + (k === this.state.pal ? t.acc : 'transparent')
+      })),
+      toggleDark: () => this.setState({ dark: !this.state.dark }),
+      darkTrack: track(this.state.dark), darkKnob: knob,
+      toggleRem: () => this.setState({ rem: !this.state.rem }),
+      remTrack: track(this.state.rem), remKnob: knob,
+      chipOn: chip + 'background: ' + t.acc + '; color: ' + t.on,
+      chipOff: chip + 'background: ' + t.bg + '; color: ' + t.muted + '; border: 1px solid ' + t.line,
+      nav: 'position: absolute; left: 0; right: 0; bottom: 0; height: 84px; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 10px; box-sizing: border-box; background: ' + t.card + '; border-top: 1px solid ' + t.line + '; color: ' + t.muted,
+      navOn: 'display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; font-size: 11px; font-weight: 600; color: ' + t.acc,
+      fab: 'width: 56px; height: 56px; margin-top: -24px; border-radius: 28px; display: flex; align-items: center; justify-content: center; background: ' + t.acc + '; color: ' + t.on
+    };
+  }
+}
+</script>
+</body>
+</html>

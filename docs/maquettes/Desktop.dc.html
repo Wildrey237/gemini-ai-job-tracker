@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Version ordinateur</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #F6F5F1; font-family: Inter, sans-serif; color: #1C1B22; display: flex; flex-wrap: wrap">
+  <nav style="flex: 1 1 220px; max-width: 260px; background: #FFFFFF; border-right: 1px solid #E7E5DF; padding: 28px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+    <span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; padding: 0 12px 20px 12px">Mes candidatures</span>
+    <a href="#" style="height: 44px; border-radius: 12px; padding: 0 12px; display: flex; align-items: center; gap: 10px; background: #EEF0FF; color: #3730A3; font-size: 14px; font-weight: 600">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"></path></svg>Tableau de bord</a>
+    <a href="#" style="height: 44px; border-radius: 12px; padding: 0 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>À valider <span style="margin-left: auto; background: #4338CA; color: #FFFFFF; border-radius: 10px; padding: 2px 8px; font-size: 12px; font-weight: 600">3</span></a>
+    <a href="#" style="height: 44px; border-radius: 12px; padding: 0 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Offres trouvées <span style="margin-left: auto; background: #E0E7FF; color: #3730A3; border-radius: 10px; padding: 2px 8px; font-size: 12px; font-weight: 600">12</span></a>
+    <a href="#" style="height: 44px; border-radius: 12px; padding: 0 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Stats</a>
+    <a href="#" style="height: 44px; border-radius: 12px; padding: 0 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.6 14H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>Réglages</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700">Bonjour Prénom</h1>
+        <span style="font-size: 14px; color: #5E5C66">Dernier scan de tes mails : aujourd'hui à 7h00</span>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap">
+        <button style="height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #E7E5DF; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">Scanner mes mails</button>
+        <button style="height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: #4338CA; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">+ Ajouter à la main</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px">
+      <div style="background: #4338CA; color: #FFFFFF; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px">Envoyées</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700">24</span></div>
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #5E5C66">En attente</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700">15</span></div>
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #5E5C66">Entretiens</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; color: #9A3412">3</span></div>
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #5E5C66">Refus</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; color: #4B4A52">6</span></div>
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #5E5C66">Taux de réponse</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700">38 %</span></div>
+    </div>
+
+    <div style="background: #1C1B22; color: #FFFFFF; border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+      <span style="font-size: 15px; font-weight: 700">3 propositions trouvées dans tes mails</span>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px">
+        <sc-for list="{{props}}" as="p" hint-placeholder-count="3">
+          <div style="background: #2A2932; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 12px; color: #C7D2FE; font-weight: 600">{{p.kind}}</span>
+            <span style="font-size: 15px; font-weight: 600">{{p.company}} · {{p.role}}</span>
+            <div style="display: flex; gap: 8px">
+              <button style="height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: #4338CA; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">Valider</button>
+              <button style="height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #4B4A52; background: transparent; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">Modifier</button>
+              <button style="height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: transparent; color: #C9C8D0; font: inherit; font-size: 13px">Ignorer</button>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 700">Toutes mes candidatures</h2>
+        <label style="height: 40px; min-width: 240px; border: 1px solid #E7E5DF; border-radius: 12px; display: flex; align-items: center; gap: 8px; padding: 0 12px">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E5C66" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input type="search" placeholder="Rechercher" aria-label="Rechercher" style="border: 0; outline: none; font: inherit; font-size: 14px; flex: 1; min-width: 0">
+        </label>
+      </div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 760px">
+          <thead>
+            <tr style="text-align: left; color: #5E5C66; font-size: 12px">
+              <th style="padding: 8px 10px; font-weight: 600">Entreprise</th>
+              <th style="padding: 8px 10px; font-weight: 600">Poste</th>
+              <th style="padding: 8px 10px; font-weight: 600">Ville</th>
+              <th style="padding: 8px 10px; font-weight: 600">Type</th>
+              <th style="padding: 8px 10px; font-weight: 600">Statut</th>
+              <th style="padding: 8px 10px; font-weight: 600">Envoyée le</th>
+              <th style="padding: 8px 10px; font-weight: 600">Dernière activité</th>
+              <th style="padding: 8px 10px"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+              <tr style="border-top: 1px solid #F0EFEA">
+                <td style="padding: 12px 10px; font-weight: 600">{{r.company}}</td>
+                <td style="padding: 12px 10px">{{r.role}}</td>
+                <td style="padding: 12px 10px">{{r.city}}</td>
+                <td style="padding: 12px 10px">{{r.type}}</td>
+                <td style="padding: 12px 10px"><span style="{{r.badge}}">{{r.status}}</span></td>
+                <td style="padding: 12px 10px; color: #5E5C66">{{r.sent}}</td>
+                <td style="padding: 12px 10px; color: #5E5C66">{{r.last}}</td>
+                <td style="padding: 12px 10px; text-align: right"><button style="height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #E7E5DF; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">Modifier</button></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = { 'À postuler': ['#FEF9C3', '#854D0E'], 'Envoyée': ['#E0E7FF', '#3730A3'], 'Entretien': ['#FFEDD5', '#9A3412'], 'Offre': ['#DCFCE7', '#166534'], 'Refus': ['#ECEBEF', '#4B4A52'] };
+    const rows = [
+      ["L'Oréal", 'Stage Chef de projet marketing', 'Clichy', 'Stage', 'Entretien', '20/11', 'Entretien le 11/12'],
+      ['Decathlon', 'Stage Assistant(e) RH', 'Lille', 'Stage', 'Envoyée', '23/11', 'Aucune réponse'],
+      ['Sephora', 'Stage Business Developer', 'Paris', 'Stage', 'Envoyée', '17/11', 'Aucune réponse'],
+      ['Airbus', 'Stage Contrôle de gestion', 'Toulouse', 'Stage', 'Envoyée', '05/12', 'Accusé de réception'],
+      ['BNP Paribas', 'Stage Analyste', 'Paris', 'Stage', 'Refus', '12/11', 'Refus le 02/12'],
+      ['Danone', 'Stage Supply Chain', 'Paris', 'Stage', 'À postuler', '', 'Offre ajoutée hier']
+    ];
+    return {
+      props: [
+        { kind: 'Nouvelle candidature', company: 'Danone', role: 'Stage Supply Chain' },
+        { kind: 'Mise à jour : Refus', company: 'Sephora', role: 'Stage Business Developer' },
+        { kind: 'Mise à jour : Entretien', company: 'Airbus', role: 'Stage Contrôle de gestion' }
+      ],
+      rows: rows.map(([company, role, city, type, status, sent, last]) => ({
+        company, role, city, type, status, sent: sent || '-', last,
+        badge: 'font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 10px; white-space: nowrap; background: ' + S[status][0] + '; color: ' + S[status][1]
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

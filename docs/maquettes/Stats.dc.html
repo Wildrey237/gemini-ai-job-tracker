@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Stats</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F5F1; font-family: Inter, sans-serif; color: #1C1B22; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 56px 20px 0 20px">
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.5px">Mes stats</h1>
+  </div>
+
+  <div style="padding: 16px 20px 0 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 13px; color: #5E5C66">Taux de réponse</span>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">38 %</span>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 13px; color: #5E5C66">Délai moyen</span>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">12 j</span>
+    </div>
+  </div>
+
+  <div style="padding: 14px 20px 0 20px">
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 700">Envois par semaine</h2>
+        <span style="font-size: 12px; color: #5E5C66">8 dernières semaines</span>
+      </div>
+      <div style="height: 130px; display: flex; align-items: flex-end; gap: 10px">
+        <sc-for list="{{weeks}}" as="w" hint-placeholder-count="8">
+          <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px">
+            <span style="font-size: 11px; color: #5E5C66">{{w.n}}</span>
+            <div style="{{w.bar}}"></div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <sc-for list="{{weeks}}" as="w" hint-placeholder-count="8">
+          <span style="flex: 1; text-align: center; font-size: 10px; color: #5E5C66">{{w.l}}</span>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div style="padding: 14px 20px 0 20px">
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 700">Répartition par statut</h2>
+      <sc-for list="{{split}}" as="s" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span style="width: 78px; font-size: 13px; flex-shrink: 0">{{s.label}}</span>
+          <div style="flex: 1; height: 12px; background: #F0EFEA; border-radius: 6px; overflow: hidden"><div style="{{s.bar}}"></div></div>
+          <span style="width: 22px; text-align: right; font-size: 13px; font-weight: 600">{{s.n}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #FFFFFF; border-top: 1px solid #E7E5DF; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 10px; box-sizing: border-box">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; font-size: 11px; color: #5E5C66">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"></path></svg>Accueil</a>
+    <a href="Candidatures.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; font-size: 11px; color: #5E5C66">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="10" rx="1"></rect><rect x="17" y="4" width="4" height="13" rx="1"></rect></svg>Candidatures</a>
+    <a href="Ajouter.dc.html" aria-label="Ajouter une candidature" style="width: 56px; height: 56px; margin-top: -24px; border-radius: 28px; background: #4338CA; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(67,56,202,0.35)">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></a>
+    <a href="Stats.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; font-size: 11px; font-weight: 600; color: #4338CA">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Stats</a>
+    <a href="Parametres.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; font-size: 11px; color: #5E5C66">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Réglages</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const w = [[2, '14/10'], [3, '21/10'], [1, '28/10'], [4, '4/11'], [2, '11/11'], [5, '18/11'], [2, '25/11'], [5, '2/12']];
+    const max = 5;
+    const split = [
+      ['Envoyée', 15, '#3730A3'], ['Refus', 6, '#4B4A52'], ['À postuler', 4, '#A16207'], ['Entretien', 3, '#C2410C'], ['Offre', 0, '#166534']
+    ];
+    return {
+      weeks: w.map(([n, l], i) => ({ n, l, bar: 'width: 100%; border-radius: 6px; height: ' + Math.round(n / max * 100) + 'px; background: ' + (i === w.length - 1 ? '#4338CA' : '#C7D2FE') })),
+      split: split.map(([label, n, c]) => ({ label, n, bar: 'height: 100%; border-radius: 6px; width: ' + Math.round(n / 15 * 100) + '%; background: ' + c }))
+    };
+  }
+}
+</script>
+</body>
+</html>

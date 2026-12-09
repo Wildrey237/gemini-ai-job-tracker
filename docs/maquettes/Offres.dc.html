@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Offres trouvées</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F5F1; font-family: Inter, sans-serif; color: #1C1B22; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 52px 20px 0 20px; display: flex; align-items: center; gap: 12px">
+    <a href="Main.dc.html" aria-label="Retour" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg></a>
+    <div style="display: flex; flex-direction: column">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700">Offres trouvées</h1>
+      <span style="font-size: 13px; color: #5E5C66">Tirées de tes alertes emploi par mail</span>
+    </div>
+  </div>
+
+  <div style="padding: 14px 20px 0 20px; display: flex; gap: 8px">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+      <button onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
+    </sc-for>
+  </div>
+
+  <div style="padding: 14px 20px 40px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; flex: 1">
+    <sc-for list="{{offers}}" as="o" hint-placeholder-count="3">
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+          <span style="font-size: 12px; color: #5E5C66">{{o.source}}</span>
+          <span style="{{o.matchStyle}}">{{o.match}}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 16px; font-weight: 700">{{o.role}}</span>
+          <span style="font-size: 14px">{{o.company}} · {{o.city}}</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <sc-for list="{{o.tags}}" as="g" hint-placeholder-count="3">
+            <span style="font-size: 12px; padding: 4px 10px; border-radius: 10px; background: #F0EFEA; color: #4B4A52">{{g}}</span>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <button onClick="{{o.keep}}" style="flex: 1; height: 44px; border-radius: 12px; border: 0; background: #4338CA; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Je veux postuler</button>
+          <button style="flex: 1; height: 44px; border-radius: 12px; border: 1px solid #E7E5DF; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">Voir l'offre</button>
+          <button onClick="{{o.drop}}" aria-label="Pas intéressée" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #E7E5DF; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B4A52" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </div>
+      </div>
+    </sc-for>
+    <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 20px; font-size: 15px; color: #5E5C66; text-align: center">Rien ici pour l'instant</div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'Nouvelles', st: {} }; }
+  renderVals() {
+    const m = (strong) => 'font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 10px; ' + (strong ? 'background: #DCFCE7; color: #166534' : 'background: #FEF9C3; color: #854D0E');
+    const all = [
+      { id: 1, source: 'LinkedIn · aujourd\'hui', match: 'Très pertinent', strong: true, role: 'Stage Chargé(e) de communication', company: 'Galeries Lafayette', city: 'Paris', tags: ['Stage 6 mois', 'Janvier 2027', 'Hybride'] },
+      { id: 2, source: 'Welcome to the Jungle · hier', match: 'Pertinent', strong: false, role: 'Stage Assistant(e) chef de produit', company: 'Pernod Ricard', city: 'Paris', tags: ['Stage 6 mois', 'Marketing'] },
+      { id: 3, source: 'Indeed · hier', match: 'Très pertinent', strong: true, role: 'Alternance Business Developer', company: 'Doctolib', city: 'Levallois', tags: ['Alternance', '12 mois'] }
+    ];
+    const st = this.state.st;
+    const status = (o) => st[o.id] || 'Nouvelles';
+    const set = (id, v) => () => this.setState({ st: { ...st, [id]: v } });
+    const sel = this.state.tab;
+    const list = all.filter((o) => status(o) === sel);
+    return {
+      tabs: ['Nouvelles', 'Gardées', 'Ignorées'].map((t) => ({
+        label: t, pick: () => this.setState({ tab: t }),
+        style: 'height: 36px; padding: 0 14px; border-radius: 18px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; ' +
+          (t === sel ? 'background: #1C1B22; color: #FFFFFF; border: 0' : 'background: #FFFFFF; color: #1C1B22; border: 1px solid #E7E5DF')
+      })),
+      empty: list.length === 0,
+      offers: list.map((o) => ({ ...o, matchStyle: m(o.strong), keep: set(o.id, 'Gardées'), drop: set(o.id, 'Ignorées') }))
+    };
+  }
+}
+</script>
+</body>
+</html>

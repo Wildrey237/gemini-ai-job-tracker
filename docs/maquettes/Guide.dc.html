@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Visite guidée</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F5F1; font-family: Inter, sans-serif; color: #1C1B22; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 56px 20px 0 20px; display: flex; flex-direction: column; gap: 4px">
+    <p style="margin: 0; font-size: 14px; color: #5E5C66">Bonjour Prénom</p>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.5px">Où en est ta recherche</h1>
+  </div>
+  <div style="padding: 20px 20px 0 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+    <div style="background: #4338CA; color: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px">Envoyées</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700">0</span></div>
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #5E5C66">En attente</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700">0</span></div>
+  </div>
+  <div style="padding: 12px 20px 0 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+    <div style="background: #1C1B22; color: #FFFFFF; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 11px; font-weight: 600; color: #C7D2FE">EXEMPLE</span>
+      <span style="font-size: 15px; font-weight: 600">1 à valider</span>
+      <span style="font-size: 12px; opacity: 0.8">Détecté dans tes mails</span>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 11px; font-weight: 600; color: #4338CA">EXEMPLE</span>
+      <span style="font-size: 15px; font-weight: 600">3 offres</span>
+      <span style="font-size: 12px; color: #5E5C66">Tirées de tes alertes</span>
+    </div>
+  </div>
+
+  <div style="padding: 16px 20px 0 20px">
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 700">Premiers pas</h2>
+        <span style="font-size: 13px; color: #5E5C66">2/6</span>
+      </div>
+      <div style="height: 8px; background: #F0EFEA; border-radius: 4px; overflow: hidden"><div style="width: 33%; height: 100%; background: #4338CA; border-radius: 4px"></div></div>
+      <sc-for list="{{checks}}" as="c" hint-placeholder-count="6">
+        <div style="display: flex; align-items: center; gap: 10px; font-size: 14px">
+          <span style="{{c.box}}">{{c.mark}}</span><span style="{{c.text}}">{{c.label}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #FFFFFF; border-top: 1px solid #E7E5DF; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 10px; box-sizing: border-box; color: #5E5C66; font-size: 11px">
+    <span style="width: 64px; text-align: center; padding-top: 28px">Accueil</span>
+    <span style="width: 64px; text-align: center; padding-top: 28px">Candidatures</span>
+    <span style="width: 56px; height: 56px; margin-top: -24px; border-radius: 28px; background: #4338CA; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span>
+    <span style="width: 64px; text-align: center; padding-top: 28px">Stats</span>
+    <span style="width: 64px; text-align: center; padding-top: 28px">Réglages</span>
+  </div>
+
+  <div style="{{spot}}"></div>
+  <div style="{{bubble}}">
+    <span style="font-size: 12px; font-weight: 600; color: #C7D2FE">Étape {{n}} sur 8</span>
+    <p style="margin: 0; font-size: 15px; line-height: 1.45">{{texte}}</p>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+      <button onClick="{{passer}}" style="height: 40px; padding: 0 4px; border: 0; background: transparent; color: #C9C8D0; font: inherit; font-size: 14px; cursor: pointer">Passer</button>
+      <div style="display: flex; gap: 8px">
+        <button onClick="{{prec}}" style="height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid #4B4A52; background: transparent; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Retour</button>
+        <button onClick="{{suiv}}" style="height: 40px; padding: 0 16px; border-radius: 12px; border: 0; background: #FFFFFF; color: #1C1B22; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Suivant</button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { i: 1 }; }
+  renderVals() {
+    const steps = [
+      { n: 1, t: 'Ici, tu vois où en est ta recherche en un coup d’œil.', s: [14, 124, 362, 92], b: 236 },
+      { n: 2, t: 'Quand je trouve une réponse dans tes mails, elle arrive ici. Rien n’est ajouté sans ton accord.', s: [14, 222, 176, 100], b: 336 },
+      { n: 3, t: 'Les offres repérées dans tes alertes emploi. Garde celles qui t’intéressent.', s: [200, 222, 176, 100], b: 336 },
+      { n: 5, t: 'Tu peux aussi ajouter une candidature toi-même avec ce bouton.', s: [161, 742, 68, 68], b: 560 }
+    ];
+    const i = Math.min(this.state.i, steps.length - 1);
+    const st = steps[i];
+    const [x, y, w, h] = st.s;
+    const done = ['Ajouter ta première candidature', 'Choisir ton thème'];
+    const all = ['Ajouter ta première candidature', 'Valider une proposition', 'Garder une offre', 'Changer un statut', 'Choisir ton thème', 'Ajouter l’app à ton écran d’accueil'];
+    return {
+      n: st.n, texte: st.t,
+      spot: 'position: absolute; left: ' + x + 'px; top: ' + y + 'px; width: ' + w + 'px; height: ' + h + 'px; border-radius: 20px; box-shadow: 0 0 0 2000px rgba(20,19,24,0.62); border: 2px solid #FFFFFF; pointer-events: none; transition: all 250ms ease',
+      bubble: 'position: absolute; left: 16px; right: 16px; top: ' + st.b + 'px; background: #1C1B22; color: #FFFFFF; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.35)',
+      suiv: () => this.setState({ i: (i + 1) % steps.length }),
+      prec: () => this.setState({ i: Math.max(0, i - 1) }),
+      passer: () => this.setState({ i: 0 }),
+      checks: all.map((l) => {
+        const ok = done.includes(l);
+        return {
+          label: l, mark: ok ? '✓' : '',
+          box: 'width: 22px; height: 22px; border-radius: 11px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; ' + (ok ? 'background: #4338CA; color: #FFFFFF' : 'border: 2px solid #D6D4CE'),
+          text: ok ? 'color: #5E5C66; text-decoration: line-through' : 'color: #1C1B22'
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
