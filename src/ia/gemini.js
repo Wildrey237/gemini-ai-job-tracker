@@ -18,6 +18,10 @@ const JT_PREFIXE_COMPTEUR_IA = "COMPTEUR_IA_";
 /** Heure (ms) du dernier appel de CETTE exécution, pour la cadence. */
 let _jtDernierAppelIA = 0;
 
+/** Modèles remplacés pendant CETTE exécution après un « modèle introuvable » ({ancien: nouveau}). */
+let _jtModelesRemplaces = {};
+let _jtDetectionModelesFaite = false;
+
 /* ---------------------------------------------------------------------------
  * PARTIE PURE (testée dans Node)
  * ------------------------------------------------------------------------- */
@@ -27,9 +31,15 @@ function sansReflexionPossible_(modele) {
     return /^gemini-2\.5-flash/.test(String(modele || ""));
 }
 
+/** Les modèles 3.x se règlent par niveau de réflexion : « low » suffit pour classer des mails. */
+function reflexionReglable_(modele) {
+    return /^gemini-3/.test(String(modele || ""));
+}
+
 /**
  * Corps de la requête generateContent.
- * o : {modele, systemInstruction, contenu, schema, maxTokens, reflexion (false par défaut)}
+ * o : {modele, systemInstruction, contenu, schema, maxTokens, reflexion (true = configuration par défaut du modèle)}
+ * Si le modèle refuse le réglage de réflexion (400), appelerGemini_ réessaie avec reflexion = true.
  */
 function requeteGemini_(o) {
     const sansReflexion = sansReflexionPossible_(o.modele) && !o.reflexion;
@@ -41,6 +51,7 @@ function requeteGemini_(o) {
         maxOutputTokens: (o.maxTokens || 1024) + (sansReflexion ? 0 : 4096)
     };
     if (sansReflexion) generationConfig.thinkingConfig = {thinkingBudget: 0};
+    else if (reflexionReglable_(o.modele) && !o.reflexion) generationConfig.thinkingConfig = {thinkingLevel: "low"};
     return {
         systemInstruction: {parts: [{text: o.systemInstruction}]},
         contents: [{role: "user", parts: [{text: o.contenu}]}],
@@ -48,11 +59,18 @@ function requeteGemini_(o) {
     };
 }
 
-/** Message lisible pour un code d'erreur IA. */
+/**
+ * Message lisible pour un code d'erreur IA.
+ * MODELE_INTROUVABLE : detail = liste de modèles réellement disponibles (jamais le modèle qui vient d'échouer).
+ */
 function messageErreurIA_(code, modele, detail) {
     switch (code) {
-        case "MODELE_INTROUVABLE":
-            return `Le modèle d'IA « ${modele} » n'existe pas ou n'est plus disponible. Choisis un autre modèle dans Réglages > Avancé (par exemple gemini-2.5-flash-lite).`;
+        case "MODELE_INTROUVABLE": {
+            const autres = (Array.isArray(detail) ? detail : []).filter(m => m && m !== modele);
+            return `Le modèle d'IA « ${modele} » n'est pas disponible avec ta clé. ` + (autres.length
+                ? `Modèles disponibles : ${autres.join(", ")}. Choisis-en un dans Réglages > Avancé.`
+                : "Choisis un modèle dans la liste de Réglages > Avancé.");
+        }
         case "CLE_INVALIDE":
             return "Ta clé Gemini n'est pas valide. Enregistre une nouvelle clé dans Réglages.";
         case "CLE_REFUSEE":
@@ -84,7 +102,7 @@ function analyserReponseGemini_(codeHttp, texte, modele) {
     const echec = (code, reessayer, detail) => ({ok: false, code: code, message: messageErreurIA_(code, modele, detail), reessayer: !!reessayer});
     if (codeHttp === 429) return echec("QUOTA", true);
     if (codeHttp === 503 || codeHttp === 500 || codeHttp === 504) return echec("INDISPONIBLE", true);
-    if (codeHttp === 404) return echec("MODELE_INTROUVABLE", false);
+    if (codeHttp === 404) return {ok: false, code: "MODELE_INTROUVABLE", message: messageErreurIA_("MODELE_INTROUVABLE", modele, []), reessayer: false};
     if (codeHttp === 403) return echec("CLE_REFUSEE", false);
     if (codeHttp === 400 && /API_KEY_INVALID|API key not valid/i.test(texte || "")) return echec("CLE_INVALIDE", false);
     if (codeHttp !== 200) {
@@ -178,13 +196,16 @@ function erreurIA_(code, message) {
 
 /**
  * Appelle Gemini et renvoie l'objet JSON produit (conforme au schéma).
- * o : {modele, systemInstruction, contenu, schema, maxTokens, budget}
+ * o : {modele, role ("MODELE_SUIVI" | "MODELE_SOURCING"), systemInstruction, contenu, schema, maxTokens, budget}
  * Lève une erreur {code, message} : QUOTA_JOUR, BUDGET, MODELE_INTROUVABLE, CLE_INVALIDE, CLE_REFUSEE,
  * QUOTA, INDISPONIBLE, REPONSE_INVALIDE, BLOQUE, RESEAU, HTTP_xxx.
+ *
+ * Modèle introuvable : détection des modèles disponibles (une fois par exécution, sans quota de génération),
+ * choix automatique selon la liste de préférence du rôle, puis nouvel essai avec ce modèle.
  */
 function appelerGemini_(o) {
     const r = reglages_();
-    const modele = o.modele;
+    let modele = _jtModelesRemplaces[o.modele] || o.modele;
     const cle = cleGemini_();
     if (!cle) throw erreurIA_("CLE_ABSENTE", "Aucune clé Gemini enregistrée. Ajoute-la dans Réglages.");
 
@@ -234,11 +255,40 @@ function appelerGemini_(o) {
                 continue;
             }
         }
+        if (res.code === "MODELE_INTROUVABLE") {
+            const reparation = reparerModele_(cle, o.role, modele);
+            if (reparation.modele) {
+                _jtModelesRemplaces[o.modele] = reparation.modele;
+                _jtModelesRemplaces[modele] = reparation.modele;
+                modele = reparation.modele;
+                tentative = 0;
+                reflexion = false;
+                continue;
+            }
+            res.message = messageErreurIA_("MODELE_INTROUVABLE", modele, reparation.suggestions);
+        }
         if (["MODELE_INTROUVABLE", "CLE_INVALIDE", "CLE_REFUSEE"].indexOf(res.code) !== -1) {
             memoriserErreurIA_(res.code, res.message);
         }
         throw erreurIA_(res.code, res.message);
     }
+}
+
+/**
+ * Après un « modèle introuvable » : détecte les modèles disponibles (une seule fois par exécution)
+ * et renvoie {modele} à utiliser pour ce rôle (différent de celui qui a échoué), ou {modele: null, suggestions}.
+ */
+function reparerModele_(cle, role, modeleEnEchec) {
+    if (_jtDetectionModelesFaite) {
+        const m = modelesMemorises_();
+        return {modele: null, suggestions: m ? suggestionsModeles_(m.liste, role, modeleEnEchec) : []};
+    }
+    _jtDetectionModelesFaite = true;
+    const conf = configurerModelesAuto_(cle, `modèle introuvable : ${modeleEnEchec}`);
+    if (!conf.ok) return {modele: null, suggestions: []};
+    const nouveau = role ? conf[role] : null;
+    if (nouveau && nouveau !== modeleEnEchec) return {modele: nouveau};
+    return {modele: null, suggestions: suggestionsModeles_(conf.disponibles, role, modeleEnEchec)};
 }
 
 if (typeof module !== "undefined") {

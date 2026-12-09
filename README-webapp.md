@@ -83,12 +83,14 @@ Autres cas :
 
 ## 5. IA : modèles, quotas, mode test
 
-- **Modèles** : `MODELE_SUIVI` (défaut `gemini-2.5-flash-lite`) et `MODELE_SOURCING` (défaut `gemini-2.5-flash`) dans `Reglages`, modifiables sans toucher au code. Si Google répond « modèle introuvable », l'analyse IA s'arrête proprement, le message « Le modèle d'IA « … » n'existe pas ou n'est plus disponible. Choisis un autre modèle dans Réglages > Avancé » est écrit dans `logs` et exposé à l'app (`apiEtat().data.ia.erreur`) jusqu'au prochain appel réussi. Les mails concernés sont repris au passage suivant.
+- **Modèles** : `MODELE_SUIVI` (défaut `gemini-3.5-flash-lite`) et `MODELE_SOURCING` (défaut `gemini-3.8-flash`) dans `Reglages`. Les modèles 2.5 étant réservés aux comptes qui les utilisaient déjà, ils ne sont jamais choisis automatiquement (migration v2 : un réglage en 2.5 passe aux nouveaux défauts).
+- **Détection automatique** : à l'enregistrement de la clé et au premier « modèle introuvable », l'app appelle `GET v1beta/models` (aucun quota de génération), garde les modèles qui supportent `generateContent` et choisit le premier disponible dans `JT_PREFERENCES_MODELES` (`src/ia/modeles.js`) : suivi = 3.5-flash-lite > 3.8-flash > 3.1-flash-lite (dernier recours uniquement), offres = 3.8-flash > 3.5-flash-lite. Le choix est écrit dans `logs` (fonction `modelesIA`) et l'appel est relancé avec le nouveau modèle. Si aucun modèle de la liste n'est disponible, le message liste les modèles réellement disponibles (jamais celui qui vient d'échouer) et l'erreur est exposée à l'app (`apiEtat().data.ia.erreur`).
+- **Menu Réglages > Avancé** : `apiReglages().data.modeles` fournit les menus déroulants (modèles réellement disponibles, recommandé en tête ; 3.1-flash-lite et 2.5 en fin de liste) ; `apiRafraichirModeles(auto)` relit la liste. Un modèle absent de la liste est refusé à l'enregistrement.
 - **Quota quotidien** : `APPELS_IA_MAX_JOUR` (défaut 40) par utilisateur. Au-delà, seul le tri sans IA tourne ; les mails qui avaient besoin de l'IA attendent le lendemain (`REPRISE_SUIVI`) et l'app affiche « Analyse IA en pause jusqu'à demain ».
 - **Cadence** : `RPM_MAX` (défaut 8) → au moins 8 s entre deux appels. En cas de 429 / 503 : nouvel essai après 20 s puis 40 s, si le budget de 4 min 30 le permet.
 - **Lots** : 5 à 8 mails par appel pour le Suivi (un lot de moins de 4 mails attend le passage suivant si tous ont moins de `LOT_ATTENTE_MAX_H` heures — 12 par défaut —, sauf indice d'entretien ou d'offre, ou scan manuel) ; 15 blocs d'offres maximum par appel.
 - **Aucune URL ne passe par l'IA** : les liens sont remplacés par `[L1]`, `[L2]`… et le code retrouve l'URL ; pour les offres, le lien vient toujours du bloc.
-- **Tests depuis l'éditeur** : `test_phase3_etat`, `test_phase3_gemini` (1 appel sur 3 mails fictifs), `test_phase3_modeleIntrouvable`, `test_phase3_suivi`, `test_phase3_offres`.
+- **Tests depuis l'éditeur** : `test_phase3_modeles`, `test_phase3_etat`, `test_phase3_gemini` (1 appel sur 3 mails fictifs), `test_phase3_modeleIntrouvable`, `test_phase3_suivi`, `test_phase3_offres`.
 
 ## 6. API de l'app (`google.script.run`)
 

@@ -210,6 +210,8 @@ function apiReglages() {
             automatisationActive: automatisationActive_(),
             urlFichier: sheetUtilisateur_().getUrl(),
             ia: etatIA_(),
+            // Menus déroulants de Réglages > Avancé : modèles réellement disponibles avec la clé (recommandé en tête).
+            modeles: menusModeles_(),
             rodage: etatRodage_(),
             lienDebug: debugActif_() ? ScriptApp.getService().getUrl() + "?page=debug" : ""
         };
@@ -224,6 +226,12 @@ function apiEnregistrerReglages(obj) {
     return api_("apiEnregistrerReglages", () => {
         const avant = reglages_();
         const maj = validerReglagesSaisis_(obj);
+        const connus = modelesMemorises_();
+        ["MODELE_SUIVI", "MODELE_SOURCING"].forEach(role => {
+            if (maj[role] && connus && Array.isArray(connus.liste) && connus.liste.indexOf(maj[role]) === -1) {
+                throw erreurUtilisateur_(`Le modèle « ${maj[role]} » n'est pas disponible avec ta clé. Choisis-en un dans la liste.`);
+            }
+        });
         setReglages_(maj);
         const effets = [];
         if (maj.SCAN_PAR_JOUR !== undefined && maj.SCAN_PAR_JOUR !== avant.SCAN_PAR_JOUR && automatisationActive_()) {
@@ -235,6 +243,21 @@ function apiEnregistrerReglages(obj) {
             effets.push("modèle IA changé");
         }
         return {reglages: reglages_(), effets: effets};
+    });
+}
+
+/**
+ * Relit la liste des modèles disponibles avec la clé (aucun quota de génération) et renvoie les menus.
+ * auto = true : choisit aussi automatiquement les modèles selon la liste de préférence.
+ */
+function apiRafraichirModeles(auto) {
+    return api_("apiRafraichirModeles", () => {
+        const cle = cleGemini_();
+        if (!cle) throw erreurUtilisateur_("Enregistre d'abord ta clé Gemini.", "PREREQUIS_MANQUANTS");
+        const liste = auto ? configurerModelesAuto_(cle, "choix automatique demandé") : listerModelesGemini_(cle);
+        if (!liste.ok) throw erreurUtilisateur_(liste.message, liste.code);
+        const r = reglages_();
+        return {menus: menusModeles_(), MODELE_SUIVI: r.MODELE_SUIVI, MODELE_SOURCING: r.MODELE_SOURCING};
     });
 }
 

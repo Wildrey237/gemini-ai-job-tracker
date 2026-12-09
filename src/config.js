@@ -30,8 +30,9 @@ const JT_REGLAGES_DEFAUT = {
     SOURCES_NEWSLETTERS: ["liste", []],
     DOMAINES_IGNORES: ["liste", []],
     ARCHIVER_NEWSLETTERS: ["bool", false],
-    MODELE_SUIVI: ["texte", "gemini-2.5-flash-lite"],
-    MODELE_SOURCING: ["texte", "gemini-2.5-flash"],
+    // Défauts = premier choix de JT_PREFERENCES_MODELES (ia/modeles.js). Jamais un modèle 2.5 ni 3.1-flash-lite.
+    MODELE_SUIVI: ["texte", "gemini-3.5-flash-lite"],
+    MODELE_SOURCING: ["texte", "gemini-3.8-flash"],
     RPM_MAX: ["entier", 8],
     APPELS_IA_MAX_JOUR: ["entier", 40],
     DRY_RUN: ["bool", false],
@@ -162,42 +163,21 @@ function aCleGemini_() {
 }
 
 /**
- * Vérifie une clé Gemini SANS consommer de quota de génération :
- * on interroge la fiche du modèle (GET models/{modele}).
- * Renvoie {ok, code, message} avec un message compréhensible pour l'utilisatrice.
+ * Vérifie une clé Gemini SANS consommer de quota de génération : GET v1beta/models (liste des modèles).
+ * Renvoie {ok, code, message, modeles} avec un message compréhensible pour l'utilisatrice.
  */
-function testerCleGemini_(cle, modele) {
-    const nomModele = modele || JT_REGLAGES_DEFAUT.MODELE_SUIVI[1];
+function testerCleGemini_(cle) {
     if (!cle || !/^[A-Za-z0-9_\-]{20,}$/.test(cle.trim())) {
         return {ok: false, code: "FORMAT", message: "Cette clé ne ressemble pas à une clé Google AI Studio. Copie-la à nouveau."};
     }
-    let rep;
-    try {
-        rep = UrlFetchApp.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(nomModele)}`, {
-            method: "get",
-            headers: {"x-goog-api-key": cle.trim()},
-            muteHttpExceptions: true
-        });
-    } catch (e) {
-        return {ok: false, code: "RESEAU", message: "Impossible de joindre Google pour vérifier la clé. Réessaie dans un instant."};
-    }
-    const code = rep.getResponseCode();
-    if (code === 200) return {ok: true, code: "OK", message: "Clé valide."};
-    const texte = rep.getContentText() || "";
-    if (code === 404) {
-        return {ok: false, code: "MODELE_INTROUVABLE", message: `Le modèle d'IA « ${nomModele} » n'existe pas ou n'est plus disponible. Change-le dans Réglages > Avancé.`};
-    }
-    if (code === 400 && /API_KEY_INVALID|API key not valid/i.test(texte)) {
-        return {ok: false, code: "CLE_INVALIDE", message: "Google indique que cette clé n'est pas valide. Vérifie que tu l'as copiée en entier."};
-    }
-    if (code === 403) {
-        return {ok: false, code: "CLE_REFUSEE", message: "Cette clé est refusée (désactivée ou sans accès à Gemini). Crée une nouvelle clé dans Google AI Studio."};
-    }
-    if (code === 429) {
-        // La clé est reconnue, seul le quota est atteint : on l'accepte.
-        return {ok: true, code: "QUOTA", message: "Clé valide (quota momentanément atteint)."};
-    }
-    return {ok: false, code: "HTTP_" + code, message: "La vérification de la clé a échoué. Réessaie plus tard."};
+    const liste = listerModelesGemini_(cle.trim());
+    if (liste.ok) return {ok: true, code: "OK", message: "Clé valide.", modeles: liste.modeles};
+    if (liste.code === "RESEAU") return {ok: false, code: "RESEAU", message: "Impossible de joindre Google pour vérifier la clé. Réessaie dans un instant."};
+    if (liste.code === "CLE_INVALIDE") return {ok: false, code: "CLE_INVALIDE", message: "Google indique que cette clé n'est pas valide. Vérifie que tu l'as copiée en entier."};
+    if (liste.code === "CLE_REFUSEE") return {ok: false, code: "CLE_REFUSEE", message: "Cette clé est refusée (désactivée ou sans accès à Gemini). Crée une nouvelle clé dans Google AI Studio."};
+    // La clé est reconnue, seul le quota est atteint : on l'accepte.
+    if (liste.code === "QUOTA") return {ok: true, code: "QUOTA", message: "Clé valide (quota momentanément atteint).", modeles: null};
+    return {ok: false, code: liste.code, message: "La vérification de la clé a échoué. Réessaie plus tard."};
 }
 
 /**
@@ -281,7 +261,7 @@ function validerReglagesSaisis_(obj) {
             if (regle.max && v.length > regle.max) throw err(`${regle.max} caractères maximum.`);
             if (regle.valeurs && regle.valeurs.indexOf(v) === -1) throw err(`valeur inconnue « ${v} ».`);
             if (regle.email && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw err("adresse e-mail invalide.");
-            if (regle.modele && !/^[a-z0-9][a-z0-9.\-]{2,60}$/i.test(v)) throw err("nom de modèle invalide (ex. gemini-2.5-flash-lite).");
+            if (regle.modele && !/^[a-z0-9][a-z0-9.\-]{2,60}$/i.test(v)) throw err("nom de modèle invalide (ex. gemini-3.5-flash-lite).");
         }
         res[cle] = v;
     });
@@ -368,15 +348,19 @@ function debugActif_() {
 
 /** Teste puis enregistre la clé dans les UserProperties. Ne renvoie jamais la clé. */
 function enregistrerCleGemini_(cle) {
-    let modele = JT_REGLAGES_DEFAUT.MODELE_SUIVI[1];
-    try {
-        modele = reglage_("MODELE_SUIVI");
-    } catch (e) {
-        // Espace pas encore créé : modèle par défaut.
-    }
-    const test = testerCleGemini_(cle, modele);
-    // Un 404 sur le modèle signifie que la clé a été acceptée : on l'enregistre et on garde l'avertissement.
-    if (!test.ok && test.code !== "MODELE_INTROUVABLE") return test;
+    const test = testerCleGemini_(cle);
+    if (!test.ok) return test;
     setPropUtilisateur_("GEMINI_KEY", cle.trim());
-    return {ok: true, code: test.code, message: test.message};
+    memoriserErreurIA_(null);
+    const res = {ok: true, code: test.code, message: test.message};
+    // Choix automatique des modèles d'après ceux que la clé peut réellement utiliser (si l'espace existe déjà).
+    if (test.modeles && propUtilisateur_("SHEET_ID")) {
+        const conf = configurerModelesAuto_(cle.trim(), "clé enregistrée", test.modeles);
+        res.modeles = {MODELE_SUIVI: conf.MODELE_SUIVI, MODELE_SOURCING: conf.MODELE_SOURCING};
+        if (!conf.MODELE_SUIVI || !conf.MODELE_SOURCING) {
+            res.avertissement = "Ta clé est enregistrée, mais aucun des modèles d'IA prévus n'est disponible avec elle. " +
+                "Choisis un modèle dans Réglages > Avancé.";
+        }
+    }
+    return res;
 }

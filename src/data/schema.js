@@ -10,7 +10,7 @@
  */
 
 /** Version du schéma. À incrémenter à chaque migration (voir setup.js). */
-const JT_SCHEMA_VERSION = 1;
+const JT_SCHEMA_VERSION = 2;
 
 const JT_ENUMS = {
     TYPE_CONTRAT: ["STAGE", "ALTERNANCE", "CDI", "CDD", "JOB", "AUTRE"],

@@ -340,6 +340,7 @@ function pipelineOffres_(options) {
             stats.appelsIA++;
             data = appelerGemini_({
                 modele: r.MODELE_SOURCING,
+                role: "MODELE_SOURCING",
                 systemInstruction: promptOffres_(crit),
                 contenu: contenuOffres_(lot.map(e => ({idIA: e.idIA, texte: e.bloc.texte}))),
                 schema: JT_SCHEMA_OFFRES,

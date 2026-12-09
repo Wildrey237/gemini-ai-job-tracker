@@ -170,7 +170,27 @@ function completerReglagesParDefaut_() {
  * Migrations indexées par version cible. Chacune doit être idempotente.
  * Exemple futur : 2: function (ss) { ... }
  */
-const JT_MIGRATIONS = {};
+const JT_MIGRATIONS = {
+    2: migrerModelesV2_
+};
+
+/**
+ * v2 — Les modèles 2.5 sont réservés aux comptes qui les utilisaient déjà : un utilisateur réglé sur un modèle 2.5
+ * passe aux nouveaux défauts (gemini-3.5-flash-lite / gemini-3.8-flash). Les autres choix sont conservés.
+ * La disponibilité réelle est vérifiée au premier appel (détection automatique si « modèle introuvable »).
+ */
+function migrerModelesV2_() {
+    const brut = reglagesBruts_();
+    const maj = {};
+    ["MODELE_SUIVI", "MODELE_SOURCING"].forEach(role => {
+        const actuel = String(brut[role] || "");
+        if (!actuel || /^gemini-2\./.test(actuel)) maj[role] = JT_REGLAGES_DEFAUT[role][1];
+    });
+    if (Object.keys(maj).length) {
+        setReglages_(maj);
+        writeLog_("migration", "Modèles IA mis à jour : " + Object.keys(maj).map(k => `${k} = ${maj[k]}`).join(", ") + ".", "Non", "");
+    }
+}
 
 /** Applique les migrations manquantes au Sheet de l'utilisateur courant. Peu coûteux si à jour. */
 function migrerSiBesoin_() {

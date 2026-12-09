@@ -541,8 +541,13 @@ test("requête : systemInstruction, schéma JSON, temperature 0, pas de réflexi
     assert.strictEqual(req.generationConfig.responseMimeType, "application/json");
     assert.strictEqual(req.generationConfig.maxOutputTokens, 500);
     assert.strictEqual(req.generationConfig.thinkingConfig.thinkingBudget, 0);
-    const autre = g("requeteGemini_")({modele: "gemini-3-pro", systemInstruction: "S", contenu: "C", schema: {}, maxTokens: 500});
-    assert.ok(!autre.generationConfig.thinkingConfig && autre.generationConfig.maxOutputTokens > 500);
+    const g3 = g("requeteGemini_")({modele: "gemini-3.8-flash", systemInstruction: "S", contenu: "C", schema: {}, maxTokens: 500});
+    assert.strictEqual(g3.generationConfig.thinkingConfig.thinkingLevel, "low", "3.x : réflexion réduite");
+    assert.ok(g3.generationConfig.maxOutputTokens > 500, "marge pour la réflexion");
+    const g3defaut = g("requeteGemini_")({modele: "gemini-3.8-flash", systemInstruction: "S", contenu: "C", schema: {}, maxTokens: 500, reflexion: true});
+    assert.ok(!g3defaut.generationConfig.thinkingConfig, "si le modèle refuse le réglage : configuration par défaut");
+    const autre = g("requeteGemini_")({modele: "gemini-exp-1206", systemInstruction: "S", contenu: "C", schema: {}, maxTokens: 500});
+    assert.ok(!autre.generationConfig.thinkingConfig);
 });
 test("réponse : JSON lu, parties « thought » ignorées, blocs ``` tolérés", () => {
     const a = g("analyserReponseGemini_");
@@ -557,6 +562,7 @@ test("réponse : erreurs claires (modèle introuvable, clé, quota, réponse tro
     const r404 = a(404, "{}", "gemini-x");
     assert.strictEqual(r404.code, "MODELE_INTROUVABLE");
     assert.ok(/gemini-x/.test(r404.message) && /Réglages > Avancé/.test(r404.message), r404.message);
+    assert.ok(!/gemini-2\.5/.test(r404.message), "plus aucune suggestion codée en dur");
     assert.ok(!r404.reessayer);
     assert.strictEqual(a(400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}', "m").code, "CLE_INVALIDE");
     assert.strictEqual(a(403, "{}", "m").code, "CLE_REFUSEE");
@@ -587,6 +593,119 @@ test("prompt Offres : critères injectés, vocabulaire généraliste (pas de « 
     const p = g("promptOffres_")({typesContrat: ["STAGE"], domaines: ["marketing", "communication"], villes: []});
     assert.ok(/STAGE/.test(p) && /marketing, communication/.test(p) && /Villes : non précisé/.test(p));
     assert.ok(!/stack|techno/i.test(p));
+});
+
+section("ia/modeles.js (détection des modèles)");
+const LISTE_MODELES = {models: [
+    {name: "models/gemini-2.5-flash-lite", supportedGenerationMethods: ["generateContent"]},
+    {name: "models/gemini-3.1-flash-lite", supportedGenerationMethods: ["generateContent", "countTokens"]},
+    {name: "models/gemini-3.8-flash", supportedGenerationMethods: ["generateContent"]},
+    {name: "models/gemini-3.8-pro", supportedGenerationMethods: ["generateContent"]},
+    {name: "models/gemini-3.8-flash-tts", supportedGenerationMethods: ["generateContent"]},
+    {name: "models/text-embedding-005", supportedGenerationMethods: ["embedContent"]},
+    {name: "models/gemma-4-27b", supportedGenerationMethods: ["generateContent"]}
+]};
+test("liste : seuls les modèles Gemini texte qui supportent generateContent", () => {
+    assert.deepStrictEqual(Array.from(g("modelesDepuisListe_")(LISTE_MODELES)),
+        ["gemini-2.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.8-pro"]);
+});
+test("choix : premier disponible de la liste de préférence, 2.5 jamais choisi ni conservé", () => {
+    const c = g("choisirModele_");
+    const dispo = ["gemini-2.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.8-pro"];
+    assert.strictEqual(c(dispo, "MODELE_SUIVI", "gemini-2.5-flash-lite").modele, "gemini-3.8-flash", "3.5 absent -> 3.8-flash");
+    assert.strictEqual(c(dispo, "MODELE_SOURCING", "gemini-2.5-flash").modele, "gemini-3.8-flash");
+    assert.strictEqual(c(["gemini-3.5-flash-lite", "gemini-3.8-flash"], "MODELE_SUIVI", "gemini-3.1-flash-lite").modele, "gemini-3.5-flash-lite",
+        "un dernier recours remonte dès qu'un meilleur modèle est disponible");
+    assert.strictEqual(c(["gemini-3.1-flash-lite"], "MODELE_SUIVI", null).modele, "gemini-3.1-flash-lite", "dernier recours");
+    assert.strictEqual(c(["gemini-3.1-flash-lite"], "MODELE_SOURCING", null).modele, null, "pas de 3.1-flash-lite pour les offres");
+    const garde = c(dispo, "MODELE_SUIVI", "gemini-3.8-pro");
+    assert.deepStrictEqual([garde.modele, garde.raison], ["gemini-3.8-pro", "conserve"], "choix de l'utilisatrice conservé s'il est disponible");
+    assert.strictEqual(c(["gemini-2.5-flash-lite"], "MODELE_SUIVI", "gemini-2.5-flash-lite").modele, null);
+});
+test("menu : recommandé en tête, 3.1-flash-lite et 2.5 en fin de liste ; suggestions sans le modèle en échec", () => {
+    const m = g("menuModeles_")(["gemini-2.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-pro", "gemini-3.8-flash", "gemini-3.5-flash-lite"], "MODELE_SUIVI");
+    assert.deepStrictEqual(m.map(x => x.id), ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.8-pro", "gemini-2.5-flash-lite", "gemini-3.1-flash-lite"]);
+    assert.ok(m[0].recommande && !m[1].recommande);
+    const s = Array.from(g("suggestionsModeles_")(["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"], "MODELE_SUIVI", "gemini-3.5-flash-lite"));
+    assert.deepStrictEqual(s, ["gemini-3.8-flash"]);
+    const msg = g("messageErreurIA_")("MODELE_INTROUVABLE", "gemini-3.5-flash-lite", ["gemini-3.5-flash-lite", "gemini-3.8-flash"]);
+    assert.ok(/Modèles disponibles : gemini-3\.8-flash\./.test(msg) && msg.split("gemini-3.5-flash-lite").length === 2, msg);
+});
+test("défauts : premier choix de chaque liste, jamais 2.5 ni 3.1-flash-lite", () => {
+    const d = g("JT_REGLAGES_DEFAUT");
+    const p = g("JT_PREFERENCES_MODELES");
+    assert.strictEqual(d.MODELE_SUIVI[1], p.MODELE_SUIVI[0]);
+    assert.strictEqual(d.MODELE_SOURCING[1], p.MODELE_SOURCING[0]);
+    [d.MODELE_SUIVI[1], d.MODELE_SOURCING[1]].forEach(m => assert.ok(!/^gemini-2\.|3\.1-flash-lite/.test(m), m));
+});
+test("appel : modèle introuvable -> détection, choix journalisé, nouvel essai avec le modèle choisi, réglage mis à jour", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    S.liste = LISTE_MODELES;
+    vm.runInContext(`
+        var regl = {APPELS_IA_MAX_JOUR: 40, RPM_MAX: 60, MODELE_SUIVI: "gemini-2.5-flash-lite", MODELE_SOURCING: "gemini-2.5-flash"};
+        var props = {}; var logs = []; var urls = [];
+        reglages_ = () => regl;
+        setReglages_ = m => Object.keys(m).forEach(k => { regl[k] = m[k]; });
+        cleGemini_ = () => "cle-test";
+        propUtilisateur_ = k => props[k] || "";
+        setPropUtilisateur_ = (k, v) => { props[k] = v; };
+        appelsIAAujourdhui_ = () => 0; incrementerCompteurIA_ = () => 1;
+        writeLog_ = (f, m, e) => logs.push([f, m, e]);
+        Utilities = {sleep() {}};
+        const rep = (code, corps) => ({getResponseCode: () => code, getContentText: () => JSON.stringify(corps)});
+        UrlFetchApp = {fetch: (url, opt) => {
+            urls.push(url);
+            if (url.indexOf("?pageSize") !== -1) return rep(200, liste);
+            if (url.indexOf("gemini-2.5-flash-lite:generateContent") !== -1) return rep(404, {error: {message: "not found"}});
+            return rep(200, {candidates: [{content: {parts: [{text: '{"resultats":[]}'}]}}]});
+        }};
+    `, S);
+    const data = vm.runInContext(`appelerGemini_({modele: "gemini-2.5-flash-lite", role: "MODELE_SUIVI", systemInstruction: "S", contenu: "C", schema: {}, maxTokens: 50})`, S);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(data)), {resultats: []});
+    const urls = vm.runInContext("urls", S);
+    assert.ok(/gemini-3\.8-flash:generateContent/.test(urls[urls.length - 1]), urls.join("\n"));
+    assert.strictEqual(vm.runInContext("regl.MODELE_SUIVI", S), "gemini-3.8-flash");
+    assert.strictEqual(vm.runInContext("regl.MODELE_SOURCING", S), "gemini-3.8-flash");
+    const log = vm.runInContext("logs", S).find(l => l[0] === "modelesIA");
+    assert.ok(log && /MODELE_SUIVI = gemini-3\.8-flash \(remplace gemini-2\.5-flash-lite\)/.test(log[1]) && log[2] === "Non", JSON.stringify(log));
+    // Un 2e appel avec l'ancien nom (lot suivant du même pipeline) part directement sur le nouveau modèle
+    vm.runInContext(`urls.length = 0; appelerGemini_({modele: "gemini-2.5-flash-lite", role: "MODELE_SUIVI", systemInstruction: "S", contenu: "C", schema: {}, maxTokens: 50})`, S);
+    assert.strictEqual(vm.runInContext("urls.length", S), 1);
+});
+test("appel : aucun modèle acceptable -> MODELE_INTROUVABLE avec la vraie liste, sans le modèle en échec", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`
+        var regl = {APPELS_IA_MAX_JOUR: 40, RPM_MAX: 60, MODELE_SUIVI: "gemini-3.5-flash-lite", MODELE_SOURCING: "gemini-3.8-flash"};
+        var props = {}; var logs = [];
+        reglages_ = () => regl; setReglages_ = m => Object.assign(regl, m); cleGemini_ = () => "k";
+        propUtilisateur_ = k => props[k] || ""; setPropUtilisateur_ = (k, v) => { props[k] = v; };
+        appelsIAAujourdhui_ = () => 0; incrementerCompteurIA_ = () => 1; writeLog_ = (f, m, e) => logs.push([f, m, e]);
+        Utilities = {sleep() {}};
+        const rep = (code, corps) => ({getResponseCode: () => code, getContentText: () => JSON.stringify(corps)});
+        UrlFetchApp = {fetch: url => /pageSize/.test(url)
+            ? rep(200, {models: [{name: "models/gemini-3.8-pro", supportedGenerationMethods: ["generateContent"]}, {name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"]}]})
+            : rep(404, {})};
+    `, S);
+    let err = null;
+    try {
+        vm.runInContext(`appelerGemini_({modele: "gemini-3.5-flash-lite", role: "MODELE_SUIVI", systemInstruction: "S", contenu: "C", schema: {}, maxTokens: 50})`, S);
+    } catch (e) { err = e; }
+    assert.ok(err && err.code === "MODELE_INTROUVABLE");
+    assert.ok(/Modèles disponibles : gemini-3\.8-pro\./.test(err.message), err.message);
+    assert.ok(vm.runInContext("logs", S).some(l => l[0] === "modelesIA" && l[2] === "Oui"), "aucun modèle de la liste : Erreur = Oui");
+    assert.ok(JSON.parse(vm.runInContext("props.IA_ERREUR", S)).code === "MODELE_INTROUVABLE", "erreur exposée à l'app");
+});
+
+test("migration v2 : un réglage 2.5 passe aux nouveaux défauts, un autre choix est conservé", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`var maj = null; reglagesBruts_ = () => ({MODELE_SUIVI: "gemini-2.5-flash-lite", MODELE_SOURCING: "gemini-3.8-pro"});
+        setReglages_ = m => { maj = m; }; writeLog_ = () => {};`, S);
+    vm.runInContext("JT_MIGRATIONS[2]()", S);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(vm.runInContext("maj", S))), {MODELE_SUIVI: "gemini-3.5-flash-lite"});
+    assert.strictEqual(vm.runInContext("JT_SCHEMA_VERSION", S), 2);
 });
 
 /* --------------------------------------------------------------------------

@@ -156,7 +156,8 @@ function apiEnregistrerCleGemini(cle) {
     return api_("apiEnregistrerCleGemini", () => {
         const res = enregistrerCleGemini_(String(cle || ""));
         if (res.ok && propUtilisateur_("SHEET_ID")) avancerOnboarding_("CRITERES");
-        return {ok: res.ok, code: res.code, message: res.message, etape: etapeOnboarding_()};
+        return {ok: res.ok, code: res.code, message: res.message, modeles: res.modeles || null,
+            avertissement: res.avertissement || "", etape: etapeOnboarding_()};
     }, {espace: false});
 }
 

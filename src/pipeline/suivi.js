@@ -255,6 +255,7 @@ function appelerLotSuivi_(lot, modele, budget) {
         res.appels++;
         return appelerGemini_({
             modele: modele,
+            role: "MODELE_SUIVI",
             systemInstruction: JT_PROMPT_SUIVI,
             contenu: contenuSuivi_(mails.map(m => ({idIA: m.idIA, de: m.de, sujet: m.sujet, texte: m.analyse.texte}))),
             schema: JT_SCHEMA_SUIVI,

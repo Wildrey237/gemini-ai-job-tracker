@@ -148,10 +148,11 @@ function test_phase3_gemini() {
     const t0 = Date.now();
     try {
         const data = appelerGemini_({
-            modele: modele, systemInstruction: JT_PROMPT_SUIVI, contenu: contenuSuivi_(mails),
+            modele: modele, role: "MODELE_SUIVI", systemInstruction: JT_PROMPT_SUIVI, contenu: contenuSuivi_(mails),
             schema: JT_SCHEMA_SUIVI, maxTokens: jetonsSuivi_(mails.length), budget: creerBudget_(120000)
         });
-        console.log(`Modèle ${modele} — réponse en ${Math.round((Date.now() - t0) / 100) / 10} s :`);
+        const utilise = reglage_("MODELE_SUIVI");
+        console.log(`Modèle ${utilise}${utilise !== modele ? " (choisi automatiquement : " + modele + " était introuvable)" : ""} — réponse en ${Math.round((Date.now() - t0) / 100) / 10} s :`);
         console.log(JSON.stringify(data, null, 2));
         const cat = {};
         (data.resultats || []).forEach(r => { cat[r.id] = r.categorie; });
@@ -161,6 +162,25 @@ function test_phase3_gemini() {
         console.error(`❌ ${e.code || "ERREUR"} : ${e.message}`);
     }
     console.log("Appels IA aujourd'hui : " + appelsIAAujourdhui_());
+}
+
+/**
+ * Modèles réellement disponibles avec ta clé (aucun quota de génération), choix automatique selon les préférences,
+ * et contenu des menus déroulants de Réglages > Avancé.
+ */
+function test_phase3_modeles() {
+    verifierAcces_();
+    const avant = reglages_();
+    const conf = configurerModelesAuto_(cleGemini_(), "test_phase3_modeles");
+    if (!conf.ok) return console.error(`❌ ${conf.code} : ${conf.message}`);
+    console.log("Modèles disponibles (generateContent) : " + conf.disponibles.join(", "));
+    ["MODELE_SUIVI", "MODELE_SOURCING"].forEach(role => {
+        console.log(`${role} : ${avant[role]} -> ${conf[role] || "AUCUN"}   (préférences : ${JT_PREFERENCES_MODELES[role].join(" > ")})`);
+    });
+    const menus = menusModeles_();
+    console.log("Menu suivi : " + menus.MODELE_SUIVI.map(m => m.id + (m.recommande ? " ★" : "")).join(", "));
+    console.log("Menu offres : " + menus.MODELE_SOURCING.map(m => m.id + (m.recommande ? " ★" : "")).join(", "));
+    console.log(conf.MODELE_SUIVI && conf.MODELE_SOURCING ? "✅ OK" : "❌ Aucun modèle de la liste de préférence pour au moins un rôle : voir la liste ci-dessus.");
 }
 
 /** Vérifie le message « modèle introuvable » (1 appel refusé par Google), puis efface l'erreur mémorisée. */
@@ -173,7 +193,8 @@ function test_phase3_modeleIntrouvable() {
     } catch (e) {
         console.log(`Code : ${e.code}\nMessage affiché : ${e.message}`);
         console.log("Erreur vue par l'app (apiEtat) : " + JSON.stringify(etatIA_().erreur));
-        console.log(e.code === "MODELE_INTROUVABLE" ? "✅ OK" : "❌ Code inattendu");
+        const ok = e.code === "MODELE_INTROUVABLE" && e.message.indexOf("Modèles disponibles : gemini-modele-qui-n-existe-pas") === -1;
+        console.log(ok ? "✅ OK (le modèle en échec n'est pas suggéré)" : "❌ Code ou message inattendu");
     }
     memoriserErreurIA_(null);
     console.log("Erreur mémorisée effacée.");
