@@ -60,6 +60,24 @@ function test_phase1_reglages() {
     console.log("Valeurs remises comme avant.");
 }
 
+/**
+ * Reprend la clé Gemini de l'onglet « config » de l'ancien Sheet (JT_TEST_URL_ANCIEN_SHEET, ligne 8).
+ * La clé est testée puis stockée dans TES UserProperties ; elle n'est jamais affichée.
+ * Affiche aussi les critères importés, pour vérification.
+ */
+function test_phase1_reprendreCle() {
+    if (!JT_TEST_URL_ANCIEN_SHEET) return console.error("Renseigne JT_TEST_URL_ANCIEN_SHEET en haut de testsManuels.js.");
+    const r = apiReprendreCleImport(JT_TEST_URL_ANCIEN_SHEET);
+    console.log(JSON.stringify(r, null, 2));
+    if (!r.ok || !r.data.ok) return console.error("❌ Clé non reprise : voir le message ci-dessus.");
+    console.log("✅ Clé enregistrée (" + r.data.code + "). Étape d'onboarding : " + r.data.etape);
+    const c = reglages_();
+    console.log("Critères importés :\n  TYPES_CONTRAT = " + JSON.stringify(c.TYPES_CONTRAT) +
+        "\n  DOMAINES = " + JSON.stringify(c.DOMAINES) + "\n  VILLES = " + JSON.stringify(c.VILLES) +
+        "\n  SOURCES_NEWSLETTERS = " + JSON.stringify(c.SOURCES_NEWSLETTERS) +
+        "\n  DRY_RUN = " + c.DRY_RUN + " | RODAGE_DEBUT = " + c.RODAGE_DEBUT);
+}
+
 /** Vérifie que la clé Gemini n'apparaît dans aucun onglet du Sheet de l'utilisateur. */
 function test_phase1_cleAbsenteDuSheet() {
     verifierAcces_();
