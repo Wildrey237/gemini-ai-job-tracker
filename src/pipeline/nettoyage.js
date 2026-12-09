@@ -149,6 +149,8 @@ function tronquer_(t, max) {
 function nettoyerCorps_(plain, html, max) {
     let t = plain || "";
     if (t.trim().length < 100 && html) t = htmlVersTexte_(html);
+    // Certains outils (SmartRecruiters, Sia…) laissent des entités HTML dans le texte brut (« au&nbsp;regret »).
+    else if (/&(?:[a-z]+|#\d+|#x[0-9a-f]+);/i.test(t)) t = decoderEntites_(t);
     t = compacter_(t);
     t = couperCitations_(t);
     t = couperSignature_(t);

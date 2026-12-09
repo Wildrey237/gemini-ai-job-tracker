@@ -253,12 +253,19 @@ function appelerLotSuivi_(lot, modele, budget) {
     };
     const envoyer = mails => {
         res.appels++;
+        const p = promptSuivi_(reglage_("PROMPT_VERSION"), reglage_("PRENOM"));
+        // « 2026-12-09 (mercredi) » : permet à l'IA de compléter l'année d'une date d'entretien.
+        const jour = d => {
+            if (!estDate_(d)) return null;
+            const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().substring(0, 10);
+            return iso + " (" + d.toLocaleDateString("fr-FR", {weekday: "long"}) + ")";
+        };
         return appelerGemini_({
             modele: modele,
             role: "MODELE_SUIVI",
-            systemInstruction: JT_PROMPT_SUIVI,
-            contenu: contenuSuivi_(mails.map(m => ({idIA: m.idIA, de: m.de, sujet: m.sujet, texte: m.analyse.texte}))),
-            schema: JT_SCHEMA_SUIVI,
+            systemInstruction: p.instruction,
+            contenu: contenuSuivi_(mails.map(m => ({idIA: m.idIA, de: m.de, sujet: m.sujet, texte: m.analyse.texte, recuLe: jour(m.date)}))),
+            schema: p.schema,
             maxTokens: jetonsSuivi_(mails.length),
             budget: budget
         });

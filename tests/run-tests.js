@@ -1236,16 +1236,18 @@ function iaSuiviDepuisFixtures(oublier) {
 
 const maintenantSim = new Date();
 const parThreadFixtures = {};
-fixtures.forEach((fx, i) => { parThreadFixtures["t" + i] = [msg("id" + i, fx, new Date(maintenantSim.getTime() - (i + 1) * 3600e3))]; });
+// Les mails réels (reels.json) testent l'entonnoir ; la simulation garde le jeu synthétique (< plafond Gmail de 40).
+const fixturesSim = fixtures.filter(f => f.fichier !== "reels.json");
+fixturesSim.forEach((fx, i) => { parThreadFixtures["t" + i] = [msg("id" + i, fx, new Date(maintenantSim.getTime() - (i + 1) * 3600e3))]; });
 
 test("Suivi : tous les mails pertinents deviennent des propositions, lots ≥ 4, JT/vu partout, curseur avancé", () => {
     const S = contexteSimule({parThread: parThreadFixtures, ia: iaSuiviDepuisFixtures()});
     const stats = vm.runInContext("pipelineSuivi_({})", S);
     const e = S.etat;
-    const pertinents = fixtures.filter(f => f.attendu.categorie !== "NON_PERTINENT").length;
-    assert.strictEqual(stats.vus, fixtures.length, JSON.stringify(stats));
+    const pertinents = fixturesSim.filter(f => f.attendu.categorie !== "NON_PERTINENT").length;
+    assert.strictEqual(stats.vus, fixturesSim.length, JSON.stringify(stats));
     assert.strictEqual(e.propositions.length, pertinents, JSON.stringify(stats) + "\n" + e.logs.map(l => l.join(" | ")).join("\n"));
-    assert.strictEqual(new Set(e.labels["JT/vu"]).size, fixtures.length, "chaque mail examiné reçoit JT/vu");
+    assert.strictEqual(new Set(e.labels["JT/vu"]).size, fixturesSim.length, "chaque mail examiné reçoit JT/vu");
     assert.ok(e.appelsIA.length >= 1);
     // Les lots ne mélangent rien d'autre que des mails N4
     e.appelsIA.forEach(a => assert.ok((a.contenu.match(/<mail id=/g) || []).length >= 1));
@@ -1265,7 +1267,7 @@ test("Suivi : quota du jour atteint -> N0-N3 seulement, mails « IA » en repris
     assert.strictEqual(stats.arretIA, "QUOTA_JOUR");
     const reprise = JSON.parse(e.props.REPRISE_SUIVI || "[]");
     assert.strictEqual(reprise.length, stats.N4, JSON.stringify(stats));
-    assert.strictEqual(new Set(e.labels["JT/vu"]).size, fixtures.length - stats.N4 - stats.versOffres);
+    assert.strictEqual(new Set(e.labels["JT/vu"]).size, fixturesSim.length - stats.N4 - stats.versOffres);
     assert.ok(e.logs.some(l => /pause jusqu'à demain/.test(l[3])), "message clair dans les logs");
 });
 
@@ -1302,7 +1304,7 @@ test("Suivi en DRY_RUN : aucune proposition enregistrée, aucun label, curseur i
 test("Suivi : un seul petit lot récent attend le passage suivant (sauf scan manuel ou mail ancien)", () => {
     const deux = (ageH) => {
         const p = {};
-        ["ac-01", "ac-02"].forEach((id, i) => {
+        ["amb-01", "amb-02"].forEach((id, i) => {
             const fx = fixtures.find(f => f.id.indexOf(id) === 0);
             p["p" + i] = [msg("q" + i, fx, new Date(Date.now() - ageH * 3600e3))];
         });
@@ -1323,7 +1325,7 @@ test("Suivi : un seul petit lot récent attend le passage suivant (sauf scan man
 });
 
 test("Fin de rodage : résultat IA mémorisé dans Echantillons réutilisé, seuls les mails jamais vus partent à l'IA", () => {
-    const n4 = fixtures.filter(f => ["ar-05", "ac-01", "ac-02", "en-04"].some(p => f.id.indexOf(p) === 0));
+    const n4 = fixtures.filter(f => ["ar-05", "amb-01", "amb-02", "amb-03"].some(p => f.id.indexOf(p) === 0));
     const parThread = {};
     n4.forEach((fx, i) => { parThread["r" + i] = [msg("rid" + i, fx, new Date(Date.now() - 40 * 3600e3))]; });
     const memo = {
@@ -1657,6 +1659,51 @@ test("[TEST] exclues de l'Accueil (KPI, relances) et des Stats", () => {
     assert.ok(!g("estDonneeTest_")({entreprise: "Testeur [TEST]"}), "seulement en début de nom");
 });
 
+
+section("Prompt Suivi v2 et références d'offre");
+
+test("prompt v2 par défaut, v1 toujours disponible", () => {
+    const v2 = g("promptSuivi_")(2, "Camille Martin");
+    assert.strictEqual(v2.version, 2);
+    assert.ok(/La personne suivie s'appelle Camille Martin/.test(v2.instruction));
+    assert.ok(/logement/.test(v2.instruction) && /pool de talents/.test(v2.instruction));
+    const items = v2.schema.properties.resultats.items;
+    assert.strictEqual(JSON.stringify(items.propertyOrdering.slice(0, 3)), JSON.stringify(["id", "preuve", "categorie"]), "preuve écrite avant la catégorie");
+    assert.ok(items.properties.reference, "champ reference");
+    const v1 = g("promptSuivi_")(1, "Camille");
+    assert.strictEqual(v1.version, 1);
+    assert.strictEqual(v1.instruction, g("JT_PROMPT_SUIVI"));
+    assert.strictEqual(g("promptSuivi_")(undefined, "").version, 2);
+});
+
+test("contenu Suivi : RECU_LE seulement s'il est fourni", () => {
+    const avec = g("contenuSuivi_")([{idIA: "m1", de: "a@b.fr", sujet: "S", texte: "T", recuLe: "2026-12-09 (mercredi)"}]);
+    assert.ok(/\nRECU_LE: 2026-12-09 \(mercredi\)\n/.test(avec));
+    const sans = g("contenuSuivi_")([{idIA: "m1", de: "a@b.fr", sujet: "S", texte: "T"}]);
+    assert.ok(!/RECU_LE/.test(sans) && !/null/.test(sans));
+});
+
+test("extraireReference_ et posteSansReference_", () => {
+    const ref = g("extraireReference_");
+    assert.strictEqual(ref("Votre candidature pour le poste de Data Scientist - 26000HPA au sein du groupe Société Générale"), "26000HPA");
+    assert.strictEqual(ref("Information importante … Stage - Data Engineer H/F – 6mois !S_CIBITOIDF26_0073 chez BNP Paribas"), "!S_CIBITOIDF26_0073");
+    assert.strictEqual(ref("position (ID 2026-23480) at AXA"), "2026-23480");
+    assert.strictEqual(ref("Votre candidature au poste de Machine Learning Intern - Fall 2026, 123456789010117377"), "123456789010117377");
+    assert.strictEqual(ref("Votre candidature chez Decathlon"), null);
+    assert.strictEqual(g("posteSansReference_")("Data Scientist - 26000HPA", "26000HPA"), "Data Scientist");
+});
+
+test("entreprise depuis le sujet : « au sein du groupe », « , Prénom », intérim « chez X (REF) »", () => {
+    const ex = g("extraireDepuisSujet_");
+    assert.strictEqual(ex("Votre candidature pour le poste de Data Scientist - 26000HPA au sein du groupe Société Générale", "").entreprise, "Société Générale");
+    assert.strictEqual(ex("Thanks for your interest in Equativ, Camille", "").entreprise, "Equativ");
+    assert.strictEqual(ex("Votre candidature a été refusée, mission du  au  chez MH HERBLAY (MH8942)", "care@sidetemp.com").entreprise, "MH HERBLAY");
+});
+
+test("texte brut avec entités HTML décodé avant le score (« au&nbsp;regret »)", () => {
+    const t = g("nettoyerCorps_")("Nous sommes au&nbsp;regret de vous annoncer que nous ne sommes pas en mesure d&rsquo;y donner une suite favorable.", "", 1200).texte;
+    assert.ok(/au regret/.test(t) && /d'y donner|d’y donner/.test(t), t);
+});
 
 console.log("\n  Sortie de l'entonnoir par fixture :\n  " + tableau.join("\n  "));
 

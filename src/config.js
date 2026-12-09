@@ -39,7 +39,9 @@ const JT_REGLAGES_DEFAUT = {
     LOT_ATTENTE_MAX_H: ["entier", 12],
     // Offres dont le contrat n'est pas précisé (ni dans le titre, ni par l'IA) : AFFICHER (en MOYENNE) ou MASQUER.
     OFFRES_SANS_CONTRAT: ["texte", "AFFICHER"],
-    RODAGE_DEBUT: ["texte", ""]
+    RODAGE_DEBUT: ["texte", ""],
+    // Version du prompt Suivi : 2 (défaut) ou 1 (historique, pour comparer).
+    PROMPT_VERSION: ["entier", 2]
 };
 
 /** Durée de la période de rodage d'un nouvel utilisateur (DRY_RUN + échantillons). */
