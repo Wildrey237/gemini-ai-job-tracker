@@ -338,6 +338,24 @@ test("anonymiserExpediteur_ : personne masquée, domaine gardé, adresse génér
 /* --------------------------------------------------------------------------
  * 6. Triage
  * ------------------------------------------------------------------------ */
+test("indices de liens : « application_rejected » signalé en fin de texte, sans dépasser 1 200 caractères", () => {
+    const url = "https://www.linkedin.com/comm/jobs/view/4497/?trk=eml-jobs-application_rejected&refId=x";
+    const r = g("nettoyerCorps_")("Bonjour, merci pour votre intérêt. " + "blabla ".repeat(300) + " Voir : " + url, "", 1200);
+    assert.ok(/\[indice lien L1 : rejected\]$/.test(r.texte), r.texte.slice(-80));
+    assert.ok(r.texte.length <= 1200, String(r.texte.length));
+    assert.strictEqual(r.liens.L1, url);
+    const autres = g("remplacerUrls_")("a https://x.fr/candidat/interview-slot b https://x.fr/careers c https://y.fr/Offer/12");
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(autres.indices)), [{lien: "L1", mot: "interview"}, {lien: "L3", mot: "offer"}]);
+    assert.strictEqual(g("nettoyerCorps_")("Texte sans lien révélateur https://acme.fr/jobs", "", 1200).texte.indexOf("indice"), -1);
+});
+test("indice « rejected » : famille REFUS, preuve = l'indice, l'accusé de réception s'efface", () => {
+    const mail = {de: "LinkedIn <jobs-noreply@linkedin.com>", sujet: "Votre candidature chez Hexa Robotics",
+        corps: "Merci pour votre candidature. Consultez la mise à jour : https://www.linkedin.com/comm/jobs/view/1/?trk=application_rejected"};
+    const r = g("analyserMessage_")(mail, {});
+    assert.strictEqual(r.categorie, "REFUS", r.niveau + " " + r.motifs.join(" ; "));
+    assert.ok(r.motifs.indexOf("REFUS:indice lien rejected") !== -1);
+    assert.ok(/indice lien/.test(r.preuve), r.preuve);
+});
 section("pipeline/triage.js");
 test("normaliserPourMotifs_ garde la même longueur", () => {
     const s = "Écrit à l’équipe : « Déjà reçu » 😀";

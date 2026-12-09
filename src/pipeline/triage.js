@@ -380,6 +380,15 @@ function scorerTexte_(texte) {
         }
     });
 
+    // Indice de lien « rejected » (ex. LinkedIn …application_rejected…) : refus, preuve = l'indice.
+    const indiceRefus = /\[indice lien l\d+ : rejected\]/.exec(n);
+    if (indiceRefus && familles.indexOf("REFUS") === -1) {
+        familles.push("REFUS");
+        score += JT_FAMILLES.REFUS.poids;
+        preuves.REFUS = phraseDe(indiceRefus.index);
+        motifs.push("REFUS:indice lien rejected");
+    }
+
     // Priorités : un refus ou une action demandée commence presque toujours par « merci pour votre candidature ».
     if (familles.indexOf("ACCUSE_RECEPTION") !== -1 && (familles.indexOf("REFUS") !== -1 || familles.indexOf("ACTION_REQUISE") !== -1)) {
         familles.splice(familles.indexOf("ACCUSE_RECEPTION"), 1);
@@ -471,8 +480,11 @@ function analyserMessage_(mail, ctx) {
     // N2 : score sur sujet + début du texte nettoyé
     // Les URL deviennent [L1]… : on ajoute leurs domaines pour garder des signaux comme calendly.com ou hirevue.com.
     const domainesLiens = Object.keys(propre.liens).map(k => extraireDomaine_("x@" + String(propre.liens[k]).replace(/^https?:\/\//i, "").split(/[/?#]/)[0]));
+    // Les indices de liens (« [indice lien L2 : rejected] ») sont en fin de texte, parfois après 600 caractères.
+    const indicesLiens = texteIndicesLiens_(propre.indices);
     const texteScore = String(mail.sujet || "") + "\n" + propre.texte.substring(0, JT_TAILLE_TEXTE_SCORE) +
-        (domainesLiens.length ? "\n" + domainesLiens.join(" ") : "");
+        (domainesLiens.length ? "\n" + domainesLiens.join(" ") : "") +
+        (indicesLiens && propre.texte.substring(0, JT_TAILLE_TEXTE_SCORE).indexOf(indicesLiens) === -1 ? "\n" + indicesLiens : "");
     const n2 = scorerTexte_(texteScore);
     res.niveau = "N2";
     res.score += n2.score;

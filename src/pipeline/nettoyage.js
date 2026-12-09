@@ -99,9 +99,13 @@ function couperSignature_(t) {
  * Remplace les URL par [L1], [L2]... Une même URL garde le même identifiant.
  * Renvoie {texte, liens: {L1: "https://..."}}.
  */
+/** Mots révélateurs dans une URL (ex. LinkedIn « …application_rejected… ») : indice pour le tri et l'IA. */
+const JT_INDICES_LIENS = /(rejected|reject|interview|offer|assessment)/i;
+
 function remplacerUrls_(t) {
     const liens = {};
     const parUrl = {};
+    const indices = [];
     let n = 0;
     const texte = t
         .replace(/<(https?:\/\/[^>\s]+)>/gi, " $1 ")
@@ -117,10 +121,17 @@ function remplacerUrls_(t) {
                 n++;
                 parUrl[propre] = "L" + n;
                 liens["L" + n] = propre;
+                const ind = JT_INDICES_LIENS.exec(propre);
+                if (ind) indices.push({lien: "L" + n, mot: /^reject/i.test(ind[1]) ? "rejected" : ind[1].toLowerCase()});
             }
             return "[" + parUrl[propre] + "]" + suffixe;
         });
-    return {texte: texte, liens: liens};
+    return {texte: texte, liens: liens, indices: indices};
+}
+
+/** « [indice lien L2 : rejected] » (3 au maximum), ajoutés en fin de texte. */
+function texteIndicesLiens_(indices) {
+    return (indices || []).slice(0, 3).map(i => "[indice lien " + i.lien + " : " + i.mot + "]").join(" ");
 }
 
 /** Espaces et lignes vides compactés. */
@@ -155,7 +166,11 @@ function nettoyerCorps_(plain, html, max) {
     t = couperCitations_(t);
     t = couperSignature_(t);
     const u = remplacerUrls_(t);
-    return {texte: tronquer_(compacter_(u.texte), max || JT_TAILLE_MAX_TEXTE), liens: u.liens};
+    // Indices tirés des liens, ajoutés à la fin SANS dépasser la taille maximale (place réservée).
+    const indices = texteIndicesLiens_(u.indices);
+    const taille = (max || JT_TAILLE_MAX_TEXTE) - (indices ? indices.length + 1 : 0);
+    const texte = tronquer_(compacter_(u.texte), taille) + (indices ? "\n" + indices : "");
+    return {texte: texte, liens: u.liens, indices: u.indices};
 }
 
 /* ---------------------------------------------------------------------------
