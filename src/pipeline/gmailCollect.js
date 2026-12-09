@@ -100,7 +100,9 @@ function contexteTri_() {
     });
     return {
         domainesIgnores: r.DOMAINES_IGNORES,
-        sourcesNewsletters: r.SOURCES_NEWSLETTERS,
+        // Les adresses de candidature (jobs-noreply@linkedin.com…) ne sont jamais traitées comme des alertes,
+        // même si elles figurent dans les sources : sinon le pipeline Offres les marquerait JT/vu avant le Suivi.
+        sourcesNewsletters: r.SOURCES_NEWSLETTERS.filter(s => JT_ATS_ADRESSES.indexOf(String(s).trim().toLowerCase()) === -1),
         domainesConnus: Object.keys(domaines)
     };
 }

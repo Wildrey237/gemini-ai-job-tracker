@@ -5,7 +5,7 @@
  */
 
 /** Colle ici le lien de ton ancien Google Sheet pour tester l'import. */
-const JT_TEST_URL_ANCIEN_SHEET = "";
+const JT_TEST_URL_ANCIEN_SHEET = "https://docs.google.com/spreadsheets/d/1NnNc5vHw5xLYt-PO7I_3R0vqukfhfNLExRj5Bo9lhmk/edit?usp=sharing";
 
 function test_phase1_etat() {
     console.log("Utilisateur : " + utilisateurCourant_());
@@ -50,14 +50,15 @@ function test_phase1_import() {
 /** Aller-retour sur les réglages (types respectés, cache invalidé). */
 function test_phase1_reglages() {
     verifierAcces_();
-    const avant = reglage_("DOMAINES");
-    setReglages_({DOMAINES: "marketing, communication, Marketing", RPM_MAX: "6", DRY_RUN: true});
+    const r0 = reglages_();
+    const avant = {DOMAINES: r0.DOMAINES, RPM_MAX: r0.RPM_MAX, DRY_RUN: r0.DRY_RUN};
+    setReglages_({DOMAINES: "marketing, communication, Marketing", RPM_MAX: "6", DRY_RUN: !r0.DRY_RUN});
     const apres = reglages_();
     console.log("DOMAINES : " + JSON.stringify(apres.DOMAINES) + " (attendu [\"marketing\",\"communication\"])");
     console.log("RPM_MAX : " + apres.RPM_MAX + " (" + typeof apres.RPM_MAX + ")");
-    console.log("DRY_RUN : " + apres.DRY_RUN + " (" + typeof apres.DRY_RUN + ")");
-    setReglages_({DOMAINES: avant, RPM_MAX: 8, DRY_RUN: false});
-    console.log("Valeurs remises comme avant.");
+    console.log("DRY_RUN : " + apres.DRY_RUN + " (" + typeof apres.DRY_RUN + ", inversé pour le test)");
+    setReglages_(avant);
+    console.log("Valeurs remises comme avant : " + JSON.stringify(avant));
 }
 
 /**

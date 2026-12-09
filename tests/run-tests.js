@@ -496,6 +496,14 @@ test("requêtes en mode échantillons : sans exclusion JT/vu", () => {
     assert.ok(r.A.indexOf("JT/vu") === -1 && r.B.indexOf("JT/vu") === -1);
     assert.ok(r.B.indexOf("-from:(") === -1, "pas d'exclusion vide");
 });
+test("contexte de tri : jobs-noreply@linkedin.com retiré des sources d'alertes même s'il y figure", () => {
+    const S = vm.createContext({console});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`reglages_ = () => ({DOMAINES_IGNORES: [], SOURCES_NEWSLETTERS: ["jobalerts-noreply@linkedin.com", "jobs-noreply@linkedin.com", "Hit-Reply@linkedin.com"]});
+        lireTable_ = () => ({lignes: []});`, S);
+    const ctx = vm.runInContext("contexteTri_()", S);
+    assert.deepStrictEqual(Array.from(ctx.sourcesNewsletters), ["jobalerts-noreply@linkedin.com"]);
+});
 test("requête Offres vide sans source", () => {
     assert.strictEqual(g("requeteOffres_")({sourcesNewsletters: []}, "after:1"), "");
     assert.strictEqual(g("requeteOffres_")({sourcesNewsletters: ["a@b.fr"]}, "after:1"), "after:1 from:(a@b.fr) -label:JT/vu");
