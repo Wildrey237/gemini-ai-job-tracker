@@ -251,7 +251,7 @@ function appelerLotSuivi_(lot, modele, budget) {
         m.idIA = "m" + (i + 1);
         parIdIA[m.idIA] = m;
     });
-    const res = {parId: {}, appels: 0, arret: null};
+    const res = {parId: {}, appels: 0, arret: null, version: null};
     const ranger = data => {
         ((data && data.resultats) || []).forEach(r => {
             const m = r && parIdIA[String(r.id)];
@@ -261,6 +261,7 @@ function appelerLotSuivi_(lot, modele, budget) {
     const envoyer = mails => {
         res.appels++;
         const p = promptSuivi_(reglage_("PROMPT_VERSION"), reglage_("PRENOM"));
+        res.version = p.version;
         // « 2026-12-09 (mercredi) » : permet à l'IA de compléter l'année d'une date d'entretien.
         const jour = d => {
             if (!estDate_(d)) return null;
@@ -375,7 +376,7 @@ function pipelineSuivi_(options) {
     }
 
     // Résultat IA d'un mail (réponse de Gemini, ou réponse mémorisée pendant le rodage).
-    const appliquerResultat = (mail, brut) => {
+    const appliquerResultat = (mail, brut, version) => {
         const info = normaliserResultatIA_(brut, mail);
         if (!info) {
             stats.abandonnes++;
@@ -391,7 +392,7 @@ function pipelineSuivi_(options) {
             stats.nonPertinentsIA++;
             aLabelliser.push({thread: mail.thread, label: null});
         }
-        termines.push({mail: mail, info: info, brut: brut});
+        termines.push({mail: mail, info: info, brut: brut, version: version || ""});
     };
 
     // Fin de rodage : les mails déjà classés par l'IA en mode test réutilisent ce résultat (pas de second appel).
@@ -451,7 +452,7 @@ function pipelineSuivi_(options) {
                 stats.envoyesIA--;
                 return;
             }
-            appliquerResultat(mail, res.parId[mail.id]);
+            appliquerResultat(mail, res.parId[mail.id], res.version);
         });
     });
     if (arret) {

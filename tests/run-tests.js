@@ -1506,6 +1506,40 @@ test("NON_PERTINENT ne peut pas être validé", () => {
     assert.throws(() => g("planValidation_")(propBase({categorie: "NON_PERTINENT"}), {}, null, true, new Date()), /ignore-le/);
 });
 
+section("Comparaison des prompts (Echantillons)");
+test("comparerPrompts_ : taux par version, entreprise seulement si attendue, lignes non annotées ignorées", () => {
+    const r = g("comparerPrompts_")([
+        {prompt_version: 1, attendu: "REFUS", categorie: "REFUS", entreprise: "BNP Paribas", entreprise_attendue: "BNP Paribas"},
+        {prompt_version: 1, attendu: "ACTION_REQUISE", categorie: "ENTRETIEN", entreprise: "Hr", entreprise_attendue: "BNP Paribas"},
+        {prompt_version: 2, attendu: "ACTION_REQUISE", categorie: "ACTION_REQUISE", entreprise: "Société Générale", entreprise_attendue: "Societe Generale"},
+        {prompt_version: 2, attendu: "REFUS", categorie: "REFUS", entreprise: "Sia Partners", entreprise_attendue: ""},
+        {prompt_version: "", attendu: "NON_PERTINENT", categorie: "", entreprise: ""},
+        {prompt_version: 2, attendu: "", categorie: "REFUS"}
+    ]);
+    assert.deepStrictEqual(Object.keys(r).sort(), ["sans IA", "v1", "v2"]);
+    assert.strictEqual(r.v1.tauxCategorie, 50);
+    assert.strictEqual(r.v1.tauxEntreprise, 50);
+    assert.strictEqual(r.v2.n, 2);
+    assert.strictEqual(r.v2.tauxCategorie, 100);
+    assert.strictEqual(r.v2.nEntreprise, 1);
+    assert.strictEqual(r.v2.tauxEntreprise, 100, "accents et casse ignorés");
+    assert.strictEqual(r["sans IA"].tauxCategorie, 0);
+    const cols = Array.from(g("JT_COLONNES_ECHANTILLONS"));
+    assert.ok(cols.indexOf("prompt_version") !== -1 && cols.indexOf("entreprise_attendue") !== -1);
+});
+test("Echantillons : prompt_version renseigné pour un mail classé par l'IA, vide sinon", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    const o = vm.runInContext(`(function () {
+        const mail = {id: "x", date: new Date(), de: "a@b.fr", sujet: "S", corps: "", html: "", analyse: {niveau: "N4", decision: "IA", score: 3, motifs: [], texte: "t"}};
+        const ia = objetEchantillon_(mail, {categorie: "REFUS", confiance: 0.9}, [], "suivi", {categorie: "REFUS"}, 2);
+        const n3 = objetEchantillon_(Object.assign({}, mail, {analyse: Object.assign({}, mail.analyse, {niveau: "N3"})}), null, [], "suivi", null, 2);
+        return {ia: ia.prompt_version, n3: n3.prompt_version};
+    })()`, S);
+    assert.strictEqual(o.ia, 2);
+    assert.strictEqual(o.n3, "");
+});
+
 section("Référence d'offre de bout en bout");
 test("matching : même référence = +6, prioritaire sur le nom (deux candidatures BNP Paribas)", () => {
     const now = new Date(2026, 11, 9);

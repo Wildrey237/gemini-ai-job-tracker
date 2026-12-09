@@ -15,7 +15,7 @@
 const JT_ONGLET_ECHANTILLONS = "Echantillons";
 const JT_COLONNES_ECHANTILLONS = [
     "message_id", "recu_le", "expediteur", "sujet", "extrait", "niveau", "decision", "score",
-    "motifs", "categorie", "entreprise", "poste", "attendu", "commentaire", "confiance", "preuve", "origine", "ia_brut"
+    "motifs", "categorie", "entreprise", "poste", "attendu", "commentaire", "confiance", "preuve", "origine", "ia_brut", "prompt_version", "entreprise_attendue"
 ];
 
 /**
@@ -86,7 +86,7 @@ function exporterEchantillons_(jours, max) {
  * info : résultat IA normalisé (pipeline Suivi en DRY_RUN), sinon null.
  * Tout ce qui vient du mail est anonymisé.
  */
-function objetEchantillon_(mail, info, noms, origine, brut) {
+function objetEchantillon_(mail, info, noms, origine, brut, version) {
     const r = mail.analyse;
     const nomsMail = noms.concat(nomExpediteurPersonne_(mail.de));
     const texte = r.texte || nettoyerCorps_(mail.corps, mail.html, JT_TAILLE_MAX_TEXTE).texte;
@@ -109,6 +109,9 @@ function objetEchantillon_(mail, info, noms, origine, brut) {
         confiance: source.confiance === null || source.confiance === undefined ? "" : source.confiance,
         preuve: anonymiser_(source.preuve || "", nomsMail),
         origine: origine,
+        // Version du prompt Suivi qui a classé ce mail (vide : trié sans IA). Sert à test_comparerPrompts.
+        prompt_version: brut && version ? version : "",
+        entreprise_attendue: "",
         ia_brut: brut ? JSON.stringify(brut).substring(0, 5000) : ""
     };
 }
@@ -126,7 +129,7 @@ function ecrireEchantillons_(objets) {
 function ecrireEchantillonsSuivi_(termines) {
     if (!termines || termines.length === 0) return;
     const noms = nomsAAnonymiser_();
-    ecrireEchantillons_(termines.map(t => objetEchantillon_(t.mail, t.info, noms, "suivi", t.brut)));
+    ecrireEchantillons_(termines.map(t => objetEchantillon_(t.mail, t.info, noms, "suivi", t.brut, t.version)));
 }
 
 /**
@@ -224,14 +227,82 @@ function test_exporterFixturesEchantillons() {
         de: r[idx.expediteur],
         sujet: r[idx.sujet],
         corps: r[idx.extrait],
-        attendu: {categorie: r[idx.attendu]},
+        attendu: {categorie: r[idx.attendu], entreprise: idx.entreprise_attendue !== undefined && r[idx.entreprise_attendue] ? r[idx.entreprise_attendue] : undefined},
         obtenu: {
             niveau: r[idx.niveau], categorie: r[idx.categorie] || null, score: r[idx.score],
             confiance: idx.confiance !== undefined && r[idx.confiance] !== "" ? r[idx.confiance] : undefined,
-            origine: idx.origine !== undefined ? r[idx.origine] || undefined : undefined
+            origine: idx.origine !== undefined ? r[idx.origine] || undefined : undefined,
+            entreprise: r[idx.entreprise] || undefined,
+            prompt_version: idx.prompt_version !== undefined && r[idx.prompt_version] !== "" ? r[idx.prompt_version] : undefined
         },
         commentaire: r[idx.commentaire] || undefined
     }));
     console.log(`${fixtures.length} échantillon(s) annoté(s) :`);
     console.log(JSON.stringify(fixtures, null, 2));
+}
+
+/* ---------------------------------------------------------------------------
+ * COMPARAISON DES PROMPTS (v1 / v2)
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Taux de bonne catégorie et de bonne entreprise par version de prompt (pure).
+ * lignes : [{prompt_version, attendu, categorie, entreprise, entreprise_attendue}] — seules les lignes
+ * dont « attendu » est rempli comptent ; l'entreprise n'est évaluée que si « entreprise_attendue » est remplie.
+ * Clé de regroupement : "v1", "v2"… ou "sans IA" (prompt_version vide).
+ */
+function comparerPrompts_(lignes) {
+    const res = {};
+    const memeEntreprise = (a, b) => {
+        const x = normaliserTexte_(a);
+        const y = normaliserTexte_(b);
+        return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.indexOf(y) !== -1 || y.indexOf(x) !== -1)));
+    };
+    (lignes || []).filter(l => l && l.attendu).forEach(l => {
+        const cle = l.prompt_version !== "" && l.prompt_version !== null && l.prompt_version !== undefined ? "v" + l.prompt_version : "sans IA";
+        const g = res[cle] || (res[cle] = {n: 0, bonnesCategories: 0, nEntreprise: 0, bonnesEntreprises: 0});
+        g.n++;
+        if (String(l.categorie) === String(l.attendu)) g.bonnesCategories++;
+        if (l.entreprise_attendue) {
+            g.nEntreprise++;
+            if (memeEntreprise(l.entreprise, l.entreprise_attendue)) g.bonnesEntreprises++;
+        }
+    });
+    Object.keys(res).forEach(k => {
+        const g = res[k];
+        g.tauxCategorie = g.n ? Math.round(100 * g.bonnesCategories / g.n) : null;
+        g.tauxEntreprise = g.nEntreprise ? Math.round(100 * g.bonnesEntreprises / g.nEntreprise) : null;
+    });
+    return res;
+}
+
+/**
+ * Relit les lignes annotées de l'onglet Echantillons (« attendu », et « entreprise_attendue » si remplie)
+ * et affiche, pour chaque version du prompt, le taux de bonne catégorie et de bonne entreprise.
+ * Pour comparer sur des mails comparables : faire tourner le rodage quelques jours en PROMPT_VERSION = 1,
+ * puis quelques jours en PROMPT_VERSION = 2 (Reglages), en annotant au fur et à mesure.
+ */
+function test_comparerPrompts() {
+    verifierAcces_();
+    const f = sheetUtilisateur_().getSheetByName(JT_ONGLET_ECHANTILLONS);
+    if (!f || f.getLastRow() < 2) return console.log("Onglet Echantillons vide.");
+    const v = f.getDataRange().getValues();
+    const entetes = v[0].map(h => String(h).trim());
+    const lignes = v.slice(1).map(r => {
+        const o = {};
+        entetes.forEach((h, i) => { o[h] = r[i]; });
+        return o;
+    });
+    const res = comparerPrompts_(lignes);
+    const cles = Object.keys(res).sort();
+    if (!cles.length) return console.log("Aucune ligne annotée : remplis la colonne « attendu » (et « entreprise_attendue » si tu veux évaluer l'entreprise).");
+    cles.forEach(k => {
+        const g = res[k];
+        console.log(`${k.padEnd(8)} | ${g.n} mail(s) annoté(s) | bonne catégorie : ${g.bonnesCategories}/${g.n} (${g.tauxCategorie} %)` +
+            ` | bonne entreprise : ${g.nEntreprise ? g.bonnesEntreprises + "/" + g.nEntreprise + " (" + g.tauxEntreprise + " %)" : "non évaluée (entreprise_attendue vide)"}`);
+    });
+}
+
+if (typeof module !== "undefined") {
+    module.exports = {comparerPrompts_};
 }
