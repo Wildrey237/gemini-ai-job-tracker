@@ -1183,6 +1183,12 @@ fixtures.forEach(fx => {
             bilan.evidentsEcartes++;
         }
         if (a.niveau) assert.strictEqual(r.niveau, a.niveau, "niveau de sortie : " + r.motifs.join(" ; "));
+        if (a.domaine) {
+            assert.strictEqual(r.domaine, a.domaine, "domaine hors emploi : " + r.motifs.join(" ; "));
+            if (a.statutDomaine) assert.strictEqual(r.statutDomaine, a.statutDomaine, "statut logement : " + r.motifs.join(" ; "));
+        } else {
+            assert.ok(!r.domaine, "classé à tort en " + r.domaine + " : " + r.motifs.join(" ; "));
+        }
         assert.ok(r.texte.length <= 1202 || r.decision === "IGNORE", "texte pour l'IA ≤ 1 200 caractères");
     });
 });
@@ -1292,7 +1298,7 @@ function iaSuiviDepuisFixtures(oublier) {
 const maintenantSim = new Date();
 const parThreadFixtures = {};
 // Les mails réels (reels.json) testent l'entonnoir ; la simulation garde le jeu synthétique (< plafond Gmail de 40).
-const fixturesSim = fixtures.filter(f => f.fichier !== "reels.json");
+const fixturesSim = fixtures.filter(f => f.fichier !== "reels.json" && f.fichier !== "logement.json");
 fixturesSim.forEach((fx, i) => { parThreadFixtures["t" + i] = [msg("id" + i, fx, new Date(maintenantSim.getTime() - (i + 1) * 3600e3))]; });
 
 test("Suivi : tous les mails pertinents deviennent des propositions, lots ≥ 4, JT/vu partout, curseur avancé", () => {
@@ -1902,6 +1908,25 @@ test("entreprise depuis le sujet : « au sein du groupe », « , Prénom », int
 test("texte brut avec entités HTML décodé avant le score (« au&nbsp;regret »)", () => {
     const t = g("nettoyerCorps_")("Nous sommes au&nbsp;regret de vous annoncer que nous ne sommes pas en mesure d&rsquo;y donner une suite favorable.", "", 1200).texte;
     assert.ok(/au regret/.test(t) && /d'y donner|d’y donner/.test(t), t);
+});
+
+section("Logement : classé à part, jamais une candidature");
+
+test("candidature chez un bailleur ou Action Logement : reste un emploi", () => {
+    const an = g("analyserMessage_");
+    const r1 = an({de: "Nexity Recrutement <no-reply@nexity.teamtailor-mail.com>", sujet: "Votre candidature au poste de Chargée de communication chez Nexity", corps: "Bonjour Camille, nous avons bien reçu votre candidature au poste de Chargée de communication. Nexity, premier acteur du logement en France…", html: ""}, {});
+    assert.ok(!r1.domaine, r1.motifs.join(" ; "));
+    const r2 = an({de: "Action Logement <recrutement@actionlogement.fr>", sujet: "Votre candidature - Stage Assistant marketing", corps: "Bonjour Camille, merci pour votre candidature au stage d'assistant marketing. Nous reviendrons vers vous après étude de votre dossier. L'équipe recrutement Action Logement", html: ""}, {});
+    assert.ok(!r2.domaine, r2.motifs.join(" ; "));
+});
+
+test("logement : expéditeur connu, vocabulaire fort, statut sans IA", () => {
+    const d = g("domaineHorsEmploi_");
+    assert.strictEqual(d("no-reply@lescrous.fr", "Demande de logement refusée", "Par manque de places disponibles…").statut, "REFUSEE");
+    assert.strictEqual(d("Résidence <contact@mon-agence.fr>", "Votre dossier", "Votre demande de réservation a bien été prise en compte").statut, "EN_ATTENTE");
+    assert.strictEqual(d("Agence <contact@mon-agence.fr>", "Bonne nouvelle", "Suite à votre demande de logement, un studio vous est attribué à partir du 1er janvier.").statut, "ACCEPTEE");
+    assert.strictEqual(d("RH <rh@acme.fr>", "Votre candidature", "Merci pour votre candidature au poste de chargée de communication."), null);
+    assert.strictEqual(d("Acme <no-reply@acme.teamtailor-mail.com>", "Demande de logement", "logement"), null, "un ATS n'est jamais du logement");
 });
 
 console.log("\n  Sortie de l'entonnoir par fixture :\n  " + tableau.join("\n  "));

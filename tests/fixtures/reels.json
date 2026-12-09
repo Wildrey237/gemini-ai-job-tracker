@@ -94,7 +94,9 @@
     "corps": "    Ceci est un message automatique généré par la plateforme client my.studelites.com, merci de ne pas y répondre.\n\nBonjour Camille,\n\nVotre dossier de candidature CA-2026-32629 pour une location au sein de la résidence VICTOR HUGO a été annulé pour le motif\nsuivant :\n\n Résidence complète / Absence de disponibilités\n\nBien à vous,\n\nL'équipe Studélites",
     "attendu": {
       "categorie": "NON_PERTINENT",
-      "evident": true
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "REFUSEE"
     },
     "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
   },

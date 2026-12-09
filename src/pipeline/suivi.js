@@ -316,7 +316,7 @@ function pipelineSuivi_(options) {
     const maintenant = new Date();
     const stats = {
         dryRun: dryRun, vus: 0, dejaVusTest: 0, N1: 0, N2: 0, N3: 0, N4: 0, versOffres: 0, envoyesIA: 0, appelsIA: 0,
-        nonPertinentsIA: 0, reutilisesRodage: 0, propositions: 0, reportes: 0, abandonnes: 0, arretBudget: false, plafondGmail: false, arretIA: ""
+        nonPertinentsIA: 0, logement: 0, reutilisesRodage: 0, propositions: 0, reportes: 0, abandonnes: 0, arretBudget: false, plafondGmail: false, arretIA: ""
     };
 
     // N0 : reprise du passage précédent, puis requêtes Gmail depuis le curseur
@@ -360,6 +360,7 @@ function pipelineSuivi_(options) {
         mail.liens = mail.analyse.liens;
         stats.vus++;
         stats[mail.analyse.niveau]++;
+        if (mail.analyse.domaine === "LOGEMENT") stats.logement++; // écarté comme les autres (JT/vu), compté pour le bilan
 
         switch (mail.analyse.decision) {
             case "OFFRES":
@@ -493,6 +494,7 @@ function pipelineSuivi_(options) {
         (stats.reutilisesRodage ? ` | ${stats.reutilisesRodage} résultat(s) IA repris du rodage` : "") +
         (stats.reportes ? ` | ${stats.reportes} reporté(s)` : "") +
         (stats.versOffres ? ` | ${stats.versOffres} laissé(s) au pipeline Offres` : "") +
+        (stats.logement ? ` | ${stats.logement} demande(s) de logement écartée(s)` : "") +
         (stats.dejaVusTest ? ` | ${stats.dejaVusTest} déjà analysé(s) en test` : "") +
         (stats.arretBudget ? " | arrêt budget temps" : "") + (stats.plafondGmail ? " | plafond Gmail atteint (suite au prochain passage)" : "") +
         ` | durées : ${chrono.texte()}`,

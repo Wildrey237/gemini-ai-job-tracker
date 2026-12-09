@@ -454,11 +454,79 @@ const JT_TAILLE_TEXTE_SCORE = 600;
  *  entreprise, poste, preuve, confiance
  *  texte, liens  texte nettoyé (1 200 car. max) et table [Ln] -> URL, prêts pour l'IA
  */
+/* ---------------------------------------------------------------------------
+ * HORS EMPLOI : logement (et école). Le mot « candidature » sert aussi pour un logement
+ * (CROUS, Studélites, Fac-Habitat, CLJT, FJT…). Ces mails ne doivent JAMAIS devenir des
+ * candidatures de stage : ils sont classés à part (domaine LOGEMENT) avec leur propre statut.
+ * ------------------------------------------------------------------------- */
+
+/** Expéditeurs de logement connus (suffixes de domaine). */
+const JT_LOGEMENT_DOMAINES = [
+    "lescrous.fr", "crous-creteil.fr", "crous-lyon.fr", "crous-paris.fr", "crous-versailles.fr", "crous-grenoble.fr",
+    "studelites.com", "infofachabitat.net", "fac-habitat.com", "gdc-logement.fr", "alfi-asso.org",
+    "habitat-humanisme.fr", "habitat-humanisme.org", "habitatjeunes.org", "visale.fr",
+    "studapart.com", "lokaviz.fr", "residetape.fr", "nockee.fr", "estudines.fr", "nexity-studea.com", "twenty-campus.com", "kley.fr"
+];
+
+/**
+ * Vocabulaire du logement (texte normalisé). FORT : suffit seul. FAIBLE : seulement s'il n'y a
+ * aucun signal d'emploi (une candidature chez un bailleur ou chez Action Logement reste un emploi).
+ */
+const JT_LOGEMENT_FORTS = [
+    /\b(demande de (reservation|logement|chambre)|dossier de location|pour une location|demande d.hebergement)\b/,
+    /\b(fjt|foyer de jeunes travailleurs|residence (etudiante|universitaire|sociale))\b/,
+    /\b(etat des lieux|colocation|colocataire|garantie visale)\b/
+];
+const JT_LOGEMENT_FAIBLES = [
+    /\blogements?\b/,
+    /\b(crous|visale|loyers?|bail|chambre (etudiante|en residence))\b/
+];
+const JT_SIGNAUX_EMPLOI = /\b(au poste|le poste|pour le poste|offre d.emploi|recrutement|entretien|cdi|cdd|alternance|stagiaire|your application|job)\b/;
+
+/** Statut d'une demande de logement, sans IA. */
+const JT_LOGEMENT_STATUTS = [
+    ["ACCEPTEE", /\b(logement|chambre|studio) (vous )?(est|a ete) attribue|votre (demande|dossier) (a ete )?accepte|proposition de (logement|chambre)|attribution de (logement|chambre)\b/],
+    ["REFUSEE", /\b(refusee?|classe sans suite|pas (pu |pouvoir )?(donner|etre donne) (une )?suite favorable|ne pouvons pas donner (une )?suite|tous les logements .{0,30}attribues|residence (est )?complete|absence de disponibilites|a ete annule|manque de places)\b/],
+    ["DOSSIER_A_COMPLETER", /\b((pieces|documents)( justificatives)? manquant|dossier (est )?incomplet|completez? (votre|le) dossier|deposer .{0,40}(pieces|documents)|connecter a votre espace)\b/],
+    ["EN_ATTENTE", /\b(bien recu|a bien ete prise en compte|confirmation de votre (demande|inscription)|en attente de traitement|liste d.attente|sera traite)\b/]
+];
+
+/**
+ * Détecte un mail de logement. Renvoie {domaine: "LOGEMENT", statut, motif} ou null.
+ * Jamais pour un expéditeur de recrutement (ATS) : un ATS ne parle pas de logement.
+ */
+function domaineHorsEmploi_(de, sujet, corps) {
+    if (estAts_(de)) return null;
+    const dom = extraireDomaine_(adresseSeule_(de));
+    const n = normaliserPourMotifs_(String(sujet || "") + "\n" + String(corps || "").substring(0, 3000));
+    let motif = null;
+    if (dom && JT_LOGEMENT_DOMAINES.some(d => dom === d || dom.slice(-(d.length + 1)) === "." + d)) motif = "logement:expediteur";
+    if (!motif) {
+        const fort = JT_LOGEMENT_FORTS.map(re => re.exec(n)).find(Boolean);
+        if (fort) motif = "logement:" + fort[0].trim();
+    }
+    if (!motif && !JT_SIGNAUX_EMPLOI.test(n)) {
+        const faible = JT_LOGEMENT_FAIBLES.map(re => re.exec(n)).find(Boolean);
+        if (faible) motif = "logement_faible:" + faible[0].trim();
+    }
+    if (!motif) return null;
+    const statut = (JT_LOGEMENT_STATUTS.find(([, re]) => re.test(n)) || ["INFO"])[0];
+    return {domaine: "LOGEMENT", statut: statut, motif: motif};
+}
+
 function analyserMessage_(mail, ctx) {
     const res = {
         niveau: "N1", decision: "IGNORE", score: 0, motifs: [], familles: [], categorie: null,
         entreprise: null, poste: null, preuve: "", confiance: null, texte: "", liens: {}
     };
+    // Logement : classé à part avant toute autre règle (jamais une candidature de stage).
+    const horsEmploi = domaineHorsEmploi_(mail.de, mail.sujet, mail.corps || htmlVersTexte_(mail.html || ""));
+    if (horsEmploi) {
+        res.domaine = horsEmploi.domaine;
+        res.statutDomaine = horsEmploi.statut;
+        res.motifs = [horsEmploi.motif, "statut:" + horsEmploi.statut];
+        return res;
+    }
     const n1 = trierMetadonnees_(mail.de, mail.sujet, ctx);
     res.score = n1.score;
     res.motifs = n1.motifs.slice();
@@ -545,6 +613,6 @@ function completerN3_(res, categorie, infos, preuve, sujet, motifs) {
 if (typeof module !== "undefined") {
     module.exports = {
         JT_ATS, JT_ATS_DOMAINES, JT_FAMILLES, normaliserPourMotifs_, adresseSeule_, estAts_, correspondListe_,
-        trierMetadonnees_, scorerTexte_, citation_, analyserMessage_
+        trierMetadonnees_, domaineHorsEmploi_, scorerTexte_, citation_, analyserMessage_
     };
 }

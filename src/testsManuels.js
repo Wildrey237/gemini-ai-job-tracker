@@ -370,3 +370,41 @@ function test_phase6_detectionSources() {
     console.log(JSON.stringify(res, null, 2));
     console.log("Propositions en attente : " + JSON.stringify(sourcesProposees_().proposees.map(p => p.expediteur)));
 }
+
+/* ---------------------------------------------------------------------------
+ * LOGEMENT — vérification sur ta boîte (lecture seule)
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Analyse sans IA les mails des 60 derniers jours (requêtes du Suivi + recherche « logement »), SANS rien écrire :
+ * ni label, ni curseur, ni onglet, ni appel IA (quel que soit DRY_RUN).
+ * Affiche :
+ *  1. les mails écartés comme logement (expéditeur, sujet, motif, statut) ;
+ *  2. à part, les mails qui contiennent « logement » mais n'ont PAS été écartés (oublis possibles).
+ */
+function test_logement_dryRun() {
+    verifierAcces_();
+    sheetUtilisateur_();
+    const budget = creerBudget_(JT_BUDGET_MS);
+    const ctx = contexteTri_();
+    const requetes = requetesSuivi_(ctx, "newer_than:60d", false);
+    requetes.LOGEMENT = "newer_than:60d -from:me logement";
+    const collectes = collecterMessages_(requetes, {max: 100, budget: budget});
+    const ecartes = [];
+    const oublis = [];
+    let vus = 0;
+    for (let i = 0; i < collectes.length && !budget.epuise(); i++) {
+        const mail = messageVersMail_(collectes[i].message, collectes[i].thread);
+        const r = analyserMessage_(mail, ctx);
+        vus++;
+        const ligne = `${String(mail.date && mail.date.toISOString ? mail.date.toISOString().substring(0, 10) : "")} | ${mail.de} | « ${String(mail.sujet).substring(0, 90)} »`;
+        if (r.domaine === "LOGEMENT") {
+            ecartes.push(`${ligne}\n     ${r.motifs.join(" ; ")}`);
+        } else if (/logement/i.test(normaliserPourMotifs_(mail.sujet + " " + (mail.corps || htmlVersTexte_(mail.html || ""))))) {
+            oublis.push(`${ligne}\n     ${r.niveau} · ${r.decision}${r.categorie ? " · " + r.categorie : ""} · motifs : ${r.motifs.join(" ; ") || "-"}`);
+        }
+    }
+    console.log(`${vus} mail(s) analysé(s) sur 60 jours${budget.epuise() ? " (arrêt budget temps : relancer pour la suite)" : ""}.`);
+    console.log(`\n=== ${ecartes.length} mail(s) écarté(s) comme LOGEMENT ===\n` + (ecartes.join("\n") || "(aucun)"));
+    console.log(`\n=== ${oublis.length} mail(s) contenant « logement » NON écarté(s) (à vérifier) ===\n` + (oublis.join("\n") || "(aucun)"));
+}
