@@ -507,6 +507,15 @@ test("requête A découpée au-delà de 40 expéditeurs, sans doublon", () => {
     const tout = cles.filter(k => k[0] === "A").map(k => r[k]).join(" ");
     assert.strictEqual((tout.match(/\blever\.co\b/g) || []).length, 1);
 });
+test("requêtes Suivi : -from:me dans TOUTES les requêtes (A, A2…, B), mes relances ne sont jamais des réponses", () => {
+    const connus = [];
+    for (let i = 0; i < 50; i++) connus.push("d" + i + ".fr");
+    [true, false].forEach(exclureVus => {
+        const r = g("requetesSuivi_")({domainesConnus: connus}, "after:1", exclureVus);
+        Object.keys(r).forEach(k => assert.ok(/(^| )-from:me( |$)/.test(r[k]), k + " : " + r[k]));
+        assert.ok(Object.keys(r).length >= 3);
+    });
+});
 test("requêtes en mode échantillons : sans exclusion JT/vu", () => {
     const r = g("requetesSuivi_")({}, "newer_than:30d", false);
     assert.ok(r.A.indexOf("JT/vu") === -1 && r.B.indexOf("JT/vu") === -1);
