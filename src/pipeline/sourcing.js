@@ -27,6 +27,24 @@ const JT_SYNONYMES_CONTRAT = {
     AUTRE: ["freelance", "independant", "v.i.e", "vie"]
 };
 
+/**
+ * Équivalences de domaines (FR / EN, formes courantes), ajoutées automatiquement aux DOMAINES saisis.
+ * Clés et valeurs en minuscules sans accents. Ajouter ici une équivalence suffit.
+ */
+const JT_EQUIVALENCES_DOMAINES = {
+    "ia": ["ai", "intelligence artificielle", "artificial intelligence", "genai", "generative ai", "ia generative"],
+    "ai": ["ia", "intelligence artificielle", "artificial intelligence", "genai", "generative ai"],
+    "intelligence artificielle": ["ia", "ai", "artificial intelligence"],
+    "machine learning": ["ml", "apprentissage automatique", "deep learning"],
+    "data science": ["data scientist", "sciences des donnees", "science des donnees", "data scientists"],
+    "computer vision": ["vision par ordinateur"],
+    "quant": ["quantitative", "quantitatif", "quantitative analyst", "quant researcher"],
+    "marketing": ["marketing digital", "digital marketing", "growth", "brand", "marque"],
+    "communication": ["communications", "comms", "relations presse", "rp", "community manager"],
+    "ressources humaines": ["rh", "hr", "human resources", "recrutement", "talent acquisition"],
+    "finance": ["financial", "financier", "financiere", "controle de gestion"]
+};
+
 /** Libellés de liens sans contenu (« Voir l'offre », « Apply »). */
 /** Libellés de liens sans contenu (« Voir l'offre d'emploi : », « Apply »). Testés après normalisation des apostrophes. */
 const JT_LIBELLES_LIEN = /^(voir (l'|cette |les )?offres?( d'emplois?)?|voir le poste|voir (plus d'offres|toutes les offres).*|view (job|details|all jobs)|see (job|more|all jobs)( jobs)?|see more jobs|apply( now)?|postuler( maintenant)?|candidater|en savoir plus|learn more|decouvrir|découvrir|details?|détails?|ici|here|>+|→|»)[\s:.!]*$/i;
@@ -38,7 +56,7 @@ const JT_SEPARATEUR = /^[\s\-_=–—*·•.~]{5,}$/;
 const JT_BLOCS_SANS_OFFRE = /(create (a )?job alerts?|cr[ée]er une alerte|similar jobs|see more jobs|voir plus d'offres|voir toutes les offres|offres similaires|jobs you may (also )?like)/i;
 
 /** Lignes sans information dans un bloc d'alerte (badges, ancienneté, salaire estimé…). */
-const JT_LIGNES_BRUIT = /^(nouveau|nouvelle|new|promu\(?e?\)?|promoted|sponsoris[ée]e?|actively recruiting|recrutement actif|recrute activement|candidature simplifi[ée]e|easy apply|il y a .*|\d+ ?(h|j|d|jours?|heures?|days?|hours?)( ago)?\+?|\d+ (jours?|heures?|days?|hours?) ago|publi[ée] .*|be an early applicant|.*candidats?|.*applicants?|.*anciens? [ée]l[èe]ves?.*|.*alumni.*|.*relations? travaillent.*|\d[\d\s\u00a0\u202f]* ?(relations?|anciens? coll[èe]gues?|connections?|former colleagues?)|(cette entreprise )?recrute activement|postulez avec .*|apply with .*|just posted|.*\((employer|glassdoor) est\.?\).*|.*\(glassdoor est\.?\).*|[£€$]\s?\d.*|\d[\d\s.,]*\s?k?\s?[£€$].*)$/i;
+const JT_LIGNES_BRUIT = /^(nouveau|nouvelle|new|promu\(?e?\)?|promoted|sponsoris[ée]e?|actively recruiting|recrutement actif|recrute activement|candidature simplifi[ée]e|easy apply|il y a .*|\d+ ?(h|j|d|jours?|heures?|days?|hours?)( ago)?\+?|\d+ (jours?|heures?|days?|hours?) ago|publi[ée] .*|be an early applicant|.*candidats?|.*applicants?|.*anciens? [ée]l[èe]ves?.*|.*alumni.*|.*relations? travaillent.*|\d[\d\s\u00a0\u202f]* ?(relations?|anciens? coll[èe]gues?|connections?|former colleagues?)|(cette entreprise )?recrute activement|postulez avec .*|apply with .*|just posted|\[image:[^\]]*\]|.*\((employer|glassdoor) est\.?\).*|.*\(glassdoor est\.?\).*|[£€$]\s?\d.*|\d[\d\s.,]*\s?k?\s?[£€$].*)$/i;
 
 /** Liens qui ne sont jamais une offre. */
 const JT_LIENS_EXCLUS = /(unsubscribe|desinscri|désinscri|desabonn|désabonn|opt-?out|preferences|préférences|privacy|confidentialit|mentions-legales|\/legal|\/cgu|\/terms|\/help|\/aide|\/support|settings|parametres|srch_|rjtredirect|facebook\.com|twitter\.com|\/\/x\.com|instagram\.com|youtube\.com|tiktok\.com|apps\.apple\.com|play\.google\.com|\.(png|jpe?g|gif|svg|webp)(\?|$)|^mailto:|^tel:|\/(feed|blog|login|signin|sign-in|account|mynetwork|notifications|messaging|search|recherche)(\/|\?|$)|linkedin\.com\/(comm\/)?in\/)/i;
@@ -193,7 +211,8 @@ function parserBlocStructure_(bloc, source) {
     if (iEtoile !== -1) {
         entreprise = l[iEtoile].replace(/\s*\d([.,]\d)?\s*★\s*$/, "");
         poste = l[iEtoile + 1];
-        lieu = l[iEtoile + 2] && ressembleLieu_(l[iEtoile + 2]) ? l[iEtoile + 2] : "";
+        // Après le titre vient le lieu (« White City » ne ressemble à aucune ville connue mais reste un lieu).
+        lieu = l[iEtoile + 2] && l[iEtoile + 2].length <= 50 ? l[iEtoile + 2] : "";
     } else {
         if (bloc.sens === "avant" && l.length > 3) l = l.slice(-3);
         if (l.length < 2 || l.length > 4) return null;
@@ -236,8 +255,17 @@ function criteresDepuisReglages_(r) {
         domaines: r.DOMAINES || [],
         villes: r.VILLES || [],
         motsContrat: motsContrat,
-        motsDomaine: (r.DOMAINES || []).map(norm).filter(Boolean)
+        motsDomaine: domainesAvecEquivalences_((r.DOMAINES || []).map(norm).filter(Boolean))
     };
+}
+
+/** Domaines saisis + leurs équivalences (sans doublon). */
+function domainesAvecEquivalences_(domaines) {
+    const res = [];
+    domaines.forEach(d => {
+        [d].concat(JT_EQUIVALENCES_DOMAINES[d] || []).forEach(x => { if (res.indexOf(x) === -1) res.push(x); });
+    });
+    return res;
 }
 
 /** Terme présent en mot entier dans un texte normalisé ? */

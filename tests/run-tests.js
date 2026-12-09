@@ -987,6 +987,21 @@ test("N2 : recommandation d'offre LinkedIn (« recrute au poste de ») écartée
         corps: "NTT DATA, Inc. recrute au poste de AI Engineer - Internship. Voir l'offre https://www.linkedin.com/comm/jobs/view/1 Candidature simplifiée"}, {});
     assert.strictEqual(r.decision, "IGNORE", r.niveau + " " + r.score + " " + r.motifs.join(" ; "));
 });
+test("équivalences de domaines : IA <-> AI, Data Science -> Data Scientist ; sans faux positif", () => {
+    const crit = g("criteresDepuisReglages_")({TYPES_CONTRAT: ["STAGE"], DOMAINES: ["Machine Learning", "IA", "Data Science", "Computer Vision", "Quant"]});
+    const c = t => g("correspondanceCriteres_")(t, crit);
+    assert.ok(c("Forward Deployed AI Engineer").domaine);
+    assert.ok(c("Robotics and AI Researcher").domaine);
+    assert.ok(c("Data Scientist, Fraud").domaine);
+    assert.ok(c("Analyste, Sciences des données et IA").domaine);
+    assert.ok(!c("DevOps Engineer").garde);
+    assert.ok(!c("Maintenance technician").domaine, "« ai » seulement en mot entier");
+    assert.ok(!c("Freelance Backend Engineer").garde);
+});
+test("Glassdoor : ligne [image: avatar] ignorée, lieu inconnu conservé", () => {
+    const p = g("parserBlocStructure_")({sens: "avant", lignes: ["[image: avatar]", "Imperial College London 4.3 ★", "Research Assistant in Health Data Science", "White City", "£45K - £59K (Employer est.) | 3d"]}, "Glassdoor");
+    assert.deepStrictEqual([p.poste, p.entreprise, p.lieu], ["Research Assistant in Health Data Science", "Imperial College London", "White City"]);
+});
 test("source structurée reconnue par le domaine d'envoi", () => {
     const s = g("sourceStructuree_");
     assert.strictEqual(s("LinkedIn <jobalerts-noreply@linkedin.com>"), "LinkedIn");
