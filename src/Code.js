@@ -18,15 +18,20 @@ function doGet(e) {
     }
     const demandeDebug = e && e.parameter && e.parameter.page === "debug";
     const t = HtmlService.createTemplateFromFile(demandeDebug && debugActif_() ? "ui/debug" : "ui/index");
-    return t.evaluate()
+    const page = t.evaluate()
         .setTitle("Mes candidatures")
         .addMetaTag("viewport", "width=device-width, initial-scale=1, viewport-fit=cover")
-        // Ajout à l'écran d'accueil (seules ces balises sont acceptées par HtmlService sur la page principale)
-        .addMetaTag("apple-mobile-web-app-capable", "yes")
-        .addMetaTag("mobile-web-app-capable", "yes")
-        .addMetaTag("apple-mobile-web-app-title", "Mes candidatures")
-        .addMetaTag("apple-mobile-web-app-status-bar-style", "default")
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+    // Ajout à l'écran d'accueil : balises facultatives. HtmlService en refuse certaines
+    // (« apple-mobile-web-app-title » lève une exception) : une balise refusée ne doit jamais casser la page.
+    [["apple-mobile-web-app-capable", "yes"], ["mobile-web-app-capable", "yes"]].forEach(b => {
+        try {
+            page.addMetaTag(b[0], b[1]);
+        } catch (err) {
+            console.warn("Balise meta refusée par HtmlService : " + b[0]);
+        }
+    });
+    return page;
 }
 
 /** Inclusion de fichiers HTML dans un template : <?!= include('ui/styles') ?> */
