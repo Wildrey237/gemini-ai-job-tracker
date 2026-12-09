@@ -200,6 +200,17 @@ function ligneDetailSuivi_(mail, info) {
         ` · « ${String(mail.sujet || "").substring(0, 70)} » · motifs : ${a.motifs.join(" ; ") || "-"}`;
 }
 
+/**
+ * « 2026-12-09 (mercredi) » : date de réception envoyée à l'IA (ligne RECU_LE), pour compléter l'année
+ * d'une date d'entretien. JS natif (sans Utilities / Session) : testable dans Node.
+ */
+function jourRecu_(d) {
+    if (!estDate_(d)) return null;
+    const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().substring(0, 10);
+    const jours = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+    return iso + " (" + jours[d.getDay()] + ")";
+}
+
 /* ---------------------------------------------------------------------------
  * REPRISE (UserProperties)
  * ------------------------------------------------------------------------- */
@@ -262,12 +273,7 @@ function appelerLotSuivi_(lot, modele, budget) {
         res.appels++;
         const p = promptSuivi_(reglage_("PROMPT_VERSION"), reglage_("PRENOM"));
         res.version = p.version;
-        // « 2026-12-09 (mercredi) » : permet à l'IA de compléter l'année d'une date d'entretien.
-        const jour = d => {
-            if (!estDate_(d)) return null;
-            const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().substring(0, 10);
-            return iso + " (" + d.toLocaleDateString("fr-FR", {weekday: "long"}) + ")";
-        };
+        const jour = jourRecu_;
         return appelerGemini_({
             modele: modele,
             role: "MODELE_SUIVI",

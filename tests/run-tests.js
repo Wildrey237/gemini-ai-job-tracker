@@ -1506,6 +1506,11 @@ test("NON_PERTINENT ne peut pas être validé", () => {
     assert.throws(() => g("planValidation_")(propBase({categorie: "NON_PERTINENT"}), {}, null, true, new Date()), /ignore-le/);
 });
 
+test("RECU_LE : « AAAA-MM-JJ (jour) » en français, sans services Google", () => {
+    assert.strictEqual(g("jourRecu_")(new Date(2026, 11, 9, 10, 0)), "2026-12-09 (mercredi)");
+    assert.strictEqual(g("jourRecu_")(null), null);
+});
+
 section("Comparaison des prompts (Echantillons)");
 test("comparerPrompts_ : taux par version, entreprise seulement si attendue, lignes non annotées ignorées", () => {
     const r = g("comparerPrompts_")([
