@@ -76,10 +76,10 @@ function utiliserSheetExistant_(url) {
     try {
         ss = SpreadsheetApp.openByUrl(String(url).trim());
     } catch (e) {
-        throw new Error("Impossible d'ouvrir ce fichier. Vérifie le lien et que tu y as accès.");
+        throw erreurUtilisateur_("Impossible d'ouvrir ce fichier. Vérifie le lien et que tu y as accès.");
     }
     if (!ss.getSheetByName("Candidatures")) {
-        throw new Error("Ce fichier n'a pas été créé par l'app (onglet Candidatures absent). Utilise plutôt « Importer ».");
+        throw erreurUtilisateur_("Ce fichier n'a pas été créé par l'app (onglet Candidatures absent). Utilise plutôt « Importer ».");
     }
     setPropUtilisateur_("SHEET_ID", ss.getId());
     oublierSheetCache_();
@@ -195,7 +195,7 @@ function ouvrirAncienSheet_(url) {
     try {
         return SpreadsheetApp.openByUrl(String(url || "").trim());
     } catch (e) {
-        throw new Error("Impossible d'ouvrir ce fichier. Vérifie le lien et que tu y as accès.");
+        throw erreurUtilisateur_("Impossible d'ouvrir ce fichier. Vérifie le lien et que tu y as accès.");
     }
 }
 
@@ -227,7 +227,7 @@ function lireOngletAncien_(source, nom) {
 function importerSheet_(url, prenom) {
     const source = ouvrirAncienSheet_(url);
     if (source.getId() === propUtilisateur_("SHEET_ID")) {
-        throw new Error("C'est déjà ton fichier de données actuel : rien à importer.");
+        throw erreurUtilisateur_("C'est déjà ton fichier de données actuel : rien à importer.");
     }
     creerEspace_(prenom);
     const conf = lireAncienneConfig_(source);

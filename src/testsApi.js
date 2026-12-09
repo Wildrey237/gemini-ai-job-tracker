@@ -2,11 +2,11 @@
  * TESTS DE L'API (phase 4) — à lancer depuis l'éditeur Apps Script.
  * Chaque test appelle les fonctions api* exactement comme le front.
  *
- * Les données de test sont préfixées « [TEST] ». Rien n'est supprimé physiquement (règle de l'app) :
- * en fin de test, les candidatures de test passent en ABANDON, les propositions en IGNOREE, les offres en IGNOREE.
+ * Les données de test sont préfixées « [TEST] » : elles sont exclues de l'Accueil, des Stats, des relances
+ * et des rappels. En fin de test, elles passent en ABANDON / IGNOREE ; test_nettoyerDonneesTest les efface.
  */
 
-const JT_PREFIXE_TEST = "[TEST] ";
+const JT_PREFIXE_TEST = "[TEST] "; // = JT_MARQUE_TEST + espace (littéral : aucun code au chargement ne dépend d'un autre fichier)
 
 /** Affiche un résultat d'API et renvoie data (ou null en cas d'échec). */
 function afficherApi_(nom, res) {
@@ -154,4 +154,37 @@ function test_api_scan() {
     console.log("DRY_RUN = " + reglage_("DRY_RUN"));
     const d = afficherApi_("apiLancerScan(SUIVI)", apiLancerScan("SUIVI"));
     if (d) console.log(d.message + "\n" + JSON.stringify(d.suivi, null, 2));
+}
+
+/**
+ * Supprime PHYSIQUEMENT les lignes de test (entreprise commençant par « [TEST] ») dans Candidatures,
+ * A_valider et Offres.
+ *
+ * SEULE EXCEPTION à la règle « aucune suppression physique » de l'app : ces lignes ont été créées par les
+ * fonctions test_api_* et ne sont pas des données de l'utilisatrice. Aucune autre ligne n'est touchée.
+ * Exécuté sous verrou utilisateur pour ne pas décaler les lignes pendant une analyse.
+ */
+function test_nettoyerDonneesTest() {
+    verifierAcces_();
+    sheetUtilisateur_();
+    const res = avecVerrouUtilisateur_("test_nettoyerDonneesTest", () => {
+        const bilan = {};
+        ["Candidatures", "A_valider", "Offres"].forEach(nom => {
+            invaliderTable_(nom);
+            const table = lireTable_(nom);
+            const lignes = table.lignes.filter(estDonneeTest_).map(o => o._ligne).sort((a, b) => b - a);
+            // Google refuse de supprimer toutes les lignes non figées : on garde au moins une ligne vide.
+            const f = table.feuille;
+            if (lignes.length && f.getMaxRows() - lignes.length <= Math.max(1, f.getFrozenRows())) f.insertRowAfter(f.getMaxRows());
+            // Du bas vers le haut : les numéros de ligne restants ne bougent pas.
+            lignes.forEach(n => table.feuille.deleteRow(n));
+            bilan[nom] = lignes.length;
+            invaliderTable_(nom);
+        });
+        return bilan;
+    }, 10000);
+    if (!res.ok) return console.error("Une analyse est en cours : relance dans quelques minutes.");
+    const msg = `Données de test supprimées : ${res.data.Candidatures} candidature(s), ${res.data.A_valider} proposition(s), ${res.data.Offres} offre(s).`;
+    writeLog_("test_nettoyerDonneesTest", msg, "Non", "");
+    console.log("✅ " + msg);
 }

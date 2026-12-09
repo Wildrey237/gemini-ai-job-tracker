@@ -87,6 +87,30 @@ function estDate_(v) {
     return Object.prototype.toString.call(v) === "[object Date]" && !isNaN(v.getTime());
 }
 
+/**
+ * Erreur PRÉVISIBLE (saisie invalide, état incompatible, prérequis manquant…) : message affiché tel quel
+ * à l'utilisatrice, jamais journalisée comme une erreur (Erreur = Oui est réservé aux vraies exceptions).
+ */
+function erreurUtilisateur_(message, code) {
+    const e = new Error(message);
+    e.code = code || "SAISIE";
+    e.attendue = true;
+    return e;
+}
+
+/** Préfixe des données créées par les tests depuis l'éditeur (test_api_*). */
+const JT_MARQUE_TEST = "[TEST]";
+
+/** Ligne de test ? (entreprise commençant par « [TEST] ») */
+function estDonneeTest_(o) {
+    return !!o && String(o.entreprise || "").trim().indexOf(JT_MARQUE_TEST) === 0;
+}
+
+/** Liste sans les données de test : Accueil, Stats, relances et rappels ne les comptent jamais. */
+function sansDonneesTest_(liste) {
+    return (liste || []).filter(o => !estDonneeTest_(o));
+}
+
 /** Lit un JSON sans planter. */
 function jsonSur_(texte, defaut) {
     if (texte === null || texte === undefined || texte === "") return defaut;
@@ -99,5 +123,5 @@ function jsonSur_(texte, defaut) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {normaliserTexte_, extraireDomaine_, domaineRacine_, nomAffichage_, decouperListe_, cleOffre_, hashTexte_, estDate_, jsonSur_};
+    module.exports = {erreurUtilisateur_, estDonneeTest_, sansDonneesTest_, normaliserTexte_, extraireDomaine_, domaineRacine_, nomAffichage_, decouperListe_, cleOffre_, hashTexte_, estDate_, jsonSur_};
 }

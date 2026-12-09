@@ -30,11 +30,11 @@ function nettoyerCorrections_(corrections) {
         if (c[k] === undefined || c[k] === null) return;
         res[k] = String(c[k]).trim().substring(0, 500);
     });
-    if (res.categorie && JT_ENUMS.CATEGORIE.indexOf(res.categorie) === -1) throw new Error(`Catégorie inconnue : ${res.categorie}`);
-    if (res.date_evenement && !/^\d{4}-\d{2}-\d{2}$/.test(res.date_evenement)) throw new Error("La date doit être au format AAAA-MM-JJ.");
-    if (res.heure_evenement && !/^([01]\d|2[0-3]):[0-5]\d$/.test(res.heure_evenement)) throw new Error("L'heure doit être au format HH:MM.");
-    if (res.lien_offre && !/^https?:\/\//i.test(res.lien_offre)) throw new Error("Le lien doit commencer par http:// ou https://");
-    if (res.type_contrat && JT_ENUMS.TYPE_CONTRAT.indexOf(res.type_contrat) === -1) throw new Error(`Type de contrat inconnu : ${res.type_contrat}`);
+    if (res.categorie && JT_ENUMS.CATEGORIE.indexOf(res.categorie) === -1) throw erreurUtilisateur_(`Catégorie inconnue : ${res.categorie}`);
+    if (res.date_evenement && !/^\d{4}-\d{2}-\d{2}$/.test(res.date_evenement)) throw erreurUtilisateur_("La date doit être au format AAAA-MM-JJ.");
+    if (res.heure_evenement && !/^([01]\d|2[0-3]):[0-5]\d$/.test(res.heure_evenement)) throw erreurUtilisateur_("L'heure doit être au format HH:MM.");
+    if (res.lien_offre && !/^https?:\/\//i.test(res.lien_offre)) throw erreurUtilisateur_("Le lien doit commencer par http:// ou https://");
+    if (res.type_contrat && JT_ENUMS.TYPE_CONTRAT.indexOf(res.type_contrat) === -1) throw erreurUtilisateur_(`Type de contrat inconnu : ${res.type_contrat}`);
     return res;
 }
 
@@ -61,7 +61,7 @@ function planValidation_(p, corr, cible, choixNouvelle, maintenant) {
         categorie: p.categorie, entreprise: p.entreprise, poste: p.poste, lieu: p.lieu,
         date_evenement: p.date_evenement, heure_evenement: p.heure_evenement, lien_offre: p.lien_offre, type_contrat: ""
     }, corr || {});
-    if (v.categorie === "NON_PERTINENT") throw new Error("Ce mail est marqué « sans rapport » : ignore-le plutôt.");
+    if (v.categorie === "NON_PERTINENT") throw erreurUtilisateur_("Ce mail est marqué « sans rapport » : ignore-le plutôt.");
     const recu = estDate_(p.recu_le) ? p.recu_le : maintenant;
     const evenement = {
         type: v.categorie,
@@ -81,11 +81,9 @@ function planValidation_(p, corr, cible, choixNouvelle, maintenant) {
 
     if (!cible) {
         if (!choixNouvelle && p.type !== "NOUVELLE") {
-            const err = new Error("Choisis la candidature concernée par ce mail (ou « nouvelle candidature »).");
-            err.code = "CHOIX_REQUIS";
-            throw err;
+            throw erreurUtilisateur_("Choisis la candidature concernée par ce mail (ou « nouvelle candidature »).", "CHOIX_REQUIS");
         }
-        if (!v.entreprise) throw new Error("Indique le nom de l'entreprise avant de valider.");
+        if (!v.entreprise) throw erreurUtilisateur_("Indique le nom de l'entreprise avant de valider.");
         const statut = JT_STATUT_PAR_CATEGORIE[v.categorie] || "ENVOYEE";
         return {
             action: "CREER",
@@ -128,13 +126,13 @@ function ajouterThreadId_(liste, threadId) {
  */
 function appliquerProposition_(id, corrections, candidatureIdChoisie) {
     const p = trouverParId_("A_valider", id);
-    if (!p) throw new Error("Cette proposition n'existe plus.");
-    if (p.etat !== "EN_ATTENTE") throw new Error("Cette proposition a déjà été traitée.");
+    if (!p) throw erreurUtilisateur_("Cette proposition n'existe plus.");
+    if (p.etat !== "EN_ATTENTE") throw erreurUtilisateur_("Cette proposition a déjà été traitée.");
     const corr = nettoyerCorrections_(corrections);
     const choixNouvelle = candidatureIdChoisie === JT_CHOIX_NOUVELLE;
     const idCible = choixNouvelle ? null : (candidatureIdChoisie || p.candidature_id || null);
     const cible = idCible ? trouverParId_("Candidatures", idCible) : null;
-    if (idCible && !cible) throw new Error("La candidature choisie n'existe plus.");
+    if (idCible && !cible) throw erreurUtilisateur_("La candidature choisie n'existe plus.");
     const maintenant = new Date();
     const plan = planValidation_(p, corr, cible, choixNouvelle, maintenant);
 

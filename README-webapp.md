@@ -111,7 +111,9 @@ Toutes les fonctions renvoient `{ok: true, data}` ou `{ok: false, code, erreur}`
 | `apiLancerScan("SUIVI" \| "OFFRES" \| "TOUT")` | refus clair si clé ou critères manquants (`PREREQUIS_MANQUANTS`) ou analyse en cours (`OCCUPE`) ; renvoie un bilan + `message` |
 | `apiTerminerRodage()` / `apiDemarrerRodage()` | mode test / période de rodage |
 
-Tests depuis l'éditeur : `test_api_accueil`, `test_api_candidatures`, `test_api_propositions`, `test_api_entretienAgenda` (crée un vrai événement demain 10 h, à supprimer ensuite), `test_api_offres`, `test_api_stats`, `test_api_reglages`, `test_api_guide`, `test_api_scan`. Les données de test sont préfixées `[TEST]` et finissent en ABANDON / IGNOREE (jamais supprimées).
+Tests depuis l'éditeur : `test_api_accueil`, `test_api_candidatures`, `test_api_propositions`, `test_api_entretienAgenda` (crée un vrai événement demain 10 h, à supprimer ensuite), `test_api_offres`, `test_api_stats`, `test_api_reglages`, `test_api_guide`, `test_api_scan`. Les données de test sont préfixées `[TEST]` : elles sont exclues de l'Accueil, des Stats, des relances et des rappels, et finissent en ABANDON / IGNOREE. `test_nettoyerDonneesTest` les supprime physiquement (uniquement les lignes dont l'entreprise commence par `[TEST]` dans Candidatures, A_valider et Offres) : c'est la **seule** exception à la règle « aucune suppression physique ».
+
+**Onglet `logs`** : `Erreur = Oui` est réservé aux vraies exceptions (bug, service Google en échec) et aux problèmes d'IA qui demandent une action (modèle introuvable, clé refusée). Les erreurs prévisibles (saisie invalide, `CHOIX_REQUIS`, proposition déjà traitée…) ne sont pas journalisées ; prérequis manquants, analyse déjà en cours et erreurs IA passagères (quota, indisponibilité) le sont avec `Erreur = Non`.
 
 ## 7. Mode debug
 

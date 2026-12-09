@@ -47,9 +47,7 @@ function estAutorise_() {
 /** Lève une erreur ACCES_REFUSE si l'utilisateur n'est pas autorisé. */
 function verifierAcces_() {
     if (!estAutorise_()) {
-        const err = new Error("Accès non autorisé.");
-        err.code = "ACCES_REFUSE";
-        throw err;
+        throw erreurUtilisateur_("Accès non autorisé.", "ACCES_REFUSE");
     }
 }
 
@@ -80,17 +78,13 @@ function sheetUtilisateur_() {
     if (_jtSheetCache) return _jtSheetCache;
     const id = propUtilisateur_("SHEET_ID");
     if (!id) {
-        const err = new Error("Ton espace n'est pas encore créé.");
-        err.code = "ESPACE_ABSENT";
-        throw err;
+        throw erreurUtilisateur_("Ton espace n'est pas encore créé.", "ESPACE_ABSENT");
     }
     try {
         _jtSheetCache = SpreadsheetApp.openById(id);
         return _jtSheetCache;
     } catch (e) {
-        const err = new Error("Ton fichier de données est introuvable (supprimé ou plus accessible).");
-        err.code = "SHEET_INTROUVABLE";
-        throw err;
+        throw erreurUtilisateur_("Ton fichier de données est introuvable (supprimé ou plus accessible).", "SHEET_INTROUVABLE");
     }
 }
 

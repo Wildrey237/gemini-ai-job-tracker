@@ -105,6 +105,15 @@ function analyserReponseGemini_(codeHttp, texte, modele) {
     return {ok: true, data: json, jetons: {entree: u.promptTokenCount || 0, sortie: u.candidatesTokenCount || 0}};
 }
 
+/**
+ * L'erreur demande-t-elle une action de l'utilisatrice (modèle, clé, requête refusée) ?
+ * Oui -> Erreur = Oui dans logs. Les erreurs passagères (quota, indisponibilité, budget, réseau,
+ * réponse illisible) sont réessayées au passage suivant et notées avec Erreur = Non.
+ */
+function erreurIAGrave_(code) {
+    return ["MODELE_INTROUVABLE", "CLE_ABSENTE", "CLE_INVALIDE", "CLE_REFUSEE"].indexOf(code) !== -1 || /^HTTP_/.test(String(code || ""));
+}
+
 /** Attente avant le prochain appel pour respecter RPM_MAX (0 si inutile). */
 function attenteCadence_(dernierAppelMs, maintenantMs, rpmMax) {
     if (!dernierAppelMs) return 0;
@@ -233,5 +242,5 @@ function appelerGemini_(o) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {requeteGemini_, analyserReponseGemini_, messageErreurIA_, attenteCadence_};
+    module.exports = {requeteGemini_, analyserReponseGemini_, messageErreurIA_, attenteCadence_, erreurIAGrave_};
 }

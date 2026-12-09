@@ -63,13 +63,14 @@ function executerDeclencheur_(nom, fn, options) {
         try {
             verifierPrerequisScan_();
         } catch (e) {
-            writeLog_(nom, "Analyse automatique non lancée.", "Oui", e.message);
+            writeLog_(nom, "Analyse automatique non lancée : " + e.message, "Non", "");
             return;
         }
     }
     try {
         avecVerrouUtilisateur_(nom, fn, 30000);
     } catch (e) {
-        writeLog_(nom, "Erreur pendant l'exécution automatique.", "Oui", e && e.stack ? e.stack : String(e));
+        if (e && e.attendue) writeLog_(nom, e.message, "Non", "");
+        else writeLog_(nom, "Erreur pendant l'exécution automatique.", "Oui", e && e.stack ? e.stack : String(e));
     }
 }

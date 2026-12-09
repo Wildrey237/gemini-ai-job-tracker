@@ -352,7 +352,7 @@ function pipelineOffres_(options) {
                 arret = {code: e.code, message: e.message};
                 break;
             }
-            writeLog_(nom, `Lot de ${lot.length} bloc(s) non analysé.`, "Oui", e.message);
+            writeLog_(nom, `Lot de ${lot.length} bloc(s) non analysé.`, erreurIAGrave_(e.code) ? "Oui" : "Non", e.message);
             lot.forEach(x => { x.mail.enAttente--; });
             continue;
         }
@@ -380,7 +380,7 @@ function pipelineOffres_(options) {
     if (arret) {
         stats.arretIA = arret.code;
         writeLog_(nom, "Analyse IA des offres interrompue : les alertes concernées seront reprises au prochain passage.",
-            arret.code === "QUOTA_JOUR" ? "Non" : "Oui", arret.message);
+            erreurIAGrave_(arret.code) ? "Oui" : "Non", arret.message);
     }
 
     // Une alerte est terminée si tous ses blocs ont été traités.

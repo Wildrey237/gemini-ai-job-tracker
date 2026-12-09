@@ -16,8 +16,10 @@
 function apiAccueil() {
     return api_("apiAccueil", () => {
         const r = reglages_();
+        // Les données [TEST] (test_api_*) ne comptent ni dans les KPI, ni dans les relances.
         const res = calculerAccueil_(
-            lireTable_("Candidatures").lignes, lireTable_("A_valider").lignes, lireTable_("Offres").lignes, r, new Date()
+            sansDonneesTest_(lireTable_("Candidatures").lignes), sansDonneesTest_(lireTable_("A_valider").lignes),
+            sansDonneesTest_(lireTable_("Offres").lignes), r, new Date()
         );
         const dernier = parseInt(propUtilisateur_(JT_CURSEUR_SUIVI) || "0", 10);
         res.dernierScan = dernier ? new Date(dernier * 1000).toISOString() : null;
@@ -41,7 +43,7 @@ function apiListerCandidatures(filtre) {
         return listerCandidatures_(filtre || {}).map(c => {
             const o = objetPublic_(c);
             delete o.historique;
-            o.joursSansNouvelles = joursSansNouvelles_(c, maintenant, r.RELANCE_JOURS);
+            o.joursSansNouvelles = estDonneeTest_(c) ? 0 : joursSansNouvelles_(c, maintenant, r.RELANCE_JOURS);
             return o;
         });
     });
@@ -51,7 +53,7 @@ function apiListerCandidatures(filtre) {
 function apiCandidature(id) {
     return api_("apiCandidature", () => {
         const c = trouverParId_("Candidatures", id);
-        if (!c) throw new Error("Candidature introuvable.");
+        if (!c) throw erreurUtilisateur_("Candidature introuvable.");
         const o = objetPublic_(c);
         o.historique = (Array.isArray(c.historique) ? c.historique.slice() : [])
             .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
@@ -125,7 +127,7 @@ function apiIgnorerProposition(id) {
 function apiListerOffres(etat) {
     return api_("apiListerOffres", () => {
         const e = etat || "NOUVELLE";
-        if (JT_ENUMS.ETAT_OFFRE.indexOf(e) === -1) throw new Error(`État inconnu : ${e}`);
+        if (JT_ENUMS.ETAT_OFFRE.indexOf(e) === -1) throw erreurUtilisateur_(`État inconnu : ${e}`);
         return listerOffres_(e).map(objetPublic_);
     });
 }
@@ -173,7 +175,7 @@ function apiEnregistrerGuide(etat) {
         if (e.checklist !== undefined) {
             const c = Object.assign({}, reglage_("CHECKLIST") || {});
             Object.keys(e.checklist || {}).forEach(k => {
-                if (JT_CHECKLIST_ETAPES.indexOf(k) === -1) throw new Error(`Étape de checklist inconnue : ${k}`);
+                if (JT_CHECKLIST_ETAPES.indexOf(k) === -1) throw erreurUtilisateur_(`Étape de checklist inconnue : ${k}`);
                 c[k] = !!e.checklist[k];
             });
             maj.CHECKLIST = c;
@@ -188,7 +190,7 @@ function apiEnregistrerGuide(etat) {
  * ------------------------------------------------------------------------- */
 
 function apiStats() {
-    return api_("apiStats", () => calculerStats_(lireTable_("Candidatures").lignes, new Date()));
+    return api_("apiStats", () => calculerStats_(sansDonneesTest_(lireTable_("Candidatures").lignes), new Date()));
 }
 
 /* ---------------------------------------------------------------------------
@@ -248,7 +250,7 @@ function apiEnregistrerReglages(obj) {
 function apiLancerScan(type) {
     return api_("apiLancerScan", () => {
         const t = String(type || "TOUT").toUpperCase();
-        if (["SUIVI", "OFFRES", "TOUT"].indexOf(t) === -1) throw new Error(`Type d'analyse inconnu : ${t}`);
+        if (["SUIVI", "OFFRES", "TOUT"].indexOf(t) === -1) throw erreurUtilisateur_(`Type d'analyse inconnu : ${t}`);
         verifierPrerequisScan_();
         const res = avecVerrouUtilisateur_("apiLancerScan", () => {
             const budget = creerBudget_(JT_BUDGET_MS);
@@ -262,9 +264,7 @@ function apiLancerScan(type) {
             return bilan;
         }, 2000);
         if (!res.ok) {
-            const e = new Error("Une analyse est déjà en cours. Réessaie dans quelques minutes.");
-            e.code = "OCCUPE";
-            throw e;
+            throw erreurUtilisateur_("Une analyse est déjà en cours. Réessaie dans quelques minutes.", "OCCUPE");
         }
         return res.data;
     });

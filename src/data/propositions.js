@@ -56,9 +56,9 @@ function creerPropositions_(liste) {
 
 /** Marque une proposition VALIDEE ou IGNOREE. */
 function marquerProposition_(id, etat) {
-    if (JT_ENUMS.ETAT_PROPOSITION.indexOf(etat) === -1) throw new Error(`État inconnu : ${etat}`);
+    if (JT_ENUMS.ETAT_PROPOSITION.indexOf(etat) === -1) throw erreurUtilisateur_(`État inconnu : ${etat}`);
     const p = trouverParId_("A_valider", id);
-    if (!p) throw new Error("Proposition introuvable.");
+    if (!p) throw erreurUtilisateur_("Proposition introuvable.");
     p.etat = etat;
     p.traite_le = new Date();
     majObjets_("A_valider", [p]);

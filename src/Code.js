@@ -47,6 +47,9 @@ function echapperHtml_(s) {
     return String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 }
 
+/** Erreurs prévisibles qui laissent tout de même une ligne dans logs (Erreur = Non). */
+const JT_CODES_A_TRACER = ["PREREQUIS_MANQUANTS", "OCCUPE", "SHEET_INTROUVABLE"];
+
 /**
  * Enveloppe commune de toutes les fonctions api*.
  * options.espace : true (défaut) = l'espace doit exister ; false = utilisable pendant l'onboarding.
@@ -63,7 +66,11 @@ function api_(nom, fn, options) {
         return {ok: true, data: fn()};
     } catch (e) {
         const code = e && e.code ? e.code : "ERREUR";
-        if (code !== "ACCES_REFUSE") {
+        if (e && e.attendue) {
+            // Erreur prévisible (saisie, état, prérequis) : pas une erreur technique.
+            // Seuls quelques cas utiles au suivi laissent une trace, avec Erreur = Non.
+            if (JT_CODES_A_TRACER.indexOf(code) !== -1) writeLog_(nom, e.message, "Non", "");
+        } else {
             writeLog_(nom, "Erreur renvoyée à l'app.", "Oui", e && e.stack ? e.stack : String(e));
         }
         return {ok: false, code: code, erreur: (e && e.message) || "Une erreur est survenue."};
@@ -161,7 +168,7 @@ function apiEnregistrerCriteres(criteres) {
         if (c.TYPES_CONTRAT !== undefined) {
             const types = decouperListe_(c.TYPES_CONTRAT).map(t => t.toUpperCase());
             types.forEach(t => {
-                if (JT_ENUMS.TYPE_CONTRAT.indexOf(t) === -1) throw new Error(`Type de contrat inconnu : ${t}`);
+                if (JT_ENUMS.TYPE_CONTRAT.indexOf(t) === -1) throw erreurUtilisateur_(`Type de contrat inconnu : ${t}`);
             });
             maj.TYPES_CONTRAT = types;
         }

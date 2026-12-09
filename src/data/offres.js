@@ -73,9 +73,9 @@ function listerOffres_(etat) {
  * Renvoie {offre, candidature|null}.
  */
 function changerEtatOffre_(id, etat) {
-    if (JT_ENUMS.ETAT_OFFRE.indexOf(etat) === -1) throw new Error(`État inconnu : ${etat}`);
+    if (JT_ENUMS.ETAT_OFFRE.indexOf(etat) === -1) throw erreurUtilisateur_(`État inconnu : ${etat}`);
     const o = trouverParId_("Offres", id);
-    if (!o) throw new Error("Offre introuvable.");
+    if (!o) throw erreurUtilisateur_("Offre introuvable.");
     let candidature = null;
     if (etat === "GARDEE") {
         candidature = o.candidature_id ? trouverParId_("Candidatures", o.candidature_id) : null;

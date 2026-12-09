@@ -36,7 +36,7 @@ function exporterEchantillonsDryRun(jours, max) {
     const nom = "exporterEchantillonsDryRun";
     if (!reglage_("DRY_RUN")) {
         const msg = "DRY_RUN est désactivé : passe DRY_RUN à TRUE dans l'onglet Reglages, puis relance.";
-        writeLog_(nom, msg, "Oui", "");
+        writeLog_(nom, msg, "Non", "");
         console.error(msg);
         return {ok: false, erreur: msg};
     }

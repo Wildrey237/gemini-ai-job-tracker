@@ -35,16 +35,16 @@ function validerChampsCandidature_(champs, creation) {
         }
         propre[k] = v;
     });
-    if (creation && !propre.entreprise) throw new Error("Le nom de l'entreprise est obligatoire.");
-    if (propre.entreprise !== undefined && !propre.entreprise) throw new Error("Le nom de l'entreprise ne peut pas être vide.");
+    if (creation && !propre.entreprise) throw erreurUtilisateur_("Le nom de l'entreprise est obligatoire.");
+    if (propre.entreprise !== undefined && !propre.entreprise) throw erreurUtilisateur_("Le nom de l'entreprise ne peut pas être vide.");
     if (propre.statut !== undefined && JT_ENUMS.STATUT.indexOf(propre.statut) === -1) {
-        throw new Error(`Statut inconnu : ${propre.statut}`);
+        throw erreurUtilisateur_(`Statut inconnu : ${propre.statut}`);
     }
     if (propre.type_contrat && JT_ENUMS.TYPE_CONTRAT.indexOf(propre.type_contrat) === -1) {
-        throw new Error(`Type de contrat inconnu : ${propre.type_contrat}`);
+        throw erreurUtilisateur_(`Type de contrat inconnu : ${propre.type_contrat}`);
     }
     if (propre.lien_offre && !/^https?:\/\//i.test(propre.lien_offre)) {
-        throw new Error("Le lien de l'offre doit commencer par http:// ou https://");
+        throw erreurUtilisateur_("Le lien de l'offre doit commencer par http:// ou https://");
     }
     return propre;
 }
@@ -103,7 +103,7 @@ function ajouterCandidaturesBrutes_(liste) {
 /** Modifie les champs éditables d'une candidature. */
 function modifierCandidature_(id, champs) {
     const c = trouverParId_("Candidatures", id);
-    if (!c) throw new Error("Candidature introuvable.");
+    if (!c) throw erreurUtilisateur_("Candidature introuvable.");
     const propre = validerChampsCandidature_(champs, false);
     const ancienStatut = c.statut;
     Object.keys(propre).forEach(k => { c[k] = propre[k]; });
@@ -137,7 +137,7 @@ function ajouterEvenementMemoire_(c, type, texte, threadId, extra) {
 /** Ajoute un événement et enregistre. */
 function ajouterEvenement_(id, type, texte, threadId) {
     const c = trouverParId_("Candidatures", id);
-    if (!c) throw new Error("Candidature introuvable.");
+    if (!c) throw erreurUtilisateur_("Candidature introuvable.");
     ajouterEvenementMemoire_(c, type, texte, threadId);
     majObjets_("Candidatures", [c]);
     return c;
@@ -145,9 +145,9 @@ function ajouterEvenement_(id, type, texte, threadId) {
 
 /** Change le statut et note l'événement. */
 function changerStatut_(id, statut, note) {
-    if (JT_ENUMS.STATUT.indexOf(statut) === -1) throw new Error(`Statut inconnu : ${statut}`);
+    if (JT_ENUMS.STATUT.indexOf(statut) === -1) throw erreurUtilisateur_(`Statut inconnu : ${statut}`);
     const c = trouverParId_("Candidatures", id);
-    if (!c) throw new Error("Candidature introuvable.");
+    if (!c) throw erreurUtilisateur_("Candidature introuvable.");
     const ancien = c.statut;
     c.statut = statut;
     if (statut === "ENVOYEE" && !c.date_envoi) c.date_envoi = new Date();

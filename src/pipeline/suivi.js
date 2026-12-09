@@ -362,7 +362,7 @@ function pipelineSuivi_(options) {
         const info = normaliserResultatIA_(brut, mail);
         if (!info) {
             stats.abandonnes++;
-            writeLog_(nom, `Mail abandonné : pas de réponse exploitable de l'IA (« ${String(mail.sujet).substring(0, 80)} »).`, "Oui", "");
+            writeLog_(nom, `Mail abandonné : pas de réponse exploitable de l'IA (« ${String(mail.sujet).substring(0, 80)} »).`, "Non", "");
             aLabelliser.push({thread: mail.thread, label: null});
             termines.push({mail: mail, info: null, brut: null});
             return;
@@ -420,7 +420,7 @@ function pipelineSuivi_(options) {
             stats.appelsIA += 1;
             stats.envoyesIA -= lot.length;
             if (JT_ERREURS_IA_BLOQUANTES.indexOf(e.code) !== -1) arret = {code: e.code, message: e.message};
-            else writeLog_(nom, `Lot de ${lot.length} mail(s) non analysé : nouvel essai au prochain passage.`, "Oui", e.message);
+            else writeLog_(nom, `Lot de ${lot.length} mail(s) non analysé : nouvel essai au prochain passage.`, erreurIAGrave_(e.code) ? "Oui" : "Non", e.message);
             lot.forEach(m => aReprendre.push([m.id, m.tentatives + (arret ? 0 : 1)]));
             stats.reportes += lot.length;
             return;
@@ -438,7 +438,7 @@ function pipelineSuivi_(options) {
     });
     if (arret) {
         stats.arretIA = arret.code;
-        writeLog_(nom, "Analyse IA interrompue : les mails concernés seront repris au prochain passage.", arret.code === "QUOTA_JOUR" ? "Non" : "Oui", arret.message);
+        writeLog_(nom, "Analyse IA interrompue : les mails concernés seront repris au prochain passage.", erreurIAGrave_(arret.code) ? "Oui" : "Non", arret.message);
     }
 
     // Écritures

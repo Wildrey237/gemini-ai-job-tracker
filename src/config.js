@@ -213,9 +213,7 @@ function verifierPrerequisScan_() {
         manques.push("tes critères de recherche (types de contrat ou domaines)");
     }
     if (manques.length > 0) {
-        const err = new Error(`Analyse impossible : il manque ${manques.join(" et ")}. Tu peux les compléter dans Réglages.`);
-        err.code = "PREREQUIS_MANQUANTS";
-        throw err;
+        throw erreurUtilisateur_(`Analyse impossible : il manque ${manques.join(" et ")}. Tu peux les compléter dans Réglages.`, "PREREQUIS_MANQUANTS");
     }
 }
 
@@ -260,10 +258,10 @@ function validerReglagesSaisis_(obj) {
     const res = {};
     Object.keys(obj || {}).forEach(cle => {
         const regle = JT_REGLAGES_EDITABLES[cle];
-        if (!regle) throw new Error(`Ce réglage ne peut pas être modifié ici : ${cle}`);
+        if (!regle) throw erreurUtilisateur_(`Ce réglage ne peut pas être modifié ici : ${cle}`);
         const type = JT_REGLAGES_DEFAUT[cle][0];
         let v = obj[cle];
-        const err = m => new Error(`${regle.libelle} : ${m}`);
+        const err = m => erreurUtilisateur_(`${regle.libelle} : ${m}`);
         if (type === "bool") {
             v = v === true || String(v).toLowerCase() === "true";
         } else if (type === "entier") {

@@ -1265,6 +1265,58 @@ test("offre gardée -> candidature A_POSTULER créée une seule fois", () => {
 });
 
 
+section("Journal : seules les vraies exceptions sont des erreurs");
+function contexteApi() {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    S.logs = [];
+    vm.runInContext(`verifierAcces_ = () => {}; sheetUtilisateur_ = () => ({}); migrerSiBesoin_ = () => {};
+        writeLog_ = (f, m, e, d) => logs.push({f: f, m: m, e: e});`, S);
+    return S;
+}
+test("api_ : erreur prévisible -> message renvoyé, aucune ligne Erreur = Oui", () => {
+    const S = contexteApi();
+    const r = vm.runInContext(`api_("apiX", () => { throw erreurUtilisateur_("Choisis la candidature.", "CHOIX_REQUIS"); })`, S);
+    assert.strictEqual(r.ok, false);
+    assert.strictEqual(r.code, "CHOIX_REQUIS");
+    assert.strictEqual(r.erreur, "Choisis la candidature.");
+    assert.strictEqual(S.logs.length, 0);
+    vm.runInContext(`api_("apiX", () => planValidation_({categorie: "REFUS", type: "MISE_A_JOUR"}, {}, null, false, new Date()))`, S);
+    vm.runInContext(`api_("apiX", () => validerReglagesSaisis_({RAPPEL_HEURE: 99}))`, S);
+    vm.runInContext(`api_("apiX", () => nettoyerCorrections_({date_evenement: "hier"}))`, S);
+    assert.strictEqual(S.logs.length, 0, JSON.stringify(S.logs));
+});
+test("api_ : prérequis manquants tracés avec Erreur = Non ; vraie exception avec Erreur = Oui", () => {
+    const S = contexteApi();
+    vm.runInContext(`api_("apiLancerScan", () => { throw erreurUtilisateur_("Analyse impossible : il manque ta clé.", "PREREQUIS_MANQUANTS"); })`, S);
+    assert.deepStrictEqual(S.logs.map(l => l.e), ["Non"]);
+    const r = vm.runInContext(`api_("apiX", () => { null.x; })`, S);
+    assert.strictEqual(r.code, "ERREUR");
+    assert.deepStrictEqual(S.logs.map(l => l.e), ["Non", "Oui"]);
+});
+test("erreurs IA : seules modèle / clé / HTTP inattendu sont graves", () => {
+    const grave = g("erreurIAGrave_");
+    ["MODELE_INTROUVABLE", "CLE_INVALIDE", "CLE_REFUSEE", "HTTP_400"].forEach(c => assert.ok(grave(c), c));
+    ["QUOTA_JOUR", "QUOTA", "INDISPONIBLE", "BUDGET", "RESEAU", "REPONSE_INVALIDE"].forEach(c => assert.ok(!grave(c), c));
+});
+
+section("Données [TEST]");
+test("[TEST] exclues de l'Accueil (KPI, relances) et des Stats", () => {
+    const sans = g("sansDonneesTest_");
+    const cands = candsP4.concat([
+        {id: "t1", statut: "ENVOYEE", entreprise: "[TEST] Acme", date_envoi: jAvant(30), date_derniere_activite: jAvant(30), historique: []},
+        {id: "t2", statut: "REFUS", entreprise: " [TEST] Nova", date_envoi: jAvant(5), historique: []}
+    ]);
+    const props = propsP4.concat([{id: "pt", etat: "EN_ATTENTE", categorie: "REFUS", entreprise: "[TEST] Acme"}]);
+    const a = g("calculerAccueil_")(sans(cands), sans(props), sans(offresP4), {OBJECTIF_JOUR: 2, RELANCE_JOURS: 14}, nowP4);
+    assert.strictEqual(a.kpi.total, 6);
+    assert.strictEqual(a.aValider, 1);
+    assert.deepStrictEqual(a.relances.map(x => x.id), ["a"]);
+    assert.strictEqual(g("calculerStats_")(sans(cands), nowP4).envoyees, 5);
+    assert.ok(!g("estDonneeTest_")({entreprise: "Testeur [TEST]"}), "seulement en début de nom");
+});
+
+
 console.log("\n  Sortie de l'entonnoir par fixture :\n  " + tableau.join("\n  "));
 
 console.log(`\n${reussis} réussi(s), ${echecs} échec(s)`);
