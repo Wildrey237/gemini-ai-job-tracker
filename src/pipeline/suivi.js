@@ -299,6 +299,7 @@ function pipelineSuivi_(options) {
     };
 
     // N0 : reprise du passage précédent, puis requêtes Gmail depuis le curseur
+    const chrono = creerChrono_();
     const ctx = contexteTri_();
     const apres = lireCurseur_(JT_CURSEUR_SUIVI) - JT_RECOUVREMENT_CURSEUR_S;
     const collecte = {};
@@ -307,6 +308,7 @@ function pipelineSuivi_(options) {
         .concat(collecterMessages_(requetesSuivi_(ctx, "after:" + apres, true), {apresEpoch: apres, budget: budget, stats: collecte}))
         .filter((e, i, tous) => tous.findIndex(x => x.message.getId() === e.message.getId()) === i);
     stats.plafondGmail = !!collecte.plafond;
+    chrono.etape("Gmail");
 
     // DRY_RUN : les mails déjà présents dans Echantillons ne sont pas réanalysés (pas de second appel IA).
     const dejaTest = dryRun ? idsEchantillons_() : {};
@@ -394,6 +396,7 @@ function pipelineSuivi_(options) {
         restants.forEach(m => aIA.push(m));
     }
 
+    chrono.etape("tri");
     // N4 : Gemini en lots
     let arret = null;
     if (aIA.length > 0 && appelsIAAujourdhui_() >= r.APPELS_IA_MAX_JOUR) arret = {code: "QUOTA_JOUR", message: messageErreurIA_("QUOTA_JOUR")};
@@ -442,6 +445,7 @@ function pipelineSuivi_(options) {
         writeLog_(nom, "Analyse IA interrompue : les mails concernés seront repris au prochain passage.", erreurIAGrave_(arret.code) ? "Oui" : "Non", arret.message);
     }
 
+    chrono.etape("IA");
     // Écritures
     if (dryRun) {
         ecrireEchantillonsSuivi_(termines);
@@ -457,6 +461,8 @@ function pipelineSuivi_(options) {
     }
     if (dryRun) stats.propositions = propositions.length;
 
+    chrono.etape("écriture");
+    stats.durees = chrono.durees();
     const sansIA = stats.N1 + stats.N2 + stats.N3;
     const moyenne = stats.appelsIA ? Math.round(10 * stats.envoyesIA / stats.appelsIA) / 10 : 0;
     writeLog_(nom + (dryRun ? " [TEST]" : ""),
@@ -467,7 +473,8 @@ function pipelineSuivi_(options) {
         (stats.reportes ? ` | ${stats.reportes} reporté(s)` : "") +
         (stats.versOffres ? ` | ${stats.versOffres} laissé(s) au pipeline Offres` : "") +
         (stats.dejaVusTest ? ` | ${stats.dejaVusTest} déjà analysé(s) en test` : "") +
-        (stats.arretBudget ? " | arrêt budget temps" : "") + (stats.plafondGmail ? " | plafond Gmail atteint (suite au prochain passage)" : ""),
+        (stats.arretBudget ? " | arrêt budget temps" : "") + (stats.plafondGmail ? " | plafond Gmail atteint (suite au prochain passage)" : "") +
+        ` | durées : ${chrono.texte()}`,
         "Non", "");
     return stats;
 }

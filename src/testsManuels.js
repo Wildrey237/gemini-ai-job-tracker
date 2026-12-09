@@ -200,12 +200,26 @@ function test_phase3_modeleIntrouvable() {
     console.log("Erreur mémorisée effacée.");
 }
 
+/**
+ * Garde-fou des tests de pipeline : ils ne tournent qu'en mode test (DRY_RUN = TRUE),
+ * sauf si JT_TEST_AUTORISER_REEL est passé à true volontairement.
+ */
+const JT_TEST_AUTORISER_REEL = false;
+
+function exigerModeTest_(nom) {
+    if (reglage_("DRY_RUN") || JT_TEST_AUTORISER_REEL) return true;
+    console.error(`❌ ${nom} non lancé : DRY_RUN est à FALSE (le test poserait des labels et créerait des propositions). ` +
+        "Passe DRY_RUN à TRUE dans l'onglet Reglages (ou lance test_demarrerRodage), puis relance.");
+    return false;
+}
+
 /** Lance le pipeline Suivi maintenant (comme un scan manuel). En DRY_RUN : rien n'est écrit sauf logs + Echantillons. */
 function test_phase3_suivi() {
     verifierAcces_();
     sheetUtilisateur_();
     migrerSiBesoin_();
     verifierPrerequisScan_();
+    if (!exigerModeTest_("test_phase3_suivi")) return;
     console.log("DRY_RUN = " + reglage_("DRY_RUN"));
     const res = avecVerrouUtilisateur_("test_phase3_suivi", () => pipelineSuivi_({manuel: true}), 5000);
     console.log(JSON.stringify(res, null, 2));
@@ -217,6 +231,7 @@ function test_phase3_offres() {
     sheetUtilisateur_();
     migrerSiBesoin_();
     verifierPrerequisScan_();
+    if (!exigerModeTest_("test_phase3_offres")) return;
     console.log("DRY_RUN = " + reglage_("DRY_RUN") + " | sources : " + JSON.stringify(reglage_("SOURCES_NEWSLETTERS")));
     const res = avecVerrouUtilisateur_("test_phase3_offres", () => pipelineOffres_(), 5000);
     console.log(JSON.stringify(res, null, 2));
@@ -226,4 +241,75 @@ function test_phase3_offres() {
 function test_demarrerRodage() {
     verifierAcces_();
     console.log(JSON.stringify(demarrerRodage_(), null, 2));
+}
+
+/**
+ * Annule les effets d'une analyse lancée par erreur en mode réel, pour que le rodage revoie ces mails :
+ *  - retire les labels JT/vu, JT/candidature, JT/reponse, JT/offres de toutes les conversations
+ *    (uniquement ces labels de l'app ; les mails eux-mêmes ne sont pas touchés) ;
+ *  - efface les curseurs et la file de reprise ;
+ *  - remet DRY_RUN à TRUE si une période de rodage a été démarrée.
+ * Les propositions déjà créées dans A_valider sont conservées (à valider ou ignorer dans l'app).
+ */
+function test_reinitialiserAnalyses() {
+    verifierAcces_();
+    sheetUtilisateur_();
+    const res = avecVerrouUtilisateur_("test_reinitialiserAnalyses", () => {
+        const bilan = {};
+        [JT_LABELS.VU, JT_LABELS.CANDIDATURE, JT_LABELS.REPONSE, JT_LABELS.OFFRES].forEach(nom => {
+            const label = GmailApp.getUserLabelByName(nom);
+            let n = 0;
+            if (label) {
+                for (let i = 0; i < 50; i++) {
+                    const threads = label.getThreads(0, 100);
+                    if (threads.length === 0) break;
+                    label.removeFromThreads(threads);
+                    n += threads.length;
+                }
+            }
+            bilan[nom] = n;
+        });
+        ["DERNIER_SCAN_SUIVI", "DERNIER_SCAN_OFFRES", "REPRISE_SUIVI", "TEST_OFFRES_VUS"].forEach(k => setPropUtilisateur_(k, ""));
+        if (reglage_("RODAGE_DEBUT")) setReglage_("DRY_RUN", true);
+        return bilan;
+    }, 10000);
+    if (!res.ok) return console.error("Une analyse est en cours : relance dans quelques minutes.");
+    const enAttente = listerPropositions_("EN_ATTENTE").length;
+    const msg = "Analyses réinitialisées : labels retirés " + JSON.stringify(res.data) +
+        `, curseurs et reprise effacés, DRY_RUN = ${reglage_("DRY_RUN")}. ${enAttente} proposition(s) toujours en attente dans A_valider (conservées).`;
+    writeLog_("test_reinitialiserAnalyses", msg, "Non", "");
+    console.log("✅ " + msg);
+}
+
+/**
+ * Diagnostic du pipeline Offres, SANS IA et sans rien écrire : pour la dernière alerte de chaque source
+ * (14 derniers jours), affiche les blocs découpés, le résultat du parseur dédié et du pré-filtre mots-clés.
+ * Copie la sortie et envoie-la : elle sert à ajuster le découpage, les parseurs et les mots-clés.
+ */
+function test_phase3_blocsAlerte() {
+    verifierAcces_();
+    const r = reglages_();
+    const crit = criteresDepuisReglages_(r);
+    console.log(`Critères : contrats ${JSON.stringify(r.TYPES_CONTRAT)} | domaines ${JSON.stringify(r.DOMAINES)}`);
+    contexteTri_().sourcesNewsletters.slice(0, 15).forEach(src => {
+        const t0 = Date.now();
+        const threads = GmailApp.search("from:(" + src + ") newer_than:14d", 0, 1);
+        if (threads.length === 0) return console.log(`\n— ${src} : aucune alerte sur 14 jours`);
+        const msgs = threads[0].getMessages();
+        const m = msgs[msgs.length - 1];
+        const texte = texteAlerte_(m);
+        const blocs = decouperBlocs_(texte);
+        const structuree = sourceStructuree_(m.getFrom());
+        console.log(`\n— ${src} | « ${String(m.getSubject()).substring(0, 70)} » | ${msgs.length} message(s) dans la conversation | ` +
+            `texte ${texte.length} car. (${(m.getPlainBody() || "").match(/https?:\/\//g) ? "texte brut" : "HTML"}) | ` +
+            `${blocs.length} bloc(s) | parseur dédié : ${structuree || "non"} | ${Date.now() - t0} ms`);
+        blocs.slice(0, 12).forEach((b, i) => {
+            const corr = correspondanceCriteres_(b.texte, crit);
+            const p = structuree ? parserBlocStructure_(b) : null;
+            console.log(`  ${i + 1}. [${corr.garde ? "GARDÉ" : "écarté"}${corr.contrat ? " " + corr.contrat : ""}${corr.domaine ? " domaine" : ""}] ` +
+                `${b.lignes.join(" / ").substring(0, 140)}` + (structuree ? `\n     parseur : ${p ? p.poste + " | " + p.entreprise + " | " + (p.lieu || "-") : "ÉCHEC"}` : "") +
+                `\n     lien : ${b.lien.substring(0, 90)}`);
+        });
+        if (blocs.length === 0) console.log("  Début du texte : " + texte.replace(/\s+/g, " ").substring(0, 400));
+    });
 }

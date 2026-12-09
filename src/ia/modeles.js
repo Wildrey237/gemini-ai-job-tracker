@@ -19,10 +19,10 @@ const JT_PREFERENCES_MODELES = {
 
 /** Modèles jamais proposés par défaut : ni choisis automatiquement (2.5), ni placés en tête du menu (2.5, 3.1-flash-lite). */
 const JT_MODELES_JAMAIS_AUTO = /^gemini-2\./;
-const JT_MODELES_EN_FIN_DE_MENU = /^(gemini-2\.|gemini-3\.1-flash-lite$)/;
+const JT_MODELES_EN_FIN_DE_MENU = /^(gemini-2\.|gemini-3\.1-flash-lite)/;
 
 /** Modèles Gemini spécialisés, inutiles pour du texte → JSON. */
-const JT_MODELES_SPECIALISES = /(tts|image|imagen|embedding|live|audio|native|robotics|computer-use|veo|learnlm)/i;
+const JT_MODELES_SPECIALISES = /(tts|image|imagen|embedding|live|audio|native|robotics|computer-use|veo|learnlm|banana|transcribe|customtools)/i;
 
 const JT_PROP_MODELES = "MODELES_DISPONIBLES";
 

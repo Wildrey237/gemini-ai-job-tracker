@@ -265,19 +265,27 @@ function pipelineOffres_(options) {
         return stats;
     }
 
-    // N0 : tous les messages reçus après le curseur (une alerte quotidienne peut s'empiler dans la même conversation)
+    // N0 : tous les messages reçus après le curseur (une alerte quotidienne peut s'empiler dans la même conversation).
+    // Parcours du plus récent au plus ancien, arrêt au premier message antérieur au curseur : une conversation
+    // LinkedIn peut contenir des centaines d'alertes, et chaque getDate() / getFrom() est un appel Gmail.
+    const chrono = creerChrono_();
     const moi = utilisateurCourant_();
     const vusTest = dryRun ? lireIdsTestOffres_() : [];
     const threads = GmailApp.search(q, 0, JT_MAX_THREADS_REQUETE);
     stats.plafondGmail = threads.length >= JT_MAX_THREADS_REQUETE;
     const mails = [];
     threads.forEach(t => {
-        t.getMessages().forEach(m => {
-            if (m.getDate().getTime() / 1000 < apres || adresseSeule_(m.getFrom()) === moi) return;
-            if (vusTest.indexOf(m.getId()) !== -1) return;
-            mails.push({message: m, thread: t, de: m.getFrom(), date: m.getDate(), enAttente: 0, fini: false});
-        });
+        const messages = t.getMessages();
+        for (let k = messages.length - 1; k >= 0; k--) {
+            const m = messages[k];
+            const date = m.getDate();
+            if (date.getTime() / 1000 < apres) break;
+            const de = m.getFrom();
+            if (adresseSeule_(de) === moi || vusTest.indexOf(m.getId()) !== -1) continue;
+            mails.push({message: m, thread: t, de: de, date: date, enAttente: 0, fini: false});
+        }
     });
+    chrono.etape("Gmail");
 
     const crit = criteresDepuisReglages_(r);
     const cles = clesOffresExistantes_();
@@ -329,6 +337,7 @@ function pipelineOffres_(options) {
         mail.fini = true;
     }
 
+    chrono.etape("découpage");
     // N4 : l'IA note les blocs restants, 15 par appel
     let arret = null;
     for (let i = 0; i < aIA.length; i += JT_TAILLE_LOT_OFFRES) {
@@ -384,6 +393,7 @@ function pipelineOffres_(options) {
             erreurIAGrave_(arret.code) ? "Oui" : "Non", arret.message);
     }
 
+    chrono.etape("IA");
     // Une alerte est terminée si tous ses blocs ont été traités.
     const finis = mails.filter(m => m.fini && m.enAttente <= 0);
     if (dryRun) {
@@ -399,11 +409,14 @@ function pipelineOffres_(options) {
         if (!stats.arretBudget && !stats.plafondGmail && !arret && finis.length === mails.length) avancerCurseur_(JT_CURSEUR_OFFRES, debutEpoch);
     }
 
+    chrono.etape("écriture");
+    stats.durees = chrono.durees();
     writeLog_(nom + (dryRun ? " [TEST]" : ""),
         `${stats.alertes} alerte(s) | ${stats.blocs} bloc(s) | ${stats.ecartesMotsCles} écarté(s) par mots-clés | ${stats.doublons} doublon(s) | ` +
         `${stats.sansIA} offre(s) lue(s) sans IA | ${stats.envoyesIA} bloc(s) notés par l'IA en ${stats.appelsIA} appel(s) | ` +
         `${stats.horsCible} hors cible | ${stats.ajoutees} offre(s) ${dryRun ? "trouvée(s) (non enregistrées)" : "ajoutée(s)"}` +
-        (stats.arretBudget ? " | arrêt budget temps" : "") + (stats.plafondGmail ? " | plafond Gmail atteint" : ""),
+        (stats.arretBudget ? " | arrêt budget temps" : "") + (stats.plafondGmail ? " | plafond Gmail atteint" : "") +
+        ` | durées : ${chrono.texte()}`,
         "Non", "");
     return stats;
 }

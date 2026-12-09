@@ -111,6 +111,27 @@ function sansDonneesTest_(liste) {
     return (liste || []).filter(o => !estDonneeTest_(o));
 }
 
+/**
+ * Chronomètre par étape : c.etape("gmail") clôt l'étape en cours sous ce nom ; c.texte() -> « Gmail 2,1 s · IA 3 s ».
+ */
+function creerChrono_() {
+    let t = Date.now();
+    const durees = {};
+    return {
+        etape: nom => {
+            const n = Date.now();
+            durees[nom] = (durees[nom] || 0) + (n - t);
+            t = n;
+        },
+        durees: () => {
+            const res = {};
+            Object.keys(durees).forEach(k => { res[k] = Math.round(durees[k] / 100) / 10; });
+            return res;
+        },
+        texte: () => Object.keys(durees).map(k => `${k} ${String(Math.round(durees[k] / 100) / 10).replace(".", ",")} s`).join(" · ")
+    };
+}
+
 /** Lit un JSON sans planter. */
 function jsonSur_(texte, defaut) {
     if (texte === null || texte === undefined || texte === "") return defaut;
@@ -123,5 +144,5 @@ function jsonSur_(texte, defaut) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {erreurUtilisateur_, estDonneeTest_, sansDonneesTest_, normaliserTexte_, extraireDomaine_, domaineRacine_, nomAffichage_, decouperListe_, cleOffre_, hashTexte_, estDate_, jsonSur_};
+    module.exports = {creerChrono_, erreurUtilisateur_, estDonneeTest_, sansDonneesTest_, normaliserTexte_, extraireDomaine_, domaineRacine_, nomAffichage_, decouperListe_, cleOffre_, hashTexte_, estDate_, jsonSur_};
 }
