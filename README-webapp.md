@@ -174,7 +174,8 @@ Tests Node des fonctions pures (nettoyage, tri, extraction, rapprochement, impor
   - Test : `test_phase6_detectionSources`.
 
 - **Refus automatique sans réponse** (`appliquerRefusAuto_`, une fois par jour avec le déclencheur horaire) :
-  - une candidature « Envoyée » sans aucune activité depuis `REFUS_AUTO_JOURS` jours passe en « Refus » (Réglages > Rappels, 60 par défaut, 0 = jamais) ;
+  - une candidature « Envoyée » ou « Entretien » sans aucune nouvelle depuis `REFUS_AUTO_JOURS` jours passe en « Refus » (Réglages > Rappels, 60 par défaut, 0 = jamais). Après un entretien daté, le délai court depuis la date de l'entretien : un entretien à venir n'est jamais classé en refus ;
+  - une candidature refusée n'est jamais proposée en relance (bouton « Noter une relance » masqué) ;
   - l'historique l'indique, et noter une relance remet le compteur à zéro ;
   - ces refus ne comptent pas comme des réponses dans les statistiques ;
   - quand le délai change dans Réglages, la règle est appliquée tout de suite.

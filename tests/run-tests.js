@@ -1571,13 +1571,25 @@ test("refus auto : ENVOYEE sans activité depuis N jours, relance = compteur rem
         {id: "a", entreprise: "Acme", statut: "ENVOYEE", date_envoi: j(70), date_derniere_activite: j(70)},
         {id: "b", entreprise: "Nova", statut: "ENVOYEE", date_envoi: j(70), date_derniere_activite: j(10), historique: [{type: "RELANCE"}]},
         {id: "c", entreprise: "Zeta", statut: "ENTRETIEN", date_envoi: j(90), date_derniere_activite: j(90)},
+        {id: "f", entreprise: "Futur", statut: "ENTRETIEN", date_envoi: j(90), date_derniere_activite: j(90),
+            historique: [{type: "ENTRETIEN", date_evenement: new Date(now.getTime() + 5 * 86400000).toISOString().substring(0, 10)}]},
+        {id: "g", entreprise: "Recent", statut: "ENTRETIEN", date_envoi: j(90), date_derniere_activite: j(90),
+            historique: [{type: "ENTRETIEN", date_evenement: new Date(now.getTime() - 20 * 86400000).toISOString().substring(0, 10)}]},
+        {id: "h", entreprise: "Refusee", statut: "REFUS", date_envoi: j(90), date_derniere_activite: j(90)},
         {id: "d", entreprise: "[TEST] X", statut: "ENVOYEE", date_envoi: j(90), date_derniere_activite: j(90)},
         {id: "e", entreprise: "Omega", statut: "ENVOYEE", date_envoi: j(61), date_derniere_activite: null}
     ];
     const r = g("candidaturesSansReponse_")(cands, now, 60);
-    assert.deepStrictEqual(Array.from(r.map(c => c.id)), ["a", "e"]);
+    assert.deepStrictEqual(Array.from(r.map(c => c.id)), ["a", "c", "e"],
+        "Zeta : entretien sans nouvelle depuis 90 j ; Futur (entretien à venir) et Recent (entretien il y a 20 j) gardés ; déjà refusée ignorée");
     assert.strictEqual(g("candidaturesSansReponse_")(cands, now, 0).length, 0, "0 = désactivé");
     assert.strictEqual(g("JT_REGLAGES_DEFAUT").REFUS_AUTO_JOURS[1], 60);
+});
+test("relances : jamais pour une candidature refusée (même sans nouvelles depuis longtemps)", () => {
+    const now = new Date(2026, 11, 9);
+    const vieux = new Date(2026, 8, 1);
+    assert.strictEqual(g("joursSansNouvelles_")({statut: "REFUS", date_envoi: vieux, date_derniere_activite: vieux}, now, 14), 0);
+    assert.ok(g("joursSansNouvelles_")({statut: "ENVOYEE", date_envoi: vieux, date_derniere_activite: vieux}, now, 14) > 0);
 });
 test("stats : un refus automatique ne compte pas comme une réponse", () => {
     const now = new Date(2026, 11, 9);

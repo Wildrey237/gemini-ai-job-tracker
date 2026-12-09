@@ -248,7 +248,8 @@ function htmlFiche(c) {
       (c.statut === "A_POSTULER" ? '<span class="sous-titre">À postuler : touche « Envoyée » quand c\'est fait.</span>' : "") + "</div>" +
     '<div class="rangee deux">' +
       (urlSure(c.lien_offre) ? '<a class="btn principal" href="' + esc(c.lien_offre) + '" target="_blank" rel="noopener">Voir l\'offre</a>' : '<a class="btn" href="#/modifier/' + encodeURIComponent(c.id) + '">Ajouter le lien</a>') +
-      '<button class="btn" data-act="relance" data-id="' + esc(c.id) + '">Noter une relance</button></div>' +
+      // Pas de relance pour une candidature refusée ou retirée.
+      (c.statut === "REFUS" || c.statut === "ABANDON" ? "" : '<button class="btn" data-act="relance" data-id="' + esc(c.id) + '">Noter une relance</button>') + "</div>" +
     (c.joursSansNouvelles ? '<div class="bandeau alerte">Pas de réponse depuis ' + c.joursSansNouvelles + " jours : c'est le bon moment pour relancer.</div>" : "") +
     (c.prochaine_etape ? '<div class="bandeau info"><b>Prochaine étape :</b> ' + esc(c.prochaine_etape) + "</div>" : "") +
     '<div class="pile" style="gap:12px"><h2 class="titre-2">Historique</h2><div class="historique">' +

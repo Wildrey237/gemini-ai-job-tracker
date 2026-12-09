@@ -179,21 +179,38 @@ function libelleStatut_(statut) {
 
 /* ---------------------------------------------------------------------------
  * REFUS AUTOMATIQUE SANS RÉPONSE
- * Une candidature ENVOYEE sans aucune activité depuis REFUS_AUTO_JOURS jours (réglage, 60 par défaut,
- * 0 = désactivé) passe en REFUS. L'événement est marqué auto = "REFUS_AUTO" : il reste visible dans
+ * Une candidature ENVOYEE ou ENTRETIEN sans aucune activité depuis REFUS_AUTO_JOURS jours (réglage, 60 par
+ * défaut, 0 = désactivé) passe en REFUS. Après un entretien daté, le délai court à partir de la date de
+ * l'entretien (un entretien à venir n'est jamais classé en refus). L'événement est marqué auto = "REFUS_AUTO" : il reste visible dans
  * l'historique, se défait d'un tap (statut « Envoyée ») et ne compte pas comme une vraie réponse
  * dans les statistiques. Une relance notée remet le compteur à zéro (date de dernière activité).
  * ------------------------------------------------------------------------- */
 
 const JT_PROP_DERNIER_REFUS_AUTO = "DERNIER_REFUS_AUTO";
 
-/** Candidatures à classer en refus (pure) : ENVOYEE, hors [TEST], dernière activité plus vieille que `jours`. */
+/** Statuts « en attente d'une réponse » concernés par le refus automatique. */
+const JT_STATUTS_REFUS_AUTO = ["ENVOYEE", "ENTRETIEN"];
+
+/**
+ * Date à partir de laquelle on attend une réponse : la plus récente entre la dernière activité (ou l'envoi)
+ * et la date d'un entretien noté dans l'historique (« date_evenement », posé à la validation d'un entretien).
+ */
+function dateDerniereAttente_(c) {
+    const dates = [versDate_(c.date_derniere_activite) || versDate_(c.date_envoi)];
+    (Array.isArray(c.historique) ? c.historique : []).forEach(e => {
+        if (e && e.date_evenement) dates.push(versDate_(e.date_evenement));
+    });
+    const valides = dates.filter(Boolean).map(d => d.getTime());
+    return valides.length ? new Date(Math.max.apply(null, valides)) : null;
+}
+
+/** Candidatures à classer en refus (pure) : ENVOYEE ou ENTRETIEN, hors [TEST], sans nouvelle depuis `jours` jours. */
 function candidaturesSansReponse_(candidatures, maintenant, jours) {
     const j = parseInt(jours, 10) || 0;
     if (j <= 0) return [];
     return (candidatures || []).filter(c => {
-        if (c.statut !== "ENVOYEE" || estDonneeTest_(c)) return false;
-        const ref = versDate_(c.date_derniere_activite) || versDate_(c.date_envoi);
+        if (JT_STATUTS_REFUS_AUTO.indexOf(c.statut) === -1 || estDonneeTest_(c)) return false;
+        const ref = dateDerniereAttente_(c);
         return !!ref && (maintenant.getTime() - ref.getTime()) / 86400000 >= j;
     });
 }
@@ -211,7 +228,8 @@ function appliquerRefusAuto_(options) {
     const maintenant = new Date();
     const aClasser = candidaturesSansReponse_(lireTable_("Candidatures").lignes, maintenant, jours);
     aClasser.forEach(c => {
-        ajouterEvenementMemoire_(c, "STATUT", `Classée en refus automatiquement : pas de réponse depuis ${jours} jours`, null,
+        const apres = c.statut === "ENTRETIEN" ? " après l'entretien" : "";
+        ajouterEvenementMemoire_(c, "STATUT", `Classée en refus automatiquement : pas de réponse${apres} depuis ${jours} jours`, null,
             {statut: "REFUS", auto: "REFUS_AUTO"});
         c.statut = "REFUS";
         c.maj_le = maintenant;
