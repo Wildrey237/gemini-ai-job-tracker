@@ -126,11 +126,20 @@ function contratDepuisTexte_(t) {
     return "AUTRE";
 }
 
-/** Ligne de l'ancien tableau sans poste dont l'« entreprise » est un nom de domaine (ex. base44.com). */
-function ligneAncienneSansInteret_(entreprise, poste) {
+/**
+ * Ligne de l'ancien tableau sans poste dont l'« entreprise » n'est sans doute pas un employeur : un nom de domaine
+ * (ex. base44.com) ou un expéditeur non employeur (plateforme, messagerie, « noreply »…). Elle n'est pas gardée
+ * dans Candidatures : elle part dans « À valider » avec la mention « À vérifier (import) ».
+ */
+function ligneAncienneAVerifier_(entreprise, poste) {
     const p = String(poste || "").trim();
     if (p && p !== "Inconnu") return false;
-    return /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(entreprise || "").trim());
+    const e = String(entreprise || "").trim();
+    if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(e)) return true;
+    const n = normaliserTexte_(e);
+    if (!n) return false;
+    if (/\b(no ?reply|ne pas repondre|notifications?|newsletter|mailer daemon|postmaster)\b/.test(n)) return true;
+    return JT_PLATEFORMES.some(x => normaliserTexte_(x) === n);
 }
 
 /** Clé d'un import de candidature (pour ne pas importer deux fois la même ligne). */
@@ -154,8 +163,6 @@ function candidatureDepuisAncien_(row, formules, idx, maintenant) {
     const statutFormule = /^=/.test(String(form("statut") || ""));
     const statut = statutDepuisAncien_(val("statut"), statutFormule, val("postule"), !!dateEnvoi);
     const poste = String(val("poste") || "").trim();
-    // Sans poste, une « entreprise » qui est un nom de domaine (base44.com) vient d'un mail mal lu : ignorée.
-    if (ligneAncienneSansInteret_(entreprise, poste)) return {ignoree: true, entreprise: entreprise};
     const remarques = historiqueDepuisRemarque_(val("remarque"), dateEnvoi);
     // L'événement d'import est daté du jour réel de l'import ; l'envoi garde sa propre date (date_envoi).
     const historique = [{date: maintenant.toISOString(), type: "CREATION", texte: "Importée depuis l'ancien tableau"}].concat(remarques);
@@ -182,7 +189,9 @@ function candidatureDepuisAncien_(row, formules, idx, maintenant) {
         thread_ids: "",
         domaine_expediteur: "",
         cree_le: maintenant,
-        maj_le: maintenant
+        maj_le: maintenant,
+        // Sans poste, une « entreprise » qui est un domaine ou un expéditeur non employeur : à vérifier (À valider).
+        aVerifier: ligneAncienneAVerifier_(entreprise, poste)
     };
 }
 
@@ -252,7 +261,7 @@ function reglagesDepuisParametres_(valeurs) {
 if (typeof module !== "undefined") {
     module.exports = {offreImportable_, 
         indexColonnes_, dateDepuisAncien_, lienDepuisAncien_, statutDepuisAncien_,
-        historiqueDepuisRemarque_, contratDepuisTexte_, cleImportCandidature_, ligneAncienneSansInteret_, valeurNonSpecifiee_,
+        historiqueDepuisRemarque_, contratDepuisTexte_, cleImportCandidature_, ligneAncienneAVerifier_, valeurNonSpecifiee_,
         candidatureDepuisAncien_, offreDepuisAncien_, reglagesDepuisParametres_
     };
 }

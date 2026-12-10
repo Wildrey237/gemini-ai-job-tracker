@@ -173,28 +173,77 @@ function completerReglagesParDefaut_() {
 const JT_MIGRATIONS = {
     2: migrerModelesV2_,
     3: migrerReferenceV3_,
-    4: migrerSansReponseV4_
+    // 4 : remplacée par 5 (même correction, idempotente) : un compte en v3 ou en v4 passe par migrerStatutsV5_.
+    5: migrerStatutsV5_
 };
 
+/** Propositions « À vérifier (import) » déjà en attente, par entreprise normalisée (pas de doublon). */
+function importsAVerifierExistants_() {
+    const deja = {};
+    lireTable_("A_valider").lignes.forEach(p => {
+        if (p.etat === "EN_ATTENTE" && /^À vérifier \(import\)/.test(String(p.resume || ""))) deja[normaliserTexte_(p.entreprise)] = true;
+    });
+    return deja;
+}
+
 /**
- * v4 — Statut « Sans réponse » et historique propre :
- *  - les candidatures classées « en refus automatiquement » passent en SANS_REPONSE (migrerCandidatureV4_) ;
+ * v5 — Idempotente :
+ *  - statut posé automatiquement (« Classée en refus automatiquement », ou « Sans réponse » après un entretien) :
+ *    Entretien / Offre remis si c'était le statut d'avant, sinon « Sans réponse » ; une ligne
+ *    « Statut corrigé (migration) » est ajoutée à l'historique (migrerCandidatureStatuts_) ;
+ *  - vrais refus (mail, ancien tableau) intacts ;
  *  - événements vides ou « ****** » retirés, « Importée depuis l'ancien tableau » datée du jour de l'import ;
+ *  - lignes importées sans poste dont l'entreprise est un domaine ou un expéditeur : déplacées dans À valider
+ *    (« À vérifier (import) »), rien n'est perdu ;
  *  - réglage REFUS_AUTO_JOURS recopié dans SANS_REPONSE_JOURS.
- * La liste déroulante du statut (nouvelle valeur) est remise par assurerSchema_, appelé juste après. Idempotent.
+ * La liste déroulante du statut (nouvelle valeur) est remise par assurerSchema_, appelé juste après.
  */
-function migrerSansReponseV4_() {
+function migrerStatutsV5_() {
     const brut = reglagesBruts_();
     if (brut.REFUS_AUTO_JOURS !== undefined && brut.REFUS_AUTO_JOURS !== "" && brut.SANS_REPONSE_JOURS === undefined) {
         setReglage_("SANS_REPONSE_JOURS", convertirReglage_("entier", brut.REFUS_AUTO_JOURS, JT_REGLAGES_DEFAUT.SANS_REPONSE_JOURS[1]));
     }
-    const lignes = lireTable_("Candidatures").lignes;
-    const avant = lignes.filter(c => c.statut === "REFUS").length;
-    const modifiees = lignes.filter(c => migrerCandidatureV4_(c));
+    const table = lireTable_("Candidatures");
+    const maintenant = new Date();
+    const aDeplacer = table.lignes.filter(c => candidatureImportAVerifier_(c));
+    const corrections = [];
+    const modifiees = table.lignes.filter(c => {
+        if (aDeplacer.indexOf(c) !== -1) return false;
+        const r = migrerCandidatureStatuts_(c, maintenant);
+        if (r && r.apres) corrections.push(`${c.entreprise} : ${libelleStatut_(r.avant)} → ${libelleStatut_(r.apres)}`);
+        return !!r;
+    });
     if (modifiees.length) majObjets_("Candidatures", modifiees);
-    const passees = avant - lignes.filter(c => c.statut === "REFUS").length;
-    writeLog_("migration", `Statut « Sans réponse » : ${passees} candidature(s) classée(s) automatiquement en refus passent en « Sans réponse » ; ` +
-        `${modifiees.length} historique(s) nettoyé(s).`, "Non", "");
+    if (aDeplacer.length) {
+        const deja = importsAVerifierExistants_();
+        creerPropositions_(aDeplacer.filter(c => !deja[normaliserTexte_(c.entreprise)]).map(propositionImportAVerifier_));
+        // Suppression demandée explicitement (cahier des charges) : la ligne vit désormais dans À valider.
+        blocsLignes_(aDeplacer.map(c => c._ligne)).forEach(b => table.feuille.deleteRows(b[0], b[1]));
+        invaliderTable_("Candidatures");
+    }
+    writeLog_("migration", `Statuts automatiques corrigés : ${corrections.length} (${corrections.join(" ; ") || "aucun"}) ; ` +
+        `${modifiees.length - corrections.length} historique(s) nettoyé(s) ; ${aDeplacer.length} ligne(s) importée(s) déplacée(s) dans À valider.`, "Non", "");
+}
+
+/**
+ * Aperçu de la migration v5 sur le compte courant, sans rien écrire. À lancer depuis l'éditeur Apps Script :
+ * le résultat est dans le journal d'exécution.
+ */
+function test_migrationStatuts_dryRun() {
+    verifierAcces_();
+    sheetUtilisateur_();
+    const lignes = lireTable_("Candidatures").lignes;
+    const plan = planMigrationStatuts_(lignes, new Date());
+    const compte = {};
+    lignes.forEach(c => { compte[c.statut] = (compte[c.statut] || 0) + 1; });
+    plan.statuts.forEach(x => { compte[x.avant]--; compte[x.apres] = (compte[x.apres] || 0) + 1; });
+    plan.aVerifier.forEach(x => { compte[x.statut]--; });
+    console.log("Statuts corrigés (" + plan.statuts.length + ") :\n" +
+        plan.statuts.map(x => `${x.entreprise} | ${x.poste} | ${libelleStatut_(x.avant)} -> ${libelleStatut_(x.apres)}`).join("\n"));
+    console.log("Déplacées dans À valider (" + plan.aVerifier.length + ") :\n" + plan.aVerifier.map(x => `${x.entreprise} | ${libelleStatut_(x.statut)}`).join("\n"));
+    console.log("Historiques nettoyés seulement : " + plan.historiques);
+    console.log("Compteurs après migration : " + JSON.stringify(compte));
+    return plan;
 }
 
 /**
@@ -284,7 +333,7 @@ function importerSheet_(url, prenom) {
     creerEspace_(prenom);
     const conf = lireAncienneConfig_(source);
     const maintenant = new Date();
-    const bilan = {candidatures: {importees: 0, deja: 0, ignorees: 0}, offres: {importees: 0, deja: 0}, reglages: [], cleDisponible: !!conf.GEMINI_KEY};
+    const bilan = {candidatures: {importees: 0, deja: 0, aVerifier: 0}, offres: {importees: 0, deja: 0}, reglages: [], cleDisponible: !!conf.GEMINI_KEY};
 
     // 1. Applications -> Candidatures
     const apps = lireOngletAncien_(source, conf.SHEET_NAME || "Applications");
@@ -295,23 +344,29 @@ function importerSheet_(url, prenom) {
             dejaLa[cleImportCandidature_(c.entreprise, c.poste, c.date_envoi)] = true;
         });
         const nouvelles = [];
+        const aVerifier = [];
+        const dejaAVerifier = importsAVerifierExistants_();
         for (let r = 1; r < apps.valeurs.length; r++) {
             const c = candidatureDepuisAncien_(apps.valeurs[r], apps.formules[r], idx, maintenant);
             if (!c) continue;
-            if (c.ignoree) { // sans poste et « entreprise » = un nom de domaine (ex. base44.com) : pas une candidature
-                bilan.candidatures.ignorees++;
-                continue;
-            }
             const cle = cleImportCandidature_(c.entreprise, c.poste, c.date_envoi);
             if (dejaLa[cle]) {
                 bilan.candidatures.deja++;
                 continue;
             }
             dejaLa[cle] = true;
+            if (c.aVerifier) { // sans poste et « entreprise » = un domaine ou un expéditeur : à vérifier dans À valider
+                if (!dejaAVerifier[normaliserTexte_(c.entreprise)]) aVerifier.push(propositionImportAVerifier_(c));
+                dejaAVerifier[normaliserTexte_(c.entreprise)] = true;
+                continue;
+            }
+            delete c.aVerifier;
             c.id = Utilities.getUuid();
             nouvelles.push(c);
         }
         ajouterCandidaturesBrutes_(nouvelles);
+        creerPropositions_(aVerifier);
+        bilan.candidatures.aVerifier = aVerifier.length;
         bilan.candidatures.importees = nouvelles.length;
     }
 
@@ -352,7 +407,7 @@ function importerSheet_(url, prenom) {
     }
 
     writeLog_("importerSheet",
-        `Import : ${bilan.candidatures.importees} candidature(s) (+${bilan.candidatures.deja} déjà présentes, ${bilan.candidatures.ignorees} ignorée(s) sans poste), ` +
+        `Import : ${bilan.candidatures.importees} candidature(s) (+${bilan.candidatures.deja} déjà présentes, ${bilan.candidatures.aVerifier} à vérifier dans À valider), ` +
         `${bilan.offres.importees} offre(s) (+${bilan.offres.deja} doublons), réglages : ${bilan.reglages.join(", ") || "aucun"}.`,
         "Non", "");
     return bilan;

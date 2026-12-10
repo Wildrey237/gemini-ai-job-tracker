@@ -68,7 +68,7 @@
     apiListerOffres: (etat, page) => { const l = offres.filter(o => o.etat === etat); return {offres: l, total: l.length, page: page || 0, parPage: 50, suivante: false}; },
     apiDemarrage: () => ({etat: R.apiEtat(), accueil: R.apiEtat().etape === "TERMINE" ? R.apiAccueil() : null, guide: R.apiEtat().etape === "TERMINE" ? R.apiGuide() : null}),
     apiStats: () => ({semaines: semaines, repartition: vide ? {A_POSTULER: 0, ENVOYEE: 0, ENTRETIEN: 0, OFFRE: 0, SANS_REPONSE: 0, REFUS: 0, ABANDON: 0} : {A_POSTULER: 4, ENVOYEE: 12, ENTRETIEN: 3, OFFRE: 0, SANS_REPONSE: 3, REFUS: 6, ABANDON: 0},
-      envoyees: vide ? 0 : 24, repondues: 9, tauxReponse: vide ? 0 : 38, tauxEntretien: 13, delaiMoyenJours: vide ? null : 12, nbDelais: 9}),
+      envoyees: vide ? 0 : 24, repondues: 9, tauxReponse: vide ? 0 : 38, tauxEntretien: 13, delaiMedianJours: vide ? null : 12, nbDelais: 9}),
     apiReglages: () => ({reglages: reglages, modifiables: [], aCleGemini: true, email: "camille@exemple.fr", automatisationActive: true, urlFichier: "https://docs.google.com/spreadsheets/d/x",
       ia: {}, rodage: rodage, lienDebug: "", sourcesProposees: [{expediteur: "carrieres@ecole-exemple.fr", nom: "École Carrières", raison: "Liste chaque semaine des offres de stage"}], modeles: {connus: true, MODELE_SUIVI: [{id: "gemini-3.5-flash-lite", recommande: true}, {id: "gemini-3.8-flash"}, {id: "gemini-3.1-flash-lite"}],
         MODELE_SOURCING: [{id: "gemini-3.8-flash", recommande: true}, {id: "gemini-3.5-flash-lite"}]}}),

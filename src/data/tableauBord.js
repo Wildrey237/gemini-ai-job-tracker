@@ -6,8 +6,8 @@
 // Réponses de l'entreprise. « Sans réponse » (SANS_REPONSE) n'en est pas une : la candidature reste dans les
 // envoyées (dénominateur du taux de réponse) sans jamais compter comme répondue.
 const JT_STATUTS_REPONSE = ["ENTRETIEN", "OFFRE", "REFUS"];
-// Événements posés automatiquement par l'app (pas des réponses), anciens et nouveaux.
-const JT_EVTS_AUTO = ["SANS_REPONSE_AUTO", "REFUS_AUTO"];
+// Événements posés automatiquement par l'app (pas des réponses), anciens et nouveaux, et corrections de migration.
+const JT_EVTS_AUTO = ["SANS_REPONSE_AUTO", "REFUS_AUTO", "MIGRATION"];
 
 /** "AAAA-MM-JJ" local d'une date. */
 function jourLocal_(d) {
@@ -28,10 +28,20 @@ function joursEntre_(a, b) {
     return Math.floor((b.getTime() - a.getTime()) / 86400000);
 }
 
-/** Une candidature ENVOYEE sans activité depuis RELANCE_JOURS est à relancer. Renvoie le nombre de jours, ou 0. */
+/**
+ * Relance proposée dans « À faire » : une candidature ENVOYEE ou ENTRETIEN sans nouvelle depuis RELANCE_JOURS.
+ * Pour un entretien, le délai court depuis la date de l'entretien si elle est plus récente (un entretien à venir
+ * n'est jamais à relancer). Le statut ne change jamais tout seul. Renvoie le nombre de jours, ou 0.
+ */
 function joursSansNouvelles_(c, maintenant, relanceJours) {
-    if (c.statut !== "ENVOYEE") return 0;
-    const ref = enDate_(c.date_derniere_activite) || enDate_(c.date_envoi);
+    if (c.statut !== "ENVOYEE" && c.statut !== "ENTRETIEN") return 0;
+    let ref = enDate_(c.date_derniere_activite) || enDate_(c.date_envoi);
+    if (c.statut === "ENTRETIEN") {
+        (Array.isArray(c.historique) ? c.historique : []).forEach(e => {
+            const d = e && e.date_evenement ? enDate_(e.date_evenement) : null;
+            if (d && (!ref || d > ref)) ref = d;
+        });
+    }
     if (!ref) return 0;
     const j = joursEntre_(ref, maintenant);
     return j >= relanceJours ? j : 0;
@@ -137,7 +147,7 @@ function lundi_(d) {
 
 /**
  * Statistiques : envois par semaine (12 dernières), répartition par statut, taux de réponse,
- * taux d'entretien, délai moyen de première réponse.
+ * taux d'entretien, délai médian de première réponse réelle (« Sans réponse » exclu).
  */
 function calculerStats_(candidatures, maintenant) {
     const debutSemaine = lundi_(maintenant);
@@ -179,9 +189,18 @@ function calculerStats_(candidatures, maintenant) {
         repondues: repondues,
         tauxReponse: pct(repondues, envoyees),
         tauxEntretien: pct(entretiens, envoyees),
-        delaiMoyenJours: delais.length ? Math.round(10 * delais.reduce((a, b) => a + b, 0) / delais.length) / 10 : null,
+        delaiMedianJours: mediane_(delais),
         nbDelais: delais.length
     };
+}
+
+/** Médiane arrondie au dixième, ou null si la liste est vide. */
+function mediane_(valeurs) {
+    if (!valeurs.length) return null;
+    const t = valeurs.slice().sort((a, b) => a - b);
+    const m = Math.floor(t.length / 2);
+    const v = t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2;
+    return Math.round(10 * v) / 10;
 }
 
 if (typeof module !== "undefined") {

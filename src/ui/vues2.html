@@ -288,7 +288,7 @@ function htmlStats(s) {
     '<h1 class="titre-1">Mes stats</h1>' +
     // Délai moyen : tuile masquée tant qu'aucune réponse datée n'existe.
     '<div class="grille-2" style="gap:10px">' + kpi("Taux de réponse", s.tauxReponse + " %") +
-      (s.delaiMoyenJours === null ? "" : kpi("Délai moyen", Math.round(s.delaiMoyenJours) + " j")) +
+      (s.delaiMedianJours === null ? "" : kpi("Délai moyen", Math.round(s.delaiMedianJours) + " j")) +
       kpi("Envoyées", s.envoyees) + kpi("Taux d'entretien", s.tauxEntretien + " %") + "</div>" +
     '<div class="carte" data-guide="stats-semaines"><div class="ligne-titre"><h2 class="titre-2" style="font-size:16px">Envois par semaine</h2><span class="sous-titre" style="font-size:12px">' +
       nb + ' dernières semaines</span></div><div class="barres">' + semaines.map((w, i) => '<div class="col"><span class="val">' + w.envois + '</span><div class="barre' +
@@ -296,7 +296,7 @@ function htmlStats(s) {
       '<div class="etiquettes-barres">' + semaines.map(w => { const d = enDate(w.debut); return "<span>" + d.getDate() + "/" + (d.getMonth() + 1) + "</span>"; }).join("") + "</div></div>" +
     '<div class="carte"><h2 class="titre-2" style="font-size:16px">Répartition par statut</h2>' + repart.map(x => '<div class="repart"><span class="nom">' + STATUTS[x[0]] +
       '</span><div class="piste"><div class="rempli" style="width:' + Math.round(x[1] / maxR * 100) + "%;background:" + couleurs[x[0]] + '"></div></div><span class="n">' + x[1] + "</span></div>").join("") + "</div>" +
-    (s.nbDelais ? '<p class="sous-titre">Délai moyen : de l\'envoi à la première réponse de l\'entreprise, sur ' + pluriel(s.nbDelais, "réponse datée", "réponses datées") +
+    (s.nbDelais ? '<p class="sous-titre">Délai moyen : délai médian entre l\'envoi et la première réponse réelle de l\'entreprise, sur ' + pluriel(s.nbDelais, "réponse datée", "réponses datées") +
       ". « Sans réponse » n\'est pas compté comme une réponse.</p>" : "") +
     "</div>";
 }
@@ -345,8 +345,8 @@ function htmlReglages(d) {
       ligne("Heure du rappel", selection("RAPPEL_HEURE", heures, r.RAPPEL_HEURE, "Heure du rappel")) +
       ligne("Objectif par jour", selection("OBJECTIF_JOUR", [0, 1, 2, 3, 4, 5, 6, 8, 10].map(n => [n, pluriel(n, "candidature", "candidatures")]), r.OBJECTIF_JOUR, "Objectif")) +
       ligne("Proposer une relance après", selection("RELANCE_JOURS", [7, 10, 14, 21, 30].map(n => [n, n + " jours"]), r.RELANCE_JOURS, "Relance")) +
-      ligne("Classer en Sans réponse après", selection("SANS_REPONSE_JOURS", [[0, "Jamais"], [30, "1 mois"], [45, "45 jours"], [60, "2 mois"], [90, "3 mois"]]
-        .concat([30, 45, 60, 90, 0].indexOf(Number(r.SANS_REPONSE_JOURS)) === -1 ? [[r.SANS_REPONSE_JOURS, r.SANS_REPONSE_JOURS + " jours"]] : []), r.SANS_REPONSE_JOURS, "Classer en Sans réponse après")) +
+      ligne("Sans réponse : classer en « Sans réponse » après", selection("SANS_REPONSE_JOURS", [[0, "Jamais"], [30, "1 mois"], [45, "45 jours"], [60, "2 mois"], [90, "3 mois"]]
+        .concat([30, 45, 60, 90, 0].indexOf(Number(r.SANS_REPONSE_JOURS)) === -1 ? [[r.SANS_REPONSE_JOURS, r.SANS_REPONSE_JOURS + " jours"]] : []), r.SANS_REPONSE_JOURS, "Sans réponse : classer en « Sans réponse » après")) +
       ligne("Rappel le week-end", interrupteur("RAPPEL_WEEKEND", r.RAPPEL_WEEKEND)) +
       ligne("Envoyer le rappel à", champTexte("EMAIL_RAPPEL", r.EMAIL_RAPPEL, d.email)) + "</section>" +
     // Détection

@@ -1593,8 +1593,8 @@ test("sans réponse : ENVOYEE sans activité depuis N jours, relance = compteur 
         {id: "e", entreprise: "Omega", statut: "ENVOYEE", date_envoi: j(61), date_derniere_activite: null}
     ];
     const r = g("candidaturesSansReponse_")(cands, now, 60);
-    assert.deepStrictEqual(Array.from(r.map(c => c.id)), ["a", "c", "e"],
-        "Zeta : entretien sans nouvelle depuis 90 j ; Futur (entretien à venir) et Recent (entretien il y a 20 j) gardés ; déjà refusée ignorée");
+    assert.deepStrictEqual(Array.from(r.map(c => c.id)), ["a", "e"],
+        "seules les Envoyée sont classées : entretiens (même sans nouvelle depuis 90 j) et refus jamais touchés");
     assert.strictEqual(g("candidaturesSansReponse_")(cands, now, 0).length, 0, "0 = désactivé");
     assert.strictEqual(g("JT_REGLAGES_DEFAUT").SANS_REPONSE_JOURS[1], 60);
     assert.strictEqual(g("JT_REGLAGES_DEFAUT").REFUS_AUTO_JOURS, undefined, "ancien réglage renommé");
@@ -1622,7 +1622,7 @@ test("stats : « Sans réponse » reste dans les envoyées mais n'est jamais une
     assert.strictEqual(s.envoyees, 3, "Sans réponse compté dans le dénominateur");
     assert.strictEqual(s.repondues, 1);
     assert.strictEqual(s.tauxReponse, 33);
-    assert.strictEqual(s.delaiMoyenJours, 4);
+    assert.strictEqual(s.delaiMedianJours, 4);
     assert.strictEqual(s.nbDelais, 1);
     assert.strictEqual(s.repartition.SANS_REPONSE, 1);
     const a = g("calculerAccueil_")([{id: "a", statut: "SANS_REPONSE", date_envoi: new Date(2026, 8, 1)}], [], [], {OBJECTIF_JOUR: 2, RELANCE_JOURS: 14}, now);
@@ -1633,12 +1633,12 @@ test("stats : délai moyen nul sans réponse datée ; import avec statut de rép
     const now = new Date(2026, 11, 9);
     const vide = g("calculerStats_")([{id: "a", statut: "ENVOYEE", date_envoi: new Date(2026, 8, 1)},
         {id: "n", statut: "ENVOYEE", source: "IMPORT", date_envoi: new Date(2026, 8, 1), historique: [{date: new Date(2026, 8, 20).toISOString(), type: "NOTE_IMPORT", texte: "Refus poli"}]}], now);
-    assert.strictEqual(vide.delaiMoyenJours, null, "pas de donnée -> tuile masquée");
+    assert.strictEqual(vide.delaiMedianJours, null, "pas de donnée -> tuile masquée");
     const imp = g("calculerStats_")([
         {id: "i", statut: "REFUS", source: "IMPORT", date_envoi: new Date(2026, 8, 1), date_derniere_activite: new Date(2026, 8, 13), historique: [{type: "CREATION", date: new Date(2026, 11, 1).toISOString()}]},
         {id: "j", statut: "REFUS", source: "IMPORT", date_envoi: new Date(2026, 8, 1), date_derniere_activite: new Date(2026, 8, 1)}
     ], now);
-    assert.strictEqual(imp.delaiMoyenJours, 12);
+    assert.strictEqual(imp.delaiMedianJours, 12);
     assert.strictEqual(imp.nbDelais, 1, "mise à jour le jour même de l'envoi : pas un délai");
 });
 test("stats : un ancien refus automatique ne compte pas comme une réponse", () => {
@@ -1649,14 +1649,14 @@ test("stats : un ancien refus automatique ne compte pas comme une réponse", () 
     ], now);
     assert.strictEqual(s.envoyees, 2);
     assert.strictEqual(s.repondues, 1);
-    assert.strictEqual(s.delaiMoyenJours, 10);
+    assert.strictEqual(s.delaiMedianJours, 10);
 });
 test("sans réponse : appliqué une fois par jour, historique marqué, rien si désactivé (simulation)", () => {
     const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
     fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
     vm.runInContext(`
         var props = {}; var ecrits = []; var jours = 60;
-        var lignes = [{id: "a", entreprise: "Acme", statut: "ENTRETIEN", date_envoi: new Date(Date.now() - 80 * 864e5), date_derniere_activite: new Date(Date.now() - 80 * 864e5), historique: [], _ligne: 2}];
+        var lignes = [{id: "a", entreprise: "Acme", statut: "ENVOYEE", date_envoi: new Date(Date.now() - 80 * 864e5), date_derniere_activite: new Date(Date.now() - 80 * 864e5), historique: [], _ligne: 2}];
         reglage_ = k => k === "SANS_REPONSE_JOURS" ? jours : null;
         propUtilisateur_ = k => props[k] || null; setPropUtilisateur_ = (k, v) => { props[k] = v; };
         lireTable_ = () => ({lignes: lignes}); majObjets_ = (n, l) => { ecrits = ecrits.concat(l); }; writeLog_ = () => {};
@@ -1665,7 +1665,7 @@ test("sans réponse : appliqué une fois par jour, historique marqué, rien si d
     const r1 = vm.runInContext("appliquerSansReponseAuto_()", S);
     assert.strictEqual(r1.classees.length, 1);
     assert.strictEqual(vm.runInContext("lignes[0].statut", S), "SANS_REPONSE", "plus jamais REFUS");
-    assert.ok(vm.runInContext("lignes[0].historique.some(e => e.auto === 'SANS_REPONSE_AUTO' && e.statut === 'SANS_REPONSE' && /après l'entretien depuis 60 jours/.test(e.texte))", S));
+    assert.ok(vm.runInContext("lignes[0].historique.some(e => e.auto === 'SANS_REPONSE_AUTO' && e.statut === 'SANS_REPONSE' && /pas de nouvelle depuis 60 jours/.test(e.texte))", S));
     assert.ok(vm.runInContext("Date.now() - lignes[0].date_derniere_activite.getTime() < 60000", S),
         "le classement compte comme une activité : remise en « Envoyée », la candidature n'y repasse pas aussitôt");
     vm.runInContext("lignes[0].statut = 'ENVOYEE'; lignes[0].date_derniere_activite = new Date(Date.now() - 80 * 864e5)", S);
@@ -1674,37 +1674,107 @@ test("sans réponse : appliqué une fois par jour, historique marqué, rien si d
     vm.runInContext("lignes[0].statut = 'ENVOYEE'; lignes[0].date_derniere_activite = new Date(Date.now() - 80 * 864e5); jours = 0", S);
     assert.strictEqual(vm.runInContext("appliquerSansReponseAuto_({forcer: true})", S).classees.length, 0, "désactivé");
 });
-test("migration v4 : ancien refus automatique -> Sans réponse, historique nettoyé, import daté du jour d'import", () => {
-    const m = g("migrerCandidatureV4_");
+test("règle automatique : Entretien depuis 90 j reste Entretien, Envoyée depuis 90 j passe en Sans réponse, vrai refus ensuite = Refus", () => {
+    const now = new Date(2026, 11, 9);
+    const j = n => new Date(now.getTime() - n * 86400000);
+    const cands = ["ENTRETIEN", "OFFRE", "REFUS", "A_POSTULER", "ENVOYEE"].map(s => ({id: s, entreprise: "Entreprise " + s, statut: s, date_envoi: j(90), date_derniere_activite: j(90)}));
+    assert.deepStrictEqual(Array.from(g("candidaturesSansReponse_")(cands, now, 60).map(c => c.id)), ["ENVOYEE"]);
+    const prop = {categorie: "REFUS", entreprise: "Entreprise ENVOYEE", poste: "Stage", recu_le: new Date(2026, 11, 8), resume: ""};
+    assert.strictEqual(g("planValidation_")(prop, {}, {statut: "SANS_REPONSE", date_envoi: j(90)}, false, now).maj.statut, "REFUS");
+});
+test("relances : un entretien sans nouvelle est proposé dans « À faire », jamais un entretien à venir", () => {
+    const now = new Date(2026, 11, 9);
+    const j = n => new Date(now.getTime() - n * 86400000);
+    const f = g("joursSansNouvelles_");
+    assert.ok(f({statut: "ENTRETIEN", date_envoi: j(90), date_derniere_activite: j(90)}, now, 14) >= 89);
+    assert.strictEqual(f({statut: "ENTRETIEN", date_envoi: j(90), date_derniere_activite: j(90),
+        historique: [{type: "ENTRETIEN", date_evenement: new Date(now.getTime() + 5 * 86400000).toISOString().substring(0, 10)}]}, now, 14), 0);
+    const a = g("calculerAccueil_")([{id: "e", entreprise: "Opus", statut: "ENTRETIEN", date_envoi: j(90), date_derniere_activite: j(90)}], [], [],
+        {OBJECTIF_JOUR: 2, RELANCE_JOURS: 14}, now);
+    assert.strictEqual(a.nbRelances, 1);
+    assert.strictEqual(a.kpi.entretiens, 1, "le statut ne change pas");
+});
+test("migration v5 : refus automatique après entretien -> Entretien, sinon Sans réponse ; vrais refus intacts ; idempotente", () => {
+    const m = g("migrerCandidatureStatuts_");
+    const now = new Date(2026, 11, 10, 9, 0);
     const creeLe = new Date(2026, 10, 20, 10, 0);
-    const c = {statut: "REFUS", source: "IMPORT", cree_le: creeLe, historique: [
+    // Entretien puis refus automatique (ancienne règle) : Entretien remis.
+    const ent = {entreprise: "Delta Conseil", statut: "REFUS", historique: [
+        {date: "2026-09-01T00:00:00.000Z", type: "STATUT", statut: "ENVOYEE", texte: "Statut : À postuler → Envoyée"},
+        {date: "2026-09-20T00:00:00.000Z", type: "ENTRETIEN", statut: "ENTRETIEN", texte: "Entretien proposé"},
+        {date: "2026-11-30T00:00:00.000Z", type: "STATUT", statut: "REFUS", auto: "REFUS_AUTO", texte: "Classée en refus automatiquement : pas de réponse après l'entretien depuis 60 jours"}
+    ]};
+    assert.deepStrictEqual(Object.assign({}, m(ent, now)), {avant: "REFUS", apres: "ENTRETIEN"});
+    assert.strictEqual(ent.statut, "ENTRETIEN");
+    const corr = ent.historique[ent.historique.length - 1];
+    assert.strictEqual(corr.texte, "Statut corrigé (migration) : Refus → Entretien");
+    assert.strictEqual(corr.auto, "MIGRATION");
+    assert.strictEqual(m(ent, now), false, "2e passage : rien ne change");
+    // Offre puis refus automatique (texte seul, sans marqueur) : Offre remise.
+    const off = {statut: "REFUS", historique: [
+        {date: "2026-10-01T00:00:00.000Z", type: "STATUT", texte: "Statut : Entretien → Offre"},
+        {date: "2026-12-01T00:00:00.000Z", type: "STATUT", statut: "REFUS", texte: "Classée en refus automatiquement : pas de réponse depuis 60 jours"}
+    ]};
+    assert.strictEqual(m(off, now).apres, "OFFRE");
+    // Envoyée puis refus automatique : Sans réponse, import daté du jour d'import, « ****** » retiré.
+    const env = {statut: "REFUS", source: "IMPORT", cree_le: creeLe, historique: [
         {date: "2026-03-01T00:00:00.000Z", type: "CREATION", texte: "Importée depuis l'ancien tableau"},
         {date: "2026-03-05T00:00:00.000Z", type: "NOTE_IMPORT", texte: "******"},
-        {date: "2026-03-06T00:00:00.000Z", type: "NOTE_IMPORT", texte: ""},
-        {date: "2026-03-07T00:00:00.000Z", type: "NOTE_IMPORT", texte: "Relancé par mail"},
-        {date: "2026-12-01T00:00:00.000Z", type: "STATUT", statut: "REFUS", auto: "REFUS_AUTO", texte: "Classée en refus automatiquement : pas de réponse après l'entretien depuis 45 jours"}
+        {date: "2026-12-01T00:00:00.000Z", type: "STATUT", statut: "REFUS", auto: "REFUS_AUTO", texte: "Classée en refus automatiquement : pas de réponse depuis 60 jours"}
     ]};
-    assert.strictEqual(m(c), true);
-    assert.strictEqual(c.statut, "SANS_REPONSE");
-    assert.strictEqual(c.historique.length, 3);
-    const auto = c.historique.find(e => e.type === "STATUT");
-    assert.strictEqual(auto.auto, "SANS_REPONSE_AUTO");
-    assert.strictEqual(auto.statut, "SANS_REPONSE");
-    assert.ok(/Sans réponse.*après l'entretien depuis 45 jours/.test(auto.texte), auto.texte);
-    assert.strictEqual(c.historique[0].date, creeLe.toISOString());
-    assert.strictEqual(m(c), false, "idempotente");
-    // Refus automatique défait puis vrai refus ensuite : le statut REFUS reste.
+    assert.strictEqual(m(env, now).apres, "SANS_REPONSE");
+    assert.strictEqual(env.statut, "SANS_REPONSE");
+    assert.strictEqual(env.historique.length, 3);
+    assert.strictEqual(env.historique[0].date, creeLe.toISOString());
+    assert.strictEqual(m(env, now), false, "idempotente");
+    // Compte déjà passé par la première v4 (entretien classé « Sans réponse ») : Entretien remis.
+    const v4 = {statut: "SANS_REPONSE", historique: [
+        {date: "2026-09-20T00:00:00.000Z", type: "ENTRETIEN", statut: "ENTRETIEN", texte: "Entretien proposé"},
+        {date: "2026-12-09T00:00:00.000Z", type: "STATUT", statut: "SANS_REPONSE", auto: "SANS_REPONSE_AUTO", texte: "Classée en « Sans réponse » automatiquement : pas de nouvelle après l'entretien depuis 60 jours"}
+    ]};
+    assert.strictEqual(m(v4, now).apres, "ENTRETIEN");
+    // Déjà « Sans réponse » après un envoi : rien à corriger.
+    const ok = {statut: "SANS_REPONSE", historique: [
+        {date: "2026-12-09T00:00:00.000Z", type: "STATUT", statut: "SANS_REPONSE", auto: "SANS_REPONSE_AUTO", texte: "Classée en « Sans réponse » automatiquement : pas de nouvelle depuis 60 jours"}
+    ]};
+    assert.strictEqual(m(ok, now), false);
+    // Refus automatique défait puis vrai refus : Refus reste.
     const d = {statut: "REFUS", historique: [
         {date: "2026-11-01T00:00:00.000Z", type: "STATUT", statut: "REFUS", auto: "REFUS_AUTO", texte: "Classée en refus automatiquement : pas de réponse depuis 60 jours"},
         {date: "2026-11-05T00:00:00.000Z", type: "STATUT", statut: "ENVOYEE", texte: "Statut : Refus → Envoyée"},
-        {date: "2026-11-20T00:00:00.000Z", type: "STATUT", statut: "REFUS", texte: "Statut : Envoyée → Refus"}
+        {date: "2026-11-20T00:00:00.000Z", type: "REFUS", statut: "REFUS", texte: "Réponse négative"}
     ]};
-    m(d);
+    assert.strictEqual(m(d, now), false);
     assert.strictEqual(d.statut, "REFUS");
-    assert.strictEqual(d.historique[0].auto, "SANS_REPONSE_AUTO", "texte réécrit quand même");
-    const e = {statut: "REFUS", historique: [{date: "2026-11-01T00:00:00.000Z", type: "REFUS", statut: "REFUS", texte: "Réponse négative"}]};
-    assert.strictEqual(m(e), false, "vrai refus intact");
-    assert.strictEqual(e.statut, "REFUS");
+    // Refus de l'ancien tableau (« Refusé », sans événement de statut) : intact.
+    const imp = {statut: "REFUS", source: "IMPORT", historique: [{date: "2026-03-01T00:00:00.000Z", type: "CREATION", texte: "Importée depuis l'ancien tableau"}]};
+    assert.strictEqual(m(imp, now), false);
+    assert.strictEqual(imp.statut, "REFUS");
+    // La correction n'est jamais une réponse (délai, taux).
+    const s = g("calculerStats_")([{statut: "SANS_REPONSE", date_envoi: new Date(2026, 8, 1), historique: env.historique}], now);
+    assert.strictEqual(s.repondues, 0);
+    assert.strictEqual(s.delaiMedianJours, null);
+});
+test("migration v5 : dry-run sans écriture, lignes d'import à vérifier listées", () => {
+    const now = new Date(2026, 11, 10);
+    const lignes = [
+        {entreprise: "Delta Conseil", poste: "Stage data", statut: "REFUS", historique: [
+            {date: "2026-09-20T00:00:00.000Z", type: "ENTRETIEN", statut: "ENTRETIEN", texte: "Entretien"},
+            {date: "2026-11-30T00:00:00.000Z", type: "STATUT", statut: "REFUS", auto: "REFUS_AUTO", texte: "Classée en refus automatiquement"}]},
+        {entreprise: "base44.com", poste: "", statut: "ENVOYEE", source: "IMPORT", historique: []},
+        {entreprise: "Atelier Nova", poste: "Alternance", statut: "REFUS", historique: [{date: "2026-11-01T00:00:00.000Z", type: "REFUS", statut: "REFUS", texte: "Refus"}]}
+    ];
+    const avant = JSON.stringify(lignes);
+    const plan = g("planMigrationStatuts_")(lignes, now);
+    assert.strictEqual(JSON.stringify(lignes), avant, "rien n'est modifié");
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(plan.statuts)), [{entreprise: "Delta Conseil", poste: "Stage data", avant: "REFUS", apres: "ENTRETIEN"}]);
+    assert.deepStrictEqual(Array.from(plan.aVerifier.map(x => x.entreprise)), ["base44.com"]);
+    assert.strictEqual(g("candidatureImportAVerifier_")({entreprise: "base44.com", poste: "", source: "IMPORT", thread_ids: "abc"}), false, "suivie par mail : gardée");
+});
+test("médiane des délais", () => {
+    assert.strictEqual(g("mediane_")([]), null);
+    assert.strictEqual(g("mediane_")([10, 2, 30]), 10);
+    assert.strictEqual(g("mediane_")([1, 2, 3, 40]), 2.5);
 });
 test("historique affiché : sans événements vides, du plus récent au plus ancien", () => {
     const h = g("historiqueAffichable_")([
@@ -1721,14 +1791,23 @@ test("validation : une réponse reçue sur une candidature « Sans réponse » m
     assert.strictEqual(g("planValidation_")(prop("ACCUSE_RECEPTION"), {}, cible, false, new Date()).maj.statut, "ENVOYEE");
 });
 test("import : ligne sans poste dont l'entreprise est un domaine ignorée ; « ****** » et « Non spécifié » écartés", () => {
-    const f = g("ligneAncienneSansInteret_");
+    const f = g("ligneAncienneAVerifier_");
     assert.strictEqual(f("base44.com", ""), true);
     assert.strictEqual(f("www.base44.com", "Inconnu"), true);
     assert.strictEqual(f("base44.com", "Stage data"), false, "avec un poste : gardée");
     assert.strictEqual(f("Base 44", ""), false, "vrai nom d'entreprise");
     const idx = g("indexColonnes_")(["Entreprise", "Date", "Poste", "Statut", "Lieu", "Remarque", "Postulé ?", "Lien", "Date de mise à jour"], g("JT_ALIAS_APPLICATIONS"));
     const now = new Date(2026, 11, 9, 10, 0);
-    assert.strictEqual(g("candidatureDepuisAncien_")(["base44.com", "01/12/2026", "", "", "", "", "Oui", "", ""], null, idx, now).ignoree, true);
+    assert.strictEqual(g("candidatureDepuisAncien_")(["base44.com", "01/12/2026", "", "", "", "", "Oui", "", ""], null, idx, now).aVerifier, true);
+    assert.strictEqual(f("LinkedIn", ""), true, "expéditeur non employeur");
+    assert.strictEqual(f("Indeed", "Inconnu"), true);
+    assert.strictEqual(f("noreply", ""), true);
+    assert.strictEqual(f("Acme Conseil", ""), false, "vraie entreprise sans poste : gardée");
+    const p = g("propositionImportAVerifier_")({entreprise: "base44.com", statut: "REFUS", source: "IMPORT", date_envoi: new Date(2026, 10, 1),
+        historique: [{type: "NOTE_IMPORT", texte: "Mail reçu"}]});
+    assert.strictEqual(p.categorie, "REFUS");
+    assert.ok(/^À vérifier \(import\)/.test(p.resume), p.resume);
+    assert.ok(/Mail reçu/.test(p.resume));
     const c = g("candidatureDepuisAncien_")(["Acme", "01/10/2026", "Stage", "En attente", "", "****** | [05/10/2026] Relancé", "Oui", "", ""], null, idx, now);
     assert.strictEqual(c.historique[0].date, now.toISOString(), "import daté du jour réel de l'import");
     assert.deepStrictEqual(Array.from(c.historique.slice(1).map(e => e.texte)), ["Relancé"]);
@@ -1971,7 +2050,7 @@ test("accueil : entretiens à venir (passés et candidatures refusées exclus), 
     assert.deepStrictEqual(a.relances.map(x => x.id), ["a"]);
     assert.strictEqual(a.relances[0].jours, 20);
 });
-test("stats : 12 semaines, répartition, taux de réponse et délai moyen de première réponse", () => {
+test("stats : 12 semaines, répartition, taux de réponse et délai médian de première réponse", () => {
     const s = g("calculerStats_")(candsP4, nowP4);
     assert.strictEqual(s.semaines.length, 12);
     assert.strictEqual(s.semaines[11].debut, "2026-03-16");
@@ -1983,7 +2062,7 @@ test("stats : 12 semaines, répartition, taux de réponse et délai moyen de pre
     assert.strictEqual(s.repondues, 2);
     assert.strictEqual(s.tauxReponse, 40);
     assert.strictEqual(s.tauxEntretien, 20);
-    assert.strictEqual(s.delaiMoyenJours, 3, "(4 + 2) / 2");
+    assert.strictEqual(s.delaiMedianJours, 3, "médiane de 4 et 2");
 });
 
 section("config.js (réglages saisis dans l'app)");

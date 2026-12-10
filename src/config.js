@@ -226,7 +226,7 @@ const JT_REGLAGES_EDITABLES = {
     RAPPEL_WEEKEND: {libelle: "Rappel le week-end"},
     OBJECTIF_JOUR: {libelle: "Objectif du jour", min: 0, max: 20},
     RELANCE_JOURS: {libelle: "Délai avant relance", min: 3, max: 60},
-    SANS_REPONSE_JOURS: {libelle: "Classer en Sans réponse après (jours)", min: 0, max: 365},
+    SANS_REPONSE_JOURS: {libelle: "Sans réponse : classer en « Sans réponse » après (jours)", min: 0, max: 365},
     OFFRES_PURGE_JOURS: {libelle: "Suppression des offres non gardées (jours)", min: 0, max: 365},
     SCAN_PAR_JOUR: {libelle: "Analyses par jour", min: 1, max: 4},
     TYPES_CONTRAT: {libelle: "Types de contrat", valeurs: ["STAGE", "ALTERNANCE", "CDI", "CDD", "JOB", "AUTRE"]}, // = JT_ENUMS.TYPE_CONTRAT
