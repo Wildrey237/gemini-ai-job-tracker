@@ -1,0 +1,30 @@
+[
+  {
+    "id": "amb-01-statut-change",
+    "de": "Groupe Horizon <horizon@myworkday.com>",
+    "sujet": "Mise à jour de votre dossier",
+    "corps": "Bonjour Camille,\n\nLe statut de votre dossier pour le poste d'Assistante marketing a évolué. Connectez-vous à votre espace candidat pour consulter le détail.\n\nL'équipe Talents",
+    "attendu": {"categorie": "ACCUSE_RECEPTION", "niveau": "N4", "entreprise": "Groupe Horizon"}
+  },
+  {
+    "id": "amb-02-message-informel",
+    "de": "Julie Moreau <julie.moreau@atelier-nova.fr>",
+    "sujet": "Ton profil",
+    "corps": "Bonjour Camille,\n\nJ'ai bien regardé ton profil pour le poste de chargée de communication. Est-ce que tu serais dispo cette semaine pour qu'on en parle de vive voix ?\n\nJulie",
+    "attendu": {"categorie": "ENTRETIEN", "niveau": "N4", "entreprise": "Atelier Nova"}
+  },
+  {
+    "id": "amb-03-quick-chat-en",
+    "de": "Orbital Labs <no-reply@us.greenhouse-mail.io>",
+    "sujet": "Next steps",
+    "corps": "Hi Camille,\n\nThanks for your patience. We'd love to learn more about you: could you share a few times that work for a quick chat next week?\n\nBest,\nOrbital Labs",
+    "attendu": {"categorie": "ENTRETIEN", "niveau": "N4", "entreprise": "Orbital Labs"}
+  },
+  {
+    "id": "amb-04-status-updated",
+    "de": "Hexa Robotics <no-reply@hire.lever.co>",
+    "sujet": "Update on your Hexa Robotics application",
+    "corps": "Hi Camille,\n\nThe status of your application for the Business Developer Intern role has been updated. Log in to your candidate portal to see more.\n\nHexa Robotics",
+    "attendu": {"categorie": "ACCUSE_RECEPTION", "niveau": "N4", "entreprise": "Hexa Robotics"}
+  }
+]

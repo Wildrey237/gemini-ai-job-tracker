@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fiche candidature</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F5F1; font-family: Inter, sans-serif; color: #1C1B22; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 52px 20px 0 20px; display: flex; align-items: center; justify-content: space-between">
+    <a href="Candidatures.dc.html" aria-label="Retour" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg></a>
+    <button aria-label="Modifier" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; border: 0; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></button>
+  </div>
+
+  <div style="padding: 16px 20px 0 20px; display: flex; flex-direction: column; gap: 6px">
+    <span style="font-size: 14px; color: #5E5C66; font-weight: 600">L'Oréal</span>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; line-height: 1.2">Stage Chef de projet marketing</h1>
+    <span style="font-size: 13px; color: #5E5C66">Clichy · Stage 6 mois · envoyée le 20 nov.</span>
+  </div>
+
+  <div style="padding: 16px 20px 0 20px; display: flex; flex-direction: column; gap: 8px">
+    <span style="font-size: 13px; font-weight: 600">Statut</span>
+    <div style="display: flex; gap: 6px; background: #FFFFFF; border-radius: 14px; padding: 4px">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+        <button onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="padding: 16px 20px 0 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <button style="height: 46px; border-radius: 14px; border: 0; background: #4338CA; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">Voir l'offre</button>
+    <button style="height: 46px; border-radius: 14px; border: 1px solid #E7E5DF; background: #FFFFFF; color: #1C1B22; font: inherit; font-size: 14px; font-weight: 600">Noter une relance</button>
+  </div>
+
+  <div style="padding: 20px 20px 0 20px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-size: 17px; font-weight: 700">Historique</h2>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+      <sc-for list="{{events}}" as="e" hint-placeholder-count="4">
+        <div style="display: flex; gap: 12px">
+          <span style="{{e.dot}}"></span>
+          <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+            <span style="font-size: 14px; font-weight: 600">{{e.title}}</span>
+            <span style="font-size: 13px; color: #5E5C66">{{e.date}}</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="padding: 16px 20px 0 20px; display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0; font-size: 17px; font-weight: 700">Notes</h2>
+    <p style="margin: 0; background: #FFFFFF; border-radius: 16px; padding: 14px 16px; font-size: 14px; line-height: 1.45">Contact : recruteuse RH. Préparer des exemples de projets marketing pour l'entretien.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { st: 'Entretien' }; }
+  renderVals() {
+    const C = { 'Envoyée': '#3730A3', 'Entretien': '#9A3412', 'Offre': '#166534', 'Refus': '#4B4A52' };
+    const B = { 'Envoyée': '#E0E7FF', 'Entretien': '#FFEDD5', 'Offre': '#DCFCE7', 'Refus': '#ECEBEF' };
+    const steps = ['Envoyée', 'Entretien', 'Offre', 'Refus'].map((s) => ({
+      label: s, pick: () => this.setState({ st: s }),
+      style: 'flex: 1; height: 38px; border: 0; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; ' +
+        (s === this.state.st ? 'background: ' + B[s] + '; color: ' + C[s] : 'background: transparent; color: #5E5C66')
+    }));
+    const ev = [
+      { title: 'Entretien prévu', date: 'Jeudi 11 déc. à 14h00', c: '#9A3412' },
+      { title: 'Réponse positive par mail', date: '3 déc.', c: '#166534' },
+      { title: 'Relance envoyée', date: '1 déc.', c: '#3730A3' },
+      { title: 'Candidature envoyée', date: '20 nov.', c: '#3730A3' }
+    ];
+    return {
+      steps,
+      events: ev.map((e) => ({ ...e, dot: 'width: 12px; height: 12px; border-radius: 6px; margin-top: 4px; flex-shrink: 0; background: ' + e.c }))
+    };
+  }
+}
+</script>
+</body>
+</html>

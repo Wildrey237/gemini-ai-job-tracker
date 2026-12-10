@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ajouter une candidature</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F5F1; font-family: Inter, sans-serif; color: #1C1B22; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 52px 20px 0 20px; display: flex; align-items: center; justify-content: space-between">
+    <a href="Main.dc.html" aria-label="Fermer" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B22" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700">Nouvelle candidature</h1>
+    <span style="width: 44px"></span>
+  </div>
+
+  <div style="padding: 18px 20px 110px 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; flex: 1">
+    <div style="background: #E0E7FF; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+      <label for="lien" style="font-size: 13px; font-weight: 600; color: #3730A3">Colle le lien de l'offre (facultatif)</label>
+      <div style="display: flex; gap: 8px">
+        <input id="lien" type="url" placeholder="https://..." style="flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid #C7D2FE; padding: 0 12px; font: inherit; font-size: 15px; background: #FFFFFF">
+        <button style="height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: #4338CA; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">Remplir</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="ent" style="font-size: 13px; font-weight: 600">Entreprise</label>
+      <input id="ent" type="text" placeholder="Ex. Decathlon" style="height: 48px; border-radius: 12px; border: 1px solid #E7E5DF; padding: 0 14px; font: inherit; font-size: 15px; background: #FFFFFF">
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="poste" style="font-size: 13px; font-weight: 600">Poste</label>
+      <input id="poste" type="text" placeholder="Ex. Stage Assistant(e) RH" style="height: 48px; border-radius: 12px; border: 1px solid #E7E5DF; padding: 0 14px; font: inherit; font-size: 15px; background: #FFFFFF">
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="ville" style="font-size: 13px; font-weight: 600">Ville</label>
+        <input id="ville" type="text" placeholder="Paris" style="height: 48px; border-radius: 12px; border: 1px solid #E7E5DF; padding: 0 14px; font: inherit; font-size: 15px; background: #FFFFFF; min-width: 0">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="date" style="font-size: 13px; font-weight: 600">Date d'envoi</label>
+        <input id="date" type="text" value="08/12/2026" style="height: 48px; border-radius: 12px; border: 1px solid #E7E5DF; padding: 0 14px; font: inherit; font-size: 15px; background: #FFFFFF; min-width: 0">
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 600">Type de contrat</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <sc-for list="{{types}}" as="t" hint-placeholder-count="5">
+          <button onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 600">Statut</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <sc-for list="{{statuts}}" as="s" hint-placeholder-count="5">
+          <button onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="notes" style="font-size: 13px; font-weight: 600">Notes</label>
+      <textarea id="notes" rows="3" placeholder="Contact, salaire, ressenti..." style="border-radius: 12px; border: 1px solid #E7E5DF; padding: 12px 14px; font: inherit; font-size: 15px; background: #FFFFFF; resize: none"></textarea>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px 30px 20px; background: #F6F5F1; border-top: 1px solid #E7E5DF">
+    <a href="Candidatures.dc.html" style="height: 52px; border-radius: 16px; background: #4338CA; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Enregistrer</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { type: 'Stage', statut: 'Envoyée' }; }
+  renderVals() {
+    const pill = (on) => 'height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; ' +
+      (on ? 'background: #1C1B22; color: #FFFFFF; border: 0' : 'background: #FFFFFF; color: #1C1B22; border: 1px solid #E7E5DF');
+    return {
+      types: ['Stage', 'Alternance', 'CDI', 'CDD', 'Job'].map((t) => ({ label: t, style: pill(t === this.state.type), pick: () => this.setState({ type: t }) })),
+      statuts: ['À postuler', 'Envoyée', 'Entretien', 'Offre', 'Refus'].map((s) => ({ label: s, style: pill(s === this.state.statut), pick: () => this.setState({ statut: s }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,9 @@
-*.json
+.clasp.json
+.clasp.ancien.json
 .DS_Store
 node_modules/
 .idea/
 .vscode/
 CLAUDE.md
+tests/ui/sortie/
+DEPLOIEMENT.md

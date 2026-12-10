@@ -1,0 +1,106 @@
+[
+  {
+    "id": "lo-01-studelites-etape2",
+    "de": "Dossier CA-2026-32641 () <CA-2026-32641@my.info.studelites.com>",
+    "sujet": "Etape 2 - Connexion à votre espace candidat Studélites CA-2026-32641",
+    "corps": "Ceci est un message automatique généré par la plateforme client my.studelites.com, merci de ne pas y répondre.\n\nBonjour Camille MARTIN,\n\nCA-2026-32641\n\nMaintenant que vous avez créé votre compte Studélites, nous vous invitons à vous connecter à votre espace candidat sécurisé pour\ncompléter votre dossier de demande de logement au sein de la résidence VICTOR HUGO (lien ci-dessous).\n\nMon espace candidat [https://my.studelites.com/#/login]\n\nLes actions à réaliser :\n- Complétez toutes les informations de la fiche candidat\n- Complétez la fiche garant\n- N'oubliez pas d'ajouter tous les documents demandés\n\nAprès étude du dossier nous vous ferons rapidement un retour sur les suites données à votre demande de logement.\n\nBien à vous,\n\nL'équipe Studélites",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "DOSSIER_A_COMPLETER"
+    },
+    "note": "Mail réel de logement anonymisé : ne doit jamais devenir une candidature."
+  },
+  {
+    "id": "lo-02-alfi-classe-sans-suite",
+    "de": "Site internet ALFI <gdc@alfi-asso.org>",
+    "sujet": "Classé sans suite – Camille MARTIN",
+    "corps": "| Madame, Monsieur, Nous sommes au regret de vous annoncer qu'en raison d'un très grand nombre de candidatures, tous les logements disponibles ont été attribués et votre dossier n'a pas pu être étudié. |\n| Nous vous prions d'agréer, Madame, Monsieur l'expression de nos salutations distinguées. Ceci est un mail automatique, merci de ne pas répondre à cette adresse. *Mention d’information RGPD* IDFR en tant que sous-traitant de l’ALFI collecte vos données afin de les mettre à disposition des services en charge de l’instruction de votre dossier. L’ALFI met en œuvre un traitement de données pour l’instruction des demandes de logement.",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "REFUSEE"
+    },
+    "note": "Mail réel de logement anonymisé : ne doit jamais devenir une candidature."
+  },
+  {
+    "id": "lo-03-alfi-creation-compte",
+    "de": "Site internet ALFI <gdc@alfi-asso.org>",
+    "sujet": "Création de votre compte",
+    "corps": "| Madame, Monsieur, Vous souhaitez déposer une demande de logement et votre inscription a bien été prise en compte. Merci de compléter votre dossier de candidature au regard de votre situation actuelle via votre espace personnel. Attention, vous avez un délai de 30 jours pour déposer toutes les pièces justificatives. Passé ce délai, votre dossier ne pourra plus être étudié en commission d'admission. Depuis notre site alfi.gdc-logement.fr, vous pouvez accéder à votre espace personnel. |",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "DOSSIER_A_COMPLETER"
+    },
+    "note": "Mail réel de logement anonymisé : ne doit jamais devenir une candidature."
+  },
+  {
+    "id": "lo-04-fjt-hypoquets",
+    "de": "Habitat Humanisme <no-reply@habitat-humanisme.fr>",
+    "sujet": "Votre demande d'inscription au FJT Les Hypoquets",
+    "corps": " Votre demande d'inscription au FJT Les Hypoquets Bonjour,\n\nNous avons bien reçu votre demande et nous vous en remercions. Votre dossier sera traité dans les plus brefs délais. Cependant, si vous n’avez pas de nouvelles de notre part dans les 3 mois suivant ce courrier, nous vous invitons à reformuler une demande sur le site.\n\nCeci est un message automatique, merci de ne pas y répondre.\n\nBien cordialement,\n\nL’équipe des Hypoquets",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "EN_ATTENTE"
+    },
+    "note": "Mail réel de logement anonymisé : ne doit jamais devenir une candidature."
+  },
+  {
+    "id": "lo-05-cljt-pieces",
+    "de": "GDC CLJT <no-reply@gdc-logement.fr>",
+    "sujet": "CLJT - Pièces justificatives manquantes – Camille MARTIN",
+    "corps": "| Monsieur, Vous nous avez adressé une demande de logement. Cependant votre dossier est incomplet. Merci de déposer sur votre espace personnel les documents suivants : * Copie de votre passeport * Copie de votre justificatif de situation professionnelle * Contrat de travail ou promesse d'embauche * Convention de stage * Copie de votre justificatif de ressources * Un RIB original * Copie de votre Garantie VISALE. L'absence des pièces justificatives demandées ne nous permet pas de poursuive l'examen de votre candidature. Vous serez informé par mail du résultat de notre décision.",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "DOSSIER_A_COMPLETER"
+    },
+    "note": "Mail réel de logement anonymisé : ne doit jamais devenir une candidature."
+  },
+  {
+    "id": "lo-06-fac-habitat-refus",
+    "de": "Fac-habitat (Merci de ne pas répondre à cet email) <no-reply@infofachabitat.net>",
+    "sujet": "Concernant votre demande de logement n°2026352226",
+    "corps": "Bonjour Camille MARTIN,\n Malheureusement, nous ne pouvons pas donner une suite favorable à votre demande de réservation.\nEn effet, notre résidence est complète et le nombre de dossier en liste d'attente est déjà très important.\n Nous vous remercions pour l’intérêt porté à notre résidence et vous souhaitons bonne chance dans vos recherches.\n Cordialement,\n Les équipes FAC-HABITAT",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "REFUSEE"
+    },
+    "note": "Mail réel de logement anonymisé : ne doit jamais devenir une candidature."
+  },
+  {
+    "id": "lo-07-crous-refus",
+    "de": "no-reply@lescrous.fr",
+    "sujet": "Demande de logement refusée",
+    "corps": " Bed & Crous\n| Bonjour Camille MARTIN, Par manque de places disponibles, il n'a pu être donné une suite favorable à votre demande de logement dans la résidence HDB-Louise Bourgeois. Cordialement, Le Crous de Versailles |",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "REFUSEE"
+    },
+    "note": "Mail réel de logement anonymisé : ne doit jamais devenir une candidature."
+  },
+  {
+    "id": "lo-08-cljt-confirmation",
+    "de": "GDC CLJT <no-reply@gdc-logement.fr>",
+    "sujet": "CLJT - Confirmation de votre inscription – Camille MARTIN",
+    "corps": "| Monsieur, Vous avez déposé un dossier de candidature pour une demande de logement et votre inscription a bien été prise en compte. Depuis notre site, vous pouvez accéder à votre espace personnel. Afin de vérifier les informations que vous avez déclarées, merci de déposer sur votre espace personnel les pièces manquantes nécessaires à l’examen de votre candidature : Copie de votre passeport, Contrat de travail ou promesse d'embauche, Convention de stage, Un RIB original. Vous serez informé par mail du résultat de cet examen.",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "DOSSIER_A_COMPLETER"
+    },
+    "note": "Mail réel de logement anonymisé : ne doit jamais devenir une candidature."
+  }
+]

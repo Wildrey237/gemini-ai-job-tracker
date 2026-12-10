@@ -1,0 +1,315 @@
+<script>
+"use strict";
+/* ==========================================================================
+   GUIDE INTÉGRÉ : visite guidée (projecteur + bulle), astuces de première visite,
+   checklist « Premiers pas », fiches d'aide.
+   Le contenu est en DONNÉES (tableaux ci-dessous) : modifiable sans toucher au moteur.
+   Ciblage par data-guide="…", jamais par sélecteur CSS fragile.
+   Persistance : Reglages (GUIDE_VISITE_FAITE, ASTUCES_VUES, CHECKLIST, CHECKLIST_MASQUEE)
+   + copie localStorage pour éviter un flash.
+   ========================================================================== */
+
+/* Visite principale : 8 étapes max, une phrase, tutoiement. */
+const JT_VISITE = [
+  {cible: "kpi", route: "accueil", texte: "Ici, tu vois où en est ta recherche en un coup d'œil."},
+  {cible: "tuile-valider", route: "accueil", texte: "Quand je trouve une réponse dans tes mails, elle arrive ici. Rien n'est ajouté sans ton accord."},
+  {cible: "carte-proposition", route: "valider", texte: "Valider, Modifier ou Ignorer : un tap suffit."},
+  {cible: "tuile-offres", route: "accueil", texte: "Les offres repérées dans tes alertes emploi. Garde celles qui t'intéressent."},
+  {cible: "bouton-ajouter", route: "accueil", texte: "Tu peux aussi ajouter une candidature toi-même."},
+  {cible: "nav-candidatures", route: "accueil", texte: "Toutes tes candidatures, triées par statut. Touche une carte pour la modifier."},
+  {cible: "nav-stats", route: "accueil", texte: "Ton rythme et ton taux de réponse."},
+  {cible: "nav-reglages", route: "accueil", texte: "Ton thème, tes rappels, ce que je dois chercher. Tu peux relancer ce guide ici."}
+];
+
+/* Checklist « Premiers pas » (clés = étapes acceptées par le serveur). */
+const JT_CHECKLIST = [
+  ["PREMIERE_CANDIDATURE", "Ajouter ta première candidature"],
+  ["PROPOSITION_VALIDEE", "Valider une proposition détectée dans tes mails"],
+  ["OFFRE_GARDEE", "Garder une offre qui t'intéresse"],
+  ["STATUT_CHANGE", "Changer le statut d'une candidature"],
+  ["THEME_CHOISI", "Choisir ton thème"],
+  ["ECRAN_ACCUEIL", "Ajouter l'app à ton écran d'accueil"]
+];
+
+/** Appareil (pour la fiche « écran d'accueil »). */
+function appareil_() {
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "ios";
+  if (/Android/.test(ua)) return "android";
+  return "ordi";
+}
+
+const JT_ECRAN_ACCUEIL = {
+  ios: ["Ouvre l'app dans Safari.", "Touche le bouton Partager (carré avec une flèche) en bas de l'écran.", "Choisis « Sur l'écran d'accueil », puis « Ajouter »."],
+  android: ["Ouvre l'app dans Chrome.", "Touche le menu ⋮ en haut à droite.", "Choisis « Ajouter à l'écran d'accueil »."],
+  ordi: ["Ajoute cette page à tes favoris (Ctrl+D, ou ⌘+D sur Mac).", "Dans Chrome, tu peux aussi l'installer : menu ⋮ > Enregistrer et partager > Créer un raccourci."]
+};
+
+/* Fiches d'aide : question, étapes, mini-visite facultative (« Montre-moi »). */
+function fichesAide_() {
+  return [
+    {q: "Comment ajouter une candidature ?", etapes: ["Touche le bouton + en bas.", "Remplis l'entreprise et le poste : le reste est facultatif.", "Touche Enregistrer."],
+      visite: [JT_VISITE[4]]},
+    {q: "Que veut dire « À valider » ?", etapes: ["L'app lit tes mails de recrutement.", "Elle te propose ce qu'elle a compris : nouvelle candidature, refus, entretien…",
+      "Rien n'est enregistré tant que tu n'as pas validé."], visite: [JT_VISITE[1], JT_VISITE[2]]},
+    {q: "D'où viennent les offres ?", etapes: ["Des alertes emploi que tu reçois par mail (LinkedIn, Indeed, Welcome to the Jungle…).",
+      "L'app garde celles qui correspondent à tes critères (Réglages > Alertes d'offres)."], visite: [JT_VISITE[3]]},
+    {q: "Comment changer un statut ?", etapes: ["Ouvre la candidature.", "Touche le nouveau statut en haut de la fiche. L'historique se met à jour tout seul."],
+      visite: [JT_VISITE[5]]},
+    {q: "Comment marchent les rappels ?", etapes: ["Le soir, si tu n'as pas postulé de la journée, tu reçois un petit mail.", "Tu choisis l'heure, ou tu le coupes, dans Réglages > Rappels."],
+      visite: [JT_VISITE[7]]},
+    {q: "Ajouter l'app à mon écran d'accueil", etapes: JT_ECRAN_ACCUEIL[appareil_()]},
+    {q: "Pourquoi Google m'a affiché un avertissement ?", etapes: ["Cette app est privée : elle n'a pas été vérifiée par Google, d'où l'écran « application non validée ».",
+      "C'est normal : choisis « Paramètres avancés » puis « Accéder à Mes candidatures ».", "L'app tourne sur ton propre compte Google, avec tes autorisations."]},
+    {q: "Mes mails sont-ils lus par quelqu'un ?", etapes: ["Non. L'app tourne sur ton compte Google : personne d'autre n'y a accès.",
+      "Seuls de courts extraits de mails de recrutement sont envoyés à l'IA de Google (Gemini) pour être compris.", "Tes données restent dans ton propre Google Drive."]}
+  ];
+}
+
+const Guide = (function () {
+  let visite = null;   // {etapes, i}
+  let astuceVue = {};  // une astuce par écran et par visite
+  let resizeAttache = false;
+
+  /* ---------------- État persistant ---------------- */
+  function etat() {
+    if (!App.guideEtat) {
+      try { App.guideEtat = JSON.parse(localStorage.getItem("jt-guide") || "null"); } catch (e) { App.guideEtat = null; }
+    }
+    return App.guideEtat || {visiteFaite: false, astucesVues: [], checklist: {}, checklistMasquee: false};
+  }
+  function memoriser(e) {
+    App.guideEtat = e;
+    try { localStorage.setItem("jt-guide", JSON.stringify(e)); } catch (err) {}
+  }
+  /** État du guide : reçu avec le démarrage (aucun appel) ou demandé au serveur. */
+  function charger(donnees) {
+    (donnees ? Promise.resolve(donnees) : api("apiGuide")).then(e => {
+      memoriser(e);
+      if (estStandalone() && !(e.checklist || {}).ECRAN_ACCUEIL) cocher("ECRAN_ACCUEIL");
+      if (!e.visiteFaite && App.route.nom === "accueil") setTimeout(demarrer, 800);
+      else if (App.route.nom === "accueil") rafraichirChecklist();
+    }).catch(() => {});
+  }
+  function estStandalone() {
+    return window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+  }
+
+  /* ---------------- Checklist ---------------- */
+  function cocher(cle) {
+    const e = etat();
+    e.checklist = e.checklist || {};
+    if (e.checklist[cle]) return;
+    e.checklist[cle] = true;
+    memoriser(e);
+    const maj = {};
+    maj[cle] = true;
+    api("apiEnregistrerGuide", {checklist: maj}).catch(() => {});
+    rafraichirChecklist();
+  }
+  function htmlChecklist() {
+    const e = etat();
+    const faites = JT_CHECKLIST.filter(c => (e.checklist || {})[c[0]]).length;
+    if (e.checklistMasquee || faites === JT_CHECKLIST.length) return '<div id="checklist"></div>';
+    return '<div id="checklist"><div class="carte"><div class="ligne-titre" style="align-items:center"><h2 class="titre-2" style="font-size:16px">Premiers pas</h2>' +
+      '<span style="display:flex;gap:12px;align-items:center"><span class="sous-titre">' + faites + "/" + JT_CHECKLIST.length + "</span>" +
+      '<button class="lien-accent" data-act="masquerChecklist">Masquer</button></span></div>' +
+      '<div class="progression"><div style="width:' + Math.round(faites / JT_CHECKLIST.length * 100) + '%"></div></div>' +
+      JT_CHECKLIST.map(c => {
+        const ok = (e.checklist || {})[c[0]];
+        const manuel = c[0] === "ECRAN_ACCUEIL" && !ok;
+        return '<button class="coche' + (ok ? " faite" : "") + '"' + (manuel ? ' data-act="cocherManuel" data-cle="' + c[0] + '"' : " tabindex=\"-1\"") +
+          '><span class="boite">' + (ok ? "✓" : "") + '</span><span class="txt">' + esc(c[1]) + (manuel ? " (touche quand c'est fait)" : "") + "</span></button>";
+      }).join("") + "</div></div>";
+  }
+  function rafraichirChecklist() {
+    const zone = $("#checklist");
+    if (zone) zone.outerHTML = htmlChecklist();
+  }
+  ACTIONS.cocherManuel = el => cocher(el.getAttribute("data-cle"));
+  ACTIONS.masquerChecklist = () => {
+    const e = etat();
+    e.checklistMasquee = true;
+    memoriser(e);
+    rafraichirChecklist();
+    api("apiEnregistrerGuide", {checklistMasquee: true}).catch(() => {});
+  };
+
+  /* ---------------- Astuces (première visite d'un écran) ---------------- */
+  function astuce(id, selecteur, texte) {
+    if (visite || astuceVue[App.route.nom] || $(".astuce")) return;
+    const e = etat();
+    if ((e.astucesVues || []).indexOf(id) !== -1) return;
+    const cible = $$(selecteur).find(visible);
+    if (!cible) return;
+    astuceVue[App.route.nom] = true;
+    const bulle = document.createElement("div");
+    bulle.className = "astuce";
+    bulle.setAttribute("role", "dialog");
+    bulle.innerHTML = "<span>" + esc(texte) + '</span><button type="button">Compris</button>';
+    document.body.appendChild(bulle);
+    placer(bulle, cible.getBoundingClientRect());
+    bulle.querySelector("button").addEventListener("click", () => {
+      bulle.remove();
+      const g = etat();
+      g.astucesVues = (g.astucesVues || []).concat([id]);
+      memoriser(g);
+      api("apiEnregistrerGuide", {astucesVues: [id]}).catch(() => {});
+    });
+  }
+  function surEcran() {
+    $$(".astuce").forEach(a => a.remove());
+    astuceVue = {};
+  }
+
+  /* ---------------- Visite guidée ---------------- */
+  function visible(el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); }
+  function cibleVisible(nom) { return $$('[data-guide="' + nom + '"]').find(visible); }
+
+  /** Place une bulle sous ou au-dessus d'un rectangle, sans jamais sortir de l'écran. */
+  function placer(bulle, r) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const h = bulle.offsetHeight;
+    const w = bulle.offsetWidth;
+    const marge = 12;
+    bulle.style.bottom = "";
+    let haut;
+    if (r.bottom + marge + h <= vh - 16) haut = r.bottom + marge;
+    else if (r.top - marge - h >= 16) haut = r.top - marge - h;
+    else haut = null;
+    if (haut === null) {
+      // Élément trop haut ou trop bas : bulle en bas de l'écran, pleine largeur (mobile).
+      bulle.style.top = "";
+      bulle.style.bottom = "16px";
+      bulle.style.left = Math.max(16, (vw - w) / 2) + "px";
+      return;
+    }
+    bulle.style.top = Math.round(haut) + "px";
+    const gauche = Math.min(Math.max(16, r.left + r.width / 2 - w / 2), vw - w - 16);
+    bulle.style.left = Math.round(gauche) + "px";
+  }
+
+  function demarrer(etapes) {
+    arreter(false);
+    surEcran();
+    visite = {etapes: etapes || JT_VISITE, i: 0, principale: !etapes};
+    const capteur = document.createElement("div");
+    capteur.className = "guide-capteur";
+    // Sur mobile : un appui n'importe où passe à l'étape suivante.
+    capteur.addEventListener("click", () => suivant());
+    const spot = document.createElement("div");
+    spot.className = "guide-spot";
+    const bulle = document.createElement("div");
+    bulle.className = "guide-bulle";
+    bulle.setAttribute("role", "dialog");
+    bulle.setAttribute("aria-live", "polite");
+    document.body.appendChild(capteur);
+    document.body.appendChild(spot);
+    document.body.appendChild(bulle);
+    if (!resizeAttache) {
+      window.addEventListener("resize", () => { if (visite) afficher(); });
+      document.addEventListener("keydown", clavier);
+      resizeAttache = true;
+    }
+    afficher();
+  }
+
+  function clavier(e) {
+    if (!visite) return;
+    if (e.key === "ArrowRight" || e.key === "Enter") { e.preventDefault(); suivant(); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); precedent(); }
+    else if (e.key === "Escape") { e.preventDefault(); arreter(true); }
+  }
+
+  /** Va sur l'écran de l'étape, attend l'élément (2 s max), le fait défiler et le met en avant. */
+  function afficher() {
+    if (!visite) return;
+    const etape = visite.etapes[visite.i];
+    if (etape.route && App.route.nom !== etape.route) {
+      if (estOrdi() && (etape.cible === "tuile-valider" || etape.cible === "tuile-offres") && cibleVisible(etape.cible)) {
+        // Sur ordinateur, les tuiles sont dans le menu latéral : pas besoin de changer d'écran.
+      } else {
+        location.hash = "#/" + etape.route;
+      }
+    }
+    const debut = Date.now();
+    const jeton = visite.i;
+    (function attendre() {
+      if (!visite || visite.i !== jeton) return;
+      const el = cibleVisible(etape.cible);
+      if (!el) {
+        if (Date.now() - debut < 2000) return setTimeout(attendre, 100);
+        return visite.i < visite.etapes.length - 1 ? (visite.i++, afficher()) : arreter(true);
+      }
+      el.scrollIntoView({block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+      setTimeout(() => mettreEnAvant(el, etape), 280);
+    })();
+  }
+
+  function mettreEnAvant(el, etape) {
+    if (!visite) return;
+    // L'écran a pu être redessiné entre-temps (données fraîches) : on reprend l'élément actuel.
+    if (!el.isConnected || !visible(el)) el = cibleVisible(etape.cible);
+    if (!el) return afficher();
+    const r = el.getBoundingClientRect();
+    const spot = $(".guide-spot");
+    const p = 6;
+    spot.style.left = (r.left - p) + "px";
+    spot.style.top = (r.top - p) + "px";
+    spot.style.width = (r.width + 2 * p) + "px";
+    spot.style.height = (r.height + 2 * p) + "px";
+    const bulle = $(".guide-bulle");
+    const n = visite.etapes.length;
+    bulle.innerHTML = (n > 1 ? '<span class="num">Étape ' + (visite.i + 1) + " sur " + n + "</span>" : "") + "<p>" + esc(etape.texte) + "</p>" +
+      '<div class="cmd"><button class="passer" type="button">Passer</button><div style="display:flex;gap:8px">' +
+      (visite.i > 0 ? '<button class="prec" type="button">Retour</button>' : "") +
+      '<button class="suiv" type="button">' + (visite.i === n - 1 ? "Terminer" : "Suivant") + "</button></div></div>";
+    bulle.querySelector(".passer").addEventListener("click", e => { e.stopPropagation(); arreter(true); });
+    bulle.querySelector(".suiv").addEventListener("click", e => { e.stopPropagation(); suivant(); });
+    const prec = bulle.querySelector(".prec");
+    if (prec) prec.addEventListener("click", e => { e.stopPropagation(); precedent(); });
+    placer(bulle, {top: r.top - p, bottom: r.bottom + p, left: r.left, width: r.width});
+    bulle.querySelector(".suiv").focus({preventScroll: true});
+  }
+
+  /** Après un rafraîchissement de l'écran pendant la visite, replace le projecteur sur l'élément actuel. */
+  function replacer() {
+    if (!visite) return;
+    const etape = visite.etapes[visite.i];
+    const el = cibleVisible(etape.cible);
+    if (el) mettreEnAvant(el, etape);
+  }
+
+  function suivant() {
+    if (!visite) return;
+    if (visite.i >= visite.etapes.length - 1) return arreter(true);
+    visite.i++;
+    afficher();
+  }
+  function precedent() {
+    if (!visite || visite.i === 0) return;
+    visite.i--;
+    afficher();
+  }
+  function arreter(fini) {
+    const principale = visite && visite.principale;
+    visite = null;
+    $$(".guide-capteur, .guide-spot, .guide-bulle").forEach(x => x.remove());
+    if (fini && principale) {
+      const e = etat();
+      e.visiteFaite = true;
+      memoriser(e);
+      api("apiEnregistrerGuide", {visiteFaite: true}).catch(() => {});
+      if (App.route.nom !== "accueil") location.hash = "#/accueil";
+      else rendre();
+    }
+  }
+
+  return {
+    charger: charger, demarrer: demarrer, actif: () => !!visite, surEcran: surEcran, astuce: astuce,
+    cocher: cocher, htmlChecklist: htmlChecklist, fiches: fichesAide_, replacer: replacer
+  };
+})();
+window.Guide = Guide;
+</script>

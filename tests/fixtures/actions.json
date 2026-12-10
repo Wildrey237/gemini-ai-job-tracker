@@ -1,0 +1,16 @@
+[
+  {
+    "id": "ac-01-documents",
+    "de": "Talents Decathlon <no-reply@decathlon.teamtailor-mail.com>",
+    "sujet": "Documents manquants pour votre candidature",
+    "corps": "Bonjour Camille,\n\nAfin de finaliser votre dossier pour le stage Assistant RH, merci de nous transmettre votre attestation de scolarité ainsi que vos dates de disponibilité via votre espace candidat.\n\nCordialement,\nL'équipe Talents",
+    "attendu": {"categorie": "ACTION_REQUISE", "niveau": "N3"}
+  },
+  {
+    "id": "ac-02-questionnaire-en",
+    "de": "Orbital Labs <no-reply@us.greenhouse-mail.io>",
+    "sujet": "Action required: complete your application",
+    "corps": "Hi Camille,\n\nTo complete your application for the Marketing Intern position, please fill in the short questionnaire below before Friday: https://boards.greenhouse.io/orbital/q/123\n\nThanks,\nOrbital Labs",
+    "attendu": {"categorie": "ACTION_REQUISE", "niveau": "N3"}
+  }
+]

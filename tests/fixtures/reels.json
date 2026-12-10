@@ -1,0 +1,366 @@
+[
+  {
+    "id": "re-01-bnp-test-info",
+    "de": "NO REPLY - BNP Paribas Recruitment <recruitment@bwelcome.hr.bnpparibas>",
+    "sujet": "Information importante concernant votre candidature au poste de Stage - Data Engineer H/F – 6mois !S_CIBITOIDF26_0073 chez BNP Paribas",
+    "corps": "Information importante\n\nBonjour MARTIN,\n\nLe poste Stage - Data Engineer H/F - 6mois !S_CIBITOIDF26_0073 pour lequel vous avez candidaté nécessite obligatoirement le passage d'un test de votre part.\nPar conséquent, vous allez très prochainement recevoir une invitation par e-mail de la part de [1] contact@makipeople.com avec un lien vers la plateforme Maki afin de réaliser ce test.\n\nVeuillez s'il vous plait compléter ce test dès que possible, afin que votre candidature puisse poursuivre sa progression.\n\nBien cordialement,\n\nL’équipe Recrutement BNP Paribas\n\nSi vous ne recevez pas l’e-mail d’invitation, veuillez contacter [2] candidates@makipeople.com.\n\nThis email is being sent on behalf of BNP Paribas. To unsubscribe from further emails on this list, please click [3] here.",
+    "attendu": {
+      "categorie": "ACTION_REQUISE",
+      "entreprise": "BNP Paribas"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-02-ekimetrics-refus",
+    "de": "Claire DURAND <claire.durand@ekimetrics.com>",
+    "sujet": "Ekimetrics - Suite à votre candidature",
+    "corps": "Bonjour Camille,\n\nNous vous remercions vivement de votre intérêt à rejoindre Ekimetrics au poste de Stage septembre 2026 - Data Science et Machine Learning/AI practitionner (H/F/N) (50% client, 50% R&D).\n\nAyant reçu un grand nombre de candidatures, nous avons avancé entre temps avec d'autres profils et le poste est malheureusement déjà pourvu.\n\nSi vous êtes d'accord, nous conservons votre CV afin de vous contacter si d'autres opportunités émergent à l'avenir.\n\nD'ici là, nous vous souhaitons de trouver rapidement un poste qui vous convienne.\n\nExcellente continuation et à bientôt !\n\nL'équipe Recrutement Ekimetrics",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "Ekimetrics"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-03-maki-test",
+    "de": "Maki Assessments Team <contact@makipeople.com>",
+    "sujet": "Votre candidature au poste de Stage - Data Engineer H/F – 6mois chez BNP Paribas",
+    "corps": "Votre test chez BNP Paribas\n\nBonjour Camille,\n\nVous venez de déposer une candidature pour le poste de Stage - Data Engineer H/F – 6mois.\nNous avons remarqué que plusieurs de vos candidatures nécessitent le passage du même test.\nOr, la réalisation d'un seul test est nécessaire pour poursuivre votre parcours candidat.\n2 options :\nVous n'avez pas encore passé le test ? Nous vous invitons à le passer dès à présent grâce à l'e-mail d’invitation de Maki que vous avez déjà reçu ou allez recevoir. Vos résultats seront automatiquement pris en compte pour l’ensemble des postes concernés.\nVous avez déjà passé le test ? Vous n’avez donc rien de plus à faire pour le moment.\nL’équipe Recrutement BNP Paribas analysera vos résultats et reviendra vers vous dès que possible concernant la suite de votre candidature.\nA tout moment, consultez l'état d'avancement de votre parcours en cliquant sur : Mon parcours.\nNous vous remercions de votre intérêt pour le Groupe BNP Paribas.\nBien Cordialement,\nL’équipe Recrutement BNP Paribas",
+    "attendu": {
+      "categorie": "ACTION_REQUISE",
+      "entreprise": "BNP Paribas"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-04-axa-pourvu",
+    "de": "Do Not Reply <axa+email+n54b-cb5251e6b7@talent.icims.eu>",
+    "sujet": "Thank you for your application – Stay connected with AXA",
+    "corps": "Hello MARTIN,\n \nThank you for your application for the Internship - Data Scientist / Analyst - September 2026 position (ID 2026-23480) at AXA Headquarters. Unfortunately, at this time, the position has been filled.\n \nThank you for the time and effort in completing your online application. We encourage you to apply for any suitable positions that are of interest to you moving forward and wish you the best!\n \nWe also encourage you to update your profile, sign up for job alerts, and join the AXA Talent Community.\n \nKind regards,\nAXA Headquarters Talent Acquisition Team\n \nThis email is from a no-reply email address.\nThis message was sent to x@gmail.com. If you don't want to receive these emails from this company in the future, please go to: https://clicks.icims.eu/f/a/xyz",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "AXA"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-05-mistral-en-cours",
+    "de": "Mistral Hiring Team <no-reply@ashbyhq.com>",
+    "sujet": "RE: Application Update | Mistral",
+    "corps": "Hi, Camille\n\nThank you for your patience while we've been reviewing applications for the Applied AI, Forward Deployed Machine Learning Engineer (Internship) position.\n\nWe know you have been waiting to hear back, and we genuinely appreciate you sticking with us, the level of interest in this role far exceeded our expectations, and every application is being read by a real person on our team!\n\nWhere things stand: we're actively reviewing applications now, and we aim to be in touch with an outcome, whether an invitation to the next stage or a decision, as soon as we possibly can.\n\nIf your circumstances have changed and you're no longer interested in the role, no action is needed on your side; and if you're as excited as we are, no action is needed either - we'll come to you.\n\nThank you again for wanting to build with us at Mistral. It means a lot that you chose to apply.",
+    "attendu": {
+      "categorie": "ACCUSE_RECEPTION",
+      "entreprise": "Mistral"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-06-completude-appel",
+    "de": "Complétude Recrutement <candidat.recrutement@completude.fr>",
+    "sujet": "Votre candidature nous intéresse",
+    "corps": "Votre candidature nous intéresse\n\nBonjour Camille, Votre profil nous intéresse et nous avons besoin d'en savoir plus. Nous sommes impatients d'échanger avec vous. Pour cela, nous vous proposons de nous contacter rapidement au 01 00 00 00 00, du lundi au vendredi de 9h à 18h. A très bientôt ! L'équipe Recrutement\nComplétude - Siège social : 38 rue Blomet - 75015 Paris",
+    "attendu": {
+      "categorie": "ENTRETIEN",
+      "entreprise": "Complétude"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-07-liksi-vivier",
+    "de": "Liksi Groupe <no-reply@liksi.teamtailor-mail.com>",
+    "sujet": "Nous aimerions vous garder dans notre bassin de talents!",
+    "corps": "Bonjour, Camille\n\nVotre profil professionnel fait partie du pool de talents de Liksi Groupe.\n\nNous avons reçu vos informations soit parce que :\n\nVous avez postulé à un poste chez nous ;Vous avez choisi de vous connecter avec nous ;Quelqu'un chez Liksi Groupe a trouvé votre profil en recherchant des correspondances potentielles pour un poste et vous nous avez donné la permission de conserver vos informations ; ouQuelqu'un vous a recommandé et vous nous avez donné la permission de conserver votre profil.En tout cas, nous aimerions conserver vos informations dans notre pool de talents pour d'éventuelles opportunités de recrutement.\n\nVous pouvez en savoir plus sur les données que nous conservons, leur utilisation et vos droits dans notre Privacy Policy.",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-08-avencore-refus",
+    "de": "Anne Petit - Avencore <anne.petit@avencore.teamtailor-mail.com>",
+    "sujet": "Avencore | Votre candidature",
+    "corps": "Bonjour Camille,\n\nNous vous remercions sincèrement pour votre candidature au poste de Stage Data Scientist – Conseil et Industrie (f/m/d) chez Avencore.\n\nNous avons été sensibles à l’intérêt que vous portez à notre entreprise et vous remercions pour le temps et l’attention investis dans votre candidature.\n\nAprès un examen attentif de l’ensemble des candidatures reçues, nous avons le regret de vous informer que nous avons décidé de poursuivre le processus de recrutement avec d’autres profils, dont le parcours correspond davantage à nos besoins actuels.\n\nCette décision ne remet nullement en cause la qualité de votre parcours.\n\nBien cordialement,\n\n--\n\nThe Recruitment Team",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "Avencore"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-09-studelites-logement",
+    "de": "Dossier CA-2026-32629 () <CA-2026-32629@my.info.studelites.com>",
+    "sujet": "Abandon de votre dossier CA-2026-32629 de candidature Studélites",
+    "corps": "    Ceci est un message automatique généré par la plateforme client my.studelites.com, merci de ne pas y répondre.\n\nBonjour Camille,\n\nVotre dossier de candidature CA-2026-32629 pour une location au sein de la résidence VICTOR HUGO a été annulé pour le motif\nsuivant :\n\n Résidence complète / Absence de disponibilités\n\nBien à vous,\n\nL'équipe Studélites",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true,
+      "domaine": "LOGEMENT",
+      "statutDomaine": "REFUSEE"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-10-side-interim-refus",
+    "de": "Side <care@sidetemp.com>",
+    "sujet": "Votre candidature a été refusée, mission du  au  chez MH HERBLAY (MH8942)",
+    "corps": "Bonjour Camille, \n\nNous vous informons que la mission de Vendeur en prêt-à-porter (F/H) chez MH HERBLAY (MH8942) a été très rapidement pourvue.\n\nLa période de sélection est désormais terminée et l'offre n'est plus disponible. Nous ne pouvons donc pas donner suite à votre candidature.\n\nImportant :\n-----------\n\n* Ce message ne concerne que la demande pour MH HERBLAY (MH8942) du\n  au\n* Si vous avez une mission confirmée sur un autre créneau, celle-ci reste bien entendu maintenue.\n\nConsulter mon planning ( https://siders.side.co/ )\n\nL’équipe Side",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "MH HERBLAY"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-11-bnp-sondage",
+    "de": "BNPP Recrutement <bnpp@mail.voiceofemployee.bnpparibas>",
+    "sujet": "Vous venez de passer un entretien pour le poste Stage - Data Scientist (H/F) - 6 mois : donnez-nous votre avis.",
+    "corps": "Bonjour Martin,\n\nVous avez récemment candidaté à l'offre Stage - Data Scientist (H/F) - 6 mois.\n\nNous sollicitons votre avis afin d'améliorer notre qualité de service. Nous vous remercions pour le temps que vous consacrerez à ce questionnaire.\n\nIl est confidentiel et trois minutes suffisent pour le compléter. \nL'enquête est accessible jusqu'au 29 septembre 2026. \n\nRépondre: https://survey2.medallia.eu/?e37mkfp7v8zy2fvp98crht&lng=fr\n\nNous vous souhaitons une bonne continuation dans votre recherche.\n \nL'équipe Recrutement BNP Paribas.",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-12-bpce-brouillon",
+    "de": "BPCE Recruiting Team <ekez.fa.sender@workflow.mail.em2.cloud.oracle.com>",
+    "sujet": "Continuer à postuler à l'emploi Stage - 6 mois - IA Data Analyst F/H",
+    "corps": "Bonjour Camille,\n\nRappel à propos de la version provisoire de votre candidature pour l'emploi Stage - 6 mois - IA Data Analyst F/H. Nous vous invitons à compléter et soumettre votre [candidature](https://ekez.fa.em2.oraclecloud.com:443/hcmUI/CandidateExperience/s/Bf7pae3lC4).\n\nSi vous ne le faites pas, les données que vous avez saisies seront stockées pendant 30 jours. Passé ce délai, vous devrez recommencer entièrement le processus de candidature.\n\nSi vous ne souhaitez plus postuler à cet emploi, vous pouvez [supprimer les données](https://ekez.fa.em2.oraclecloud.com:443/hcmUI/CandidateExperience/s/EWWWAqMLHF) que vous avez saisies.\n\nNous vous remercions de l'intérêt que vous portez à notre société.\n\nCordialement,\n\nRecruiting Team",
+    "attendu": {
+      "categorie": "ACTION_REQUISE",
+      "entreprise": "BPCE"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-13-fwd-proche",
+    "de": "Léa B. <lea.b@gmail.com>",
+    "sujet": "Fwd: Votre test BNP Paribas pour le poste de STAGE - Assistant Chef de Projet Formation B School // Your BNP Paribas assessment for STAGE - Assistant Chef de Projet Formation B School",
+    "corps": "---------- Forwarded message ---------\nFrom: Maki Assessments Team <contact@makipeople.com>\nDate: Sat 5 Dec 2026 at 11:57\nSubject: Votre test BNP Paribas pour le poste de STAGE - Assistant Chef de Projet Formation B School\nTo: Léa B. <lea.b@gmail.com>\n\nBonjour Léa,\n\nMerci de l’intérêt que vous portez à notre offre d’emploi pour le poste de\nSTAGE - Assistant Chef de Projet Formation B School.\n\nUn test en ligne est nécessaire à la poursuite de votre candidature.\nAttention : ce test est sélectif et constitue donc une étape importante\ndans votre parcours candidat.\n\nRéalisez dès à présent ce test de 20 minutes, composé de 2 exercices pour\npoursuivre le processus de recrutement.",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-14-sg-refus-ref",
+    "de": "Recrutement SG <humanresources@groupe-societegenerale.com>",
+    "sujet": "Votre candidature pour le poste de Data Scientist - 26000HPA au sein du groupe Société Générale",
+    "corps": "* Bonjour MARTIN,*\n\n*Nous avons examiné avec attention votre candidature. Malgré toutes les qualités qu’elle présente, elle ne correspond pas totalement à nos attentes pour ce poste. Nous savons que postuler prend du temps et de l’énergie, alors nous tenons à vous remercier pour l’intérêt que vous nous avez témoigné. Et parce qu’un « non » n’est jamais définitif et que votre profil pourrait correspondre à d’autres opportunités, nous conservons votre CV pendant 24 mois, sauf opposition de votre part.*\n\n*La Direction des Ressources Humaines *\n\n*SG CIB - Groupe Société Générale *",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "Société Générale"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-15-roland-berger-accuse",
+    "de": "Roland Berger <notification@smartrecruiters.com>",
+    "sujet": "Ne pas répondre: Votre candidature pour le poste de Stagiaire Data Scientist (H/F) chez Roland Berger",
+    "corps": "Bonjour Camille,&nbsp;\n\nNous vous remercions pour votre candidature au poste de&nbsp;Stagiaire Data Scientist (H/F) et pour votre int&eacute;r&ecirc;t envers notre cabinet. Nous vous contacterons prochainement pour vous indiquer si votre candidature a &eacute;t&eacute; retenue ou non.&nbsp;\n\nEn attendant, nous vous invitons &agrave; d&eacute;couvrir notre culture et nos valeurs en regardant cette&nbsp;vid&eacute;o:&nbsp;Be the Original You.\n\nCordialement,&nbsp;\n\nL&#39;&eacute;quipe recrutement Roland Berger",
+    "attendu": {
+      "categorie": "ACCUSE_RECEPTION",
+      "entreprise": "Roland Berger"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-16-chapsvision-refus",
+    "de": "Marie LEROY - ChapsVision <marie.leroy@chapsvision.teamtailor-mail.com>",
+    "sujet": "Camille : votre candidature chez ChapsVision",
+    "corps": "Bonjour Camille, \n\nJe vous contacte suite à votre candidature à votre poste de Stage Data Scientist IA – Optimisation des Agents IA.\n\nNous n'allons malheureusement pas avancer sur un processus de recrutement avec vous sur ce poste car nous avons trouvé notre futur collègue.\n\nNéanmoins, nous sommes en pleine croissance et il est très probable que nous lancions de nouveaux recrutements sur des positions similaires.\n\nBien à vous,\n\nL'équipe recrutement de ChapsVision",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "ChapsVision"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-17-equativ-refus",
+    "de": "Laura Simon <lsimon@equativ.com>",
+    "sujet": "Thanks for your interest in Equativ, Camille",
+    "corps": "Hi Camille👋\n\nThank you for your application to Equativ. After reviewing your CV, we've\nmade the decision to not move forward at this time. I hope you don't mind\nif we reach out to you in the future when a position opens up that may be a\ngood fit.\n\nWe appreciate your interest in Equativ and wish you success in your job\nsearch.\n\nBest,\n\nLaura | Simon\nTalent Acquisition Specialist",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "Equativ"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-18-cacib-teams",
+    "de": "DUPUIS, Marc (CA-CIB) <marc.dupuis@ca-cib.com>",
+    "sujet": "Entretien stage Data Scientist - Camille Martin - AMI/RPC/CA-CIB",
+    "corps": "________________________________________________________________________________\nMicrosoft Teams meeting\nJoin: https://teams.microsoft.com/meet/313368221701438?p=tLdRtzHkcbGJUbTyUc\nMeeting ID: 313 368 221 701 438\nPasscode: Xk3bP3ny\n________________________________\nNeed help?<https://aka.ms/JoinTeamsMeeting?omkt=en-US>\nDial in by phone\n+33 1 78 96 53 89,,478975455# France, All locations\n________________________________________________________________________________\n\nThis message and any attachments are intended for the sole use of its addressee.",
+    "attendu": {
+      "categorie": "ENTRETIEN",
+      "entreprise": "CA-CIB"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-19-kedge-ecole",
+    "de": "Hugo Blanc <hugo.blanc@kedgebs.com>",
+    "sujet": "Complete your KEDGE application: €120 fee exemption and 10% tuition offer (WhatsApp)",
+    "corps": "Hello! 😊\nMy name is Hugo, I am part of the International Recruitment team at KEDGE Business School.\nWe have noticed your interest in KEDGE programs, and we would love to support you in taking the next step!\nWhether you are still comparing options or already know what you want to study, I am here to answer your questions and guide you through the whole process, from choosing your program to submitting your application.\nWhen you feel ready to apply, here is how to get started:\n\n  1. Create your candidate account here: Join Kedge.\n  2. Complete the fields of your online candidate area and upload the requested documents.\n  4. Submit your complete application.\n\n€120 application fee exemption: if you apply through me, I can waive the application fee.\n10% tuition fee reduction: all candidates who fully complete their application before the end of December will benefit from a 10% reduction on their tuition fees.",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-20-eic-programme-payant",
+    "de": "EIC Canada <admission@eic-canada.ca>",
+    "sujet": "EIC CANADA - Nous avons bien reçu votre candidature",
+    "corps": "Bonjour Camille,\n\nNous vous remercions pour votre candidature.\n\nAprès analyse de votre dossier, nous devons malheureusement vous informer\nque nous ne pouvons proposer un stage physiquement au Canada qu’aux\ncitoyens des pays participants au programme Stage Coop International ou au\nVisa PVT (Permis vacance travail)\n\n*Nous avons par contre une bonne nouvelle ! *\n\nNous avons mis en place une solution de *programme de stage à distance*\nafin que tout le monde puisse obtenir une expérience professionnelle dans\nune entreprise canadienne !\n\n⚠️ Le coût de l’accompagnement pour le programme de stage à distance\nest de *2850\n€.*",
+    "attendu": {
+      "categorie": "NON_PERTINENT",
+      "evident": true
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-21-bnp-pourvu",
+    "de": "NO REPLY - BNP Paribas Recruitment <recruitment@bwelcome.hr.bnpparibas>",
+    "sujet": "Votre candidature au poste de Machine Learning Intern - Fall 2026, 123456789010117377",
+    "corps": "Bonjour MARTIN,\n\nNous vous remercions de l'intérêt que vous portez aux opportunités disponibles dans notre Groupe ainsi que du temps que vous avez bien voulu nous consacrer.\n\nNous sommes au regret de vous informer que le poste de Machine Learning Intern - Fall 2026 a été pourvu.\n\nN'hésitez pas à consulter régulièrement notre [1] site pour découvrir d'autres opportunités qui pourraient vous intéresser.\n\nBien cordialement,\nL’équipe Recrutement BNP Paribas",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "BNP Paribas"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-22-acadomia-accuse",
+    "de": "Acadomia Pôle Enseignants IDF <no-reply@service.acadomia.fr>",
+    "sujet": "Merci pour votre candidature !",
+    "corps": "| Pour devenir enseignant Acadomia Si vous avez des difficultés pour visualiser ce message, [cliquez ici](https://t.service.acadomia.fr/r/?id=h1f3) |\n| *Merci pour votre candidature ! * |\n| Bonjour, Un grand merci pour votre candidature de la part de tous nos élèves ! Si votre profil correspond à nos attentes, nous reprendrons très rapidement contact avec vous afin de convenir d’un premier rendez-vous téléphonique. Rejoindre notre communauté d’enseignants, c’est choisir les meilleures conditions pour transmettre votre savoir : horaires à la carte, supports de cours, conseils pédagogiques. Bien à vous, |\n| * L’équipe recrutement enseignants * |",
+    "attendu": {
+      "categorie": "ACCUSE_RECEPTION",
+      "entreprise": "Acadomia"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-23-opensee-entretien",
+    "de": "Opensee <thread-gj5y133@mail.flatchr.io>",
+    "sujet": "Entretien Technique",
+    "corps": " Entretien Technique\n\nBonjour,\n\nSuite à notre entretien, qui s’est bien passé, je souhaiterais partager avec vous le lien vers l’agenda de Lucas, responsable sur cette offre, afin que vous puissiez échanger au sujet de votre candidature au poste de Stagiaire Data Management & IA.\n\nCet entretien technique durera quarante-cinq minutes et se fera en visioconférence. Je vous laisse sélectionner ici le créneau qui vous conviendra le mieux :\n\n[https://calendar.app.google/XXAqvaj9JyCTExBeA](http://link.flatchr.io/ls/click?upn=u001)\n\nBonne journée.\n\nCordialement,\n\nEmma Garnier\n[Unsubscribe From This List](http://link.flatchr.io/asm/unsubscribe/)",
+    "attendu": {
+      "categorie": "ENTRETIEN",
+      "entreprise": "Opensee"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-24-amundi-refus",
+    "de": "Bernard Paul (AMUNDI) <paul.bernard@amundi.com>",
+    "sujet": "Votre Candidature",
+    "corps": "Bonjour Monsieur,\n\nSuite à notre entretien, je suis au regret de vous annoncer que vous n'avez pas été retenu parmi les candidats invités pour la suite de notre processus de recrutement.\n\nEn effet, d'autres candidatures présentant un profil mieux adapté à nos besoins ont été identifiées.\n\nJe vous remercie néanmoins de votre intérêt et vous souhaite le meilleur pour la suite de vos recherches.\n\nBien cordialement,\n\nPaul BERNARD\nMD, Global Internal Audit Supervisor\nWeb : www.amundi.com",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "Amundi"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-25-edf-trading-refus",
+    "de": "edftrading@myworkday.com",
+    "sujet": "Regarding your application to the position of Quantitative Analysis intern",
+    "corps": " Dear Camille ,\n\nThank you for applying for the role of Quantitative Analysis intern .\n\nWe read your details with great interest but will not be proceeding with your application on this occasion. We received many qualified applicants for the position and have decided to move ahead with another candidate who we feel is a better match on this particular occasion.\n\nThanks again for your interest in EDF Trading. Please do look out for other suitable roles at EDF Trading by visiting our careers website at https://edftrading.wd1.myworkdayjobs.com/EDFTrading\n\nThis email box is not monitored. Please do not reply to this message.",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "EDF Trading"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-26-quantcube-accuse",
+    "de": "Équipe RH de QuantCube Technology <qt-f0c01a9b22bcb4dcd6cd2ea7@candidates.welcomekit.co>",
+    "sujet": "Congratulations on your application Camille ! -QuantCube Technology",
+    "corps": "↥ Répondre au dessus de cette ligne ↥\n\nHello, and thank you for taking the initiative to apply for this\nopportunity in the field of competitive intelligence.\n\nYour application will be reviewed with great care. Please be\nassured that we are doing our utmost to assess your profile with\nthe attention it deserves.\n\nHowever, due to a significant number of applications, the review\nprocess may take longer than usual.\n\nWe look forward to reviewing your application and sharing our\ndecision with you as soon as possible.\n\nBonjour, et merci d'avoir osé saisir cette opportunité dans le\ndomaine de l'intelligence économique.\n\nVotre candidature sera examinée avec soin.",
+    "attendu": {
+      "categorie": "ACCUSE_RECEPTION",
+      "entreprise": "QuantCube Technology"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-27-simon-kucher-refus",
+    "de": "recruitment.france@simon-kucher.com",
+    "sujet": "Your application with Simon-Kucher",
+    "corps": "| Dear Camille MARTIN, Thank you for your application to work at Simon-Kucher & Partners. Unfortunately, after careful consideration we will not be taking your application any further. Due to the number of applications we receive, we are unable to give individual feedback. We wish you all the very best in your career search. Sincerely, The Simon-Kucher recruiting team |",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "Simon-Kucher"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-28-sia-refus",
+    "de": "Équipe de recrutement de Sia <notifications@sia-partners.com>",
+    "sujet": "[Sia] - Suite à votre candidature",
+    "corps": "Bonjour Camille,\nNous vous remercions pour l&#39;int&eacute;r&ecirc;t que vous portez &agrave; Sia et &agrave; notre poste de&nbsp;Final year internship - Data Scientist & AI Consultant.\nApr&egrave;s une lecture attentive de votre candidature, nous sommes au&nbsp;regret de vous annoncer que nous ne sommes pas en mesure d&rsquo;y donner une suite favorable.\nNous vous souhaitons une pleine r&eacute;ussite dans vos recherches.\nBien cordialement,\nL&rsquo;&eacute;quipe recrutement",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "Sia"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-29-recruitmail-confirmer",
+    "de": "noreply@recruitmail.com",
+    "sujet": "Veuillez confirmer votre adresse mail au moyen du bouton ci dessous pour valider votre candidature au poste de Stage - 6 mois - Data Scientist F/H.",
+    "corps": "Cher, chère Camille MARTIN\nNous avons enregistré une candidature pour le poste de Stage - 6 mois - Data Scientist F/H , réalisée avec votre adresse e-mail.\n\nSi vous êtes la personne qui a déposé cette candidature, veuillez confirmer votre adresse e-mail grâce au bouton ci-dessous pour finaliser votre candidature.\n\nConfirmer votre adresse e-mail\n\nDans le cas contraire, votre candidature sera supprimée du système dans un délai de 24 heures.",
+    "attendu": {
+      "categorie": "ACTION_REQUISE"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-30-quintet-clos",
+    "de": "Sarah Lemoine <correspondencequintet@productsdc12pm.successfactors.eu>",
+    "sujet": "Your Application for the role of \"Data & AI Development Intern\"",
+    "corps": "~~~~~ Important: Please add your response above this line ~~~~~\n\nDear Camille,\n\nThank you for the interest you have expressed in the Data & AI Development Intern position.\n\nI have to kindly inform you that this position is not available anymore, the position has been closed.\n\nHowever I would like to stay in contact with you, so that if we have a position that suits your knowledge and experience, we can find out together about a possible journey at Quintet.\n\nKind Regards,\nThe Talent Acquisition Team",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "Quintet"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-31-sonia-accuse",
+    "de": "Nina Weber <career@sonia.so>",
+    "sujet": "Deine Bewerbung als Machine Learning Student (all) / Your application as Machine Learning Student (all)",
+    "corps": "Hi Camille,\n\ndeine Bewerbung für die Machine Learning Student (all) ist bei uns\neingegangen – und wir freuen uns, dass du Sonia spannend findest!\n\nWir schauen uns Dein Profil jetzt im Detail an und melden uns bald mit dem\nnächsten Schritt.\n\nHi Camille,\n\nThanks for applying for the Machine Learning Student (all) role – your\nprofile just landed in our inbox, and we’re excited that Sonia caught your\neye.\n\nWe’ll take a close look at your application and be in touch soon with next\nsteps.",
+    "attendu": {
+      "categorie": "ACCUSE_RECEPTION",
+      "entreprise": "Sonia"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-32-tse-accuse",
+    "de": "Julie ROUX <julie.roux@tse.energy>",
+    "sujet": "Votre candidature pour le poste de Stagiaire Analyste Quantitatif H/F",
+    "corps": "Bonjour Camille,\n\nNous accusons bonne réception de votre candidature et vous remercions de l’intérêt que vous portez à notre entreprise.\n\nNotre équipe recrutement va prendre le temps d’examiner attentivement votre profil. Si votre candidature correspond aux besoins du poste, nous ne manquerons pas de revenir vers vous dans les meilleurs délais pour un éventuel échange.\n\nBien cordialement,\n\nL'équipe Recrutement",
+    "attendu": {
+      "categorie": "ACCUSE_RECEPTION",
+      "entreprise": "TSE"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  },
+  {
+    "id": "re-33-afterdata-refus",
+    "de": "Thomas FAURE - AfterData <thomas.faure@afterdata.teamtailor-mail.com>",
+    "sujet": "Thank you for your job application!",
+    "corps": "We greatly appreciate your interest in AfterData and the time you have invested to apply for Stage / Alternance - Data scientist - Développeur(se) Python | Fintech.\n We have reviewed your application, and unfortunately we are not able to offer you a position at this time.\n Please continue to check our career site for available opportunities. We wish you the best of luck in your job search.\n\nBest regards\n\nThomas Faure\n\nCTO",
+    "attendu": {
+      "categorie": "REFUS",
+      "entreprise": "AfterData"
+    },
+    "note": "Mail réel anonymisé (boîte du développeur, déc. 2026)."
+  }
+]

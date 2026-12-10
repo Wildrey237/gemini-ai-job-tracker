@@ -1,0 +1,51 @@
+[
+  {
+    "id": "np-01-sondage-waymo",
+    "de": "Waymo <no-reply@us.greenhouse-mail.io>",
+    "sujet": "Tell us about your candidate experience",
+    "corps": "Hi Camille,\n\nThank you for recently applying to Waymo. We'd love your feedback on your application experience.\n\nPlease take our 2-minute survey: https://survey.example.com/waymo/abc\n\nThank you!\nWaymo Recruiting",
+    "attendu": {"categorie": "NON_PERTINENT", "evident": true}
+  },
+  {
+    "id": "np-02-alerte-linkedin",
+    "de": "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>",
+    "sujet": "« marketing » : 12 nouvelles offres pour vous",
+    "corps": "12 nouvelles offres pour vous correspondent à votre alerte « marketing » à Paris.\n\nChargé de marketing digital\nAcme · Paris\nVoir l'offre : https://www.linkedin.com/jobs/view/111/\n\nAssistant communication\nBeta · Paris\nVoir l'offre : https://www.linkedin.com/jobs/view/222/\n\nVous recevez des e-mails d'alerte emploi.",
+    "attendu": {"categorie": "NON_PERTINENT", "evident": true}
+  },
+  {
+    "id": "np-03-securite-google",
+    "de": "Google <no-reply@accounts.google.com>",
+    "sujet": "Alerte de sécurité",
+    "corps": "Nouvelle connexion sur Windows\n\nNous avons détecté une nouvelle connexion à votre compte Google. Si c'était vous, aucune action n'est requise.",
+    "attendu": {"categorie": "NON_PERTINENT", "evident": true}
+  },
+  {
+    "id": "np-04-profil-consulte",
+    "de": "LinkedIn <notifications-noreply@linkedin.com>",
+    "sujet": "Camille, votre profil a été consulté par 3 personnes",
+    "corps": "Un recruteur de Acme a consulté votre profil cette semaine.\n\nDécouvrez qui s'intéresse à vous : https://www.linkedin.com/me/profile-views/\n\nSe désabonner",
+    "attendu": {"categorie": "NON_PERTINENT", "evident": true}
+  },
+  {
+    "id": "np-05-commande",
+    "de": "Boutique Exemple <confirmation-commande@boutique-exemple.fr>",
+    "sujet": "Votre commande n°402-1234567 a été expédiée",
+    "corps": "Bonjour, votre commande a été expédiée et sera livrée demain. Suivre mon colis : https://boutique-exemple.fr/suivi/402",
+    "attendu": {"categorie": "NON_PERTINENT", "evident": true}
+  },
+  {
+    "id": "np-06-webinar-jobteaser",
+    "de": "JobTeaser <hello@jobteaser.com>",
+    "sujet": "Webinar : réussir son entretien d'embauche",
+    "corps": "Hello Camille,\n\nInscris-toi à notre webinar gratuit de jeudi : nos coachs partagent leurs conseils pour réussir ton entretien et booster ta candidature.\n\nJe m'inscris : https://www.jobteaser.com/events/42",
+    "attendu": {"categorie": "NON_PERTINENT", "evident": true}
+  },
+  {
+    "id": "np-07-offres-ecole",
+    "de": "Service Carrières ESC <carrieres@esc-exemple.fr>",
+    "sujet": "Les offres de stage de la semaine",
+    "corps": "Bonjour,\n\nVoici les offres de stage publiées cette semaine sur la plateforme de l'école.\n\n- Assistant marketing - Acme - Paris\n- Chargé de communication - Beta - Lyon\n\nSe désinscrire",
+    "attendu": {"categorie": "NON_PERTINENT", "evident": true}
+  }
+]
