@@ -45,6 +45,8 @@ function bandeauxAccueil(d) {
   }
   if (d.ia && d.ia.erreur) h += '<div class="bandeau erreur">' + esc(d.ia.erreur.message) + '<a class="btn" href="#/reglages">Ouvrir les réglages</a></div>';
   else if (d.ia && d.ia.enPause) h += '<div class="bandeau alerte">' + esc(d.ia.messagePause) + "</div>";
+  else if (d.ia && d.ia.arret) h += '<div class="bandeau alerte"><span>Dernière analyse interrompue ' + esc(moment(d.ia.arret.le)) + " : " + esc(d.ia.arret.message) +
+    " Rien n'est perdu : les mails concernés seront repris au prochain passage.</span></div>";
   const deja = d.dejaAJour || [];
   if (deja.length) {
     h += '<div class="bandeau info"><span>' + (deja.length > 1 ? deja.length + " mails reçus étaient déjà traités par toi" : "Un mail reçu était déjà traité par toi") +

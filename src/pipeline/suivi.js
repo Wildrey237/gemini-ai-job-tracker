@@ -528,6 +528,7 @@ function pipelineSuivi_(options) {
         stats.arretIA = arret.code;
         writeLog_(nom, "Analyse IA interrompue : les mails concernés seront repris au prochain passage.", erreurIAGrave_(arret.code) ? "Oui" : "Non", arret.message);
     }
+    if (!dryRun || stats.appelsIA) noterArretIA_(arret); // message sur l'accueil, effacé au prochain scan sans souci
 
     chrono.etape("IA");
     // Écritures

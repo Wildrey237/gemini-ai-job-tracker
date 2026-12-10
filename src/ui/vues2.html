@@ -379,6 +379,12 @@ function htmlReglages(d) {
         '<button class="puce" data-act="ajouterSource">+ Ajouter</button></div>' +
       '<button class="btn" data-act="detecterSources">Repérer mes alertes emploi dans mes mails</button>' +
     "</section>" +
+    // Accès (administrateur seulement)
+    (d.estAdmin ? '<section class="carte"><h2 class="titre-2" style="font-size:16px">Accès à l\'app (administrateur)</h2>' +
+      '<p class="sous-titre">Ajoute l\'adresse Gmail d\'une personne, puis envoie-lui le lien de l\'app. Ses données restent dans son propre Google Drive.</p>' +
+      '<div id="liste-acces"><button class="btn" data-act="voirAcces">Voir les personnes autorisées</button></div>' +
+      '<div class="rangee" style="flex-wrap:wrap"><input class="court" id="acces-email" type="email" autocomplete="off" placeholder="prenom.nom@gmail.com" aria-label="Adresse à autoriser" style="flex:1;min-width:220px">' +
+      '<button class="btn principal" data-act="ajouterAcces">Autoriser</button></div></section>' : "") +
     // Aide
     '<section class="carte"><h2 class="titre-2" style="font-size:16px">Aide</h2>' +
       '<a class="btn" href="#/aide">Questions fréquentes</a><button class="btn" data-act="revoirVisite">Revoir la visite guidée</button></section>' +
@@ -388,6 +394,33 @@ function htmlReglages(d) {
       (App.ui.avance ? htmlAvance(d, r, ligne, champTexte, menuModele) : "") + "</section>" +
     "</div>";
 }
+
+function htmlListeAcces(res) {
+  return '<div class="choix">' + res.autorises.map(e => '<span class="puce on">' + esc(e) + (e === res.moi ? " (toi)" :
+    '<button class="x" data-act="retirerAcces" data-email="' + esc(e) + '" aria-label="Retirer l\'accès de ' + esc(e) + '">×</button>') + "</span>").join("") + "</div>";
+}
+ACTIONS.voirAcces = el => {
+  el.disabled = true;
+  api("apiAcces").then(res => { $("#liste-acces").innerHTML = htmlListeAcces(res); }).catch(e => { el.disabled = false; erreur(e); });
+};
+ACTIONS.ajouterAcces = el => {
+  const champ = $("#acces-email");
+  const email = champ.value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) { toast("Adresse e-mail invalide"); champ.focus(); return; }
+  el.disabled = true;
+  api("apiAjouterAcces", email).then(res => {
+    el.disabled = false;
+    champ.value = "";
+    $("#liste-acces").innerHTML = htmlListeAcces(res);
+    toast("Accès ajouté : envoie-lui le lien de l'app");
+  }).catch(e => { el.disabled = false; erreur(e); });
+};
+ACTIONS.retirerAcces = el => {
+  const email = el.getAttribute("data-email");
+  el.disabled = true;
+  api("apiRetirerAcces", email).then(res => { $("#liste-acces").innerHTML = htmlListeAcces(res); toast("Accès retiré"); })
+    .catch(e => { el.disabled = false; erreur(e); });
+};
 
 function htmlAvance(d, r, ligne, champTexte, menuModele) {
   const rod = d.rodage || {};

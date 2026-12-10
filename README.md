@@ -16,6 +16,14 @@ A filtering funnel sorts emails **without AI** whenever possible: a targeted Gma
 
 - Deployment, adding users, updating without changing the URL, tests, step-by-step guide for a new user: [README-webapp.md](README-webapp.md) (French).
 - French overview: [README-fr.md](README-fr.md).
+- Changes per version: [CHANGELOG.md](CHANGELOG.md).
+
+## Quick start
+
+1. **Install**: `npm install -g @google/clasp`, `clasp login`, copy `.clasp.json.example` to `.clasp.json` with your script ID, then `clasp push -f`.
+2. **Deploy**: in the Apps Script editor, add the `UTILISATEURS_AUTORISES` script property, then Deploy > New deployment > Web app (execute as the user accessing the app, access: anyone with a Google account). To update without changing the URL: `clasp deploy -i <deployment ID>`.
+3. **Add a user**: Settings > "Accès à l'app (administrateur)" in the app, then send them the link.
+4. **Settings**: everything is set in the app (Settings screen); see section 10 of [README-webapp.md](README-webapp.md). Rollback to a previous version with the same URL: section 11.
 
 ## Code layout
 

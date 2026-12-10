@@ -34,14 +34,65 @@ function utilisateurCourant_() {
 
 /** Liste des e-mails autorisés (ScriptProperties, gérée par le développeur). */
 function utilisateursAutorises_() {
-    const brut = PropertiesService.getScriptProperties().getProperty("UTILISATEURS_AUTORISES") || "";
-    return brut.split(/[,;\s]+/).map(e => e.toLowerCase().trim()).filter(Boolean);
+    return listeEmails_(PropertiesService.getScriptProperties().getProperty("UTILISATEURS_AUTORISES"));
 }
 
 /** true si l'utilisateur courant est autorisé. */
 function estAutorise_() {
     const email = utilisateurCourant_();
     return !!email && utilisateursAutorises_().indexOf(email) !== -1;
+}
+
+/* ---------------------------------------------------------------------------
+ * ADMINISTRATION DES ACCÈS
+ * Administrateurs : ScriptProperties.ADMINS (e-mails séparés par des virgules) ; à défaut, la PREMIÈRE adresse de
+ * UTILISATEURS_AUTORISES (le développeur). Les adresses vivent dans les propriétés du script, jamais dans le code.
+ * ------------------------------------------------------------------------- */
+
+/** Liste d'e-mails depuis un texte libre (virgules, points-virgules, espaces), en minuscules, sans doublon. */
+function listeEmails_(brut) {
+    return String(brut || "").split(/[,;\s]+/).map(e => e.toLowerCase().trim()).filter((e, i, t) => e && t.indexOf(e) === i);
+}
+
+/** Adresse e-mail plausible ? */
+function emailValide_(e) {
+    return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(e || "").trim());
+}
+
+/** Administrateurs (pure) : ADMINS s'il est rempli, sinon la première adresse autorisée. */
+function adminsDepuis_(adminsBrut, autorises) {
+    const admins = listeEmails_(adminsBrut);
+    return admins.length ? admins : (autorises || []).slice(0, 1);
+}
+
+/** true si l'utilisateur courant peut gérer les accès. */
+function estAdmin_() {
+    const email = utilisateurCourant_();
+    const admins = adminsDepuis_(PropertiesService.getScriptProperties().getProperty("ADMINS"), utilisateursAutorises_());
+    return !!email && admins.indexOf(email) !== -1;
+}
+
+/** Ajoute (ajouter = true) ou retire une adresse de UTILISATEURS_AUTORISES, sous verrou du script. Renvoie la liste. */
+function modifierUtilisateursAutorises_(email, ajouter) {
+    if (!estAdmin_()) throw erreurUtilisateur_("Seul l'administrateur peut gérer les accès.", "ACCES_REFUSE");
+    const e = String(email || "").toLowerCase().trim();
+    if (!emailValide_(e)) throw erreurUtilisateur_("Adresse e-mail invalide.");
+    if (!ajouter && e === utilisateurCourant_()) throw erreurUtilisateur_("Tu ne peux pas retirer ton propre accès.");
+    const verrou = LockService.getScriptLock();
+    verrou.waitLock(10000);
+    try {
+        const props = PropertiesService.getScriptProperties();
+        const liste = listeEmails_(props.getProperty("UTILISATEURS_AUTORISES"));
+        const i = liste.indexOf(e);
+        if (ajouter && i === -1) liste.push(e);
+        if (!ajouter && i !== -1) liste.splice(i, 1);
+        props.setProperty("UTILISATEURS_AUTORISES", liste.join(","));
+        // Journal sans l'adresse complète (le journal est dans le Sheet de l'administrateur).
+        writeLog_("acces", `Accès ${ajouter ? "ajouté" : "retiré"} : ${e.replace(/^(.).*(@.*)$/, "$1…$2")} (${liste.length} personne(s) autorisée(s)).`, "Non", "");
+        return liste;
+    } finally {
+        verrou.releaseLock();
+    }
 }
 
 /** Lève une erreur ACCES_REFUSE si l'utilisateur n'est pas autorisé. */
@@ -124,4 +175,8 @@ function avecVerrouUtilisateur_(nom, fn, attenteMs) {
     } finally {
         verrou.releaseLock();
     }
+}
+
+if (typeof module !== "undefined") {
+    module.exports = {listeEmails_, emailValide_, adminsDepuis_};
 }

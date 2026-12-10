@@ -168,7 +168,21 @@ function memoriserErreurIA_(code, message) {
     setPropUtilisateur_("IA_ERREUR", JSON.stringify({code: code, message: message, le: new Date().toISOString()}));
 }
 
-/** État IA pour l'app : appels du jour, plafond, pause, dernière erreur durable. */
+/**
+ * Dernière interruption d'un scan par l'IA (quota, service indisponible, réseau, modèle…), affichée sur l'accueil
+ * même quand le scan tournait en arrière-plan. Effacée au premier scan qui se termine sans interruption.
+ * BUDGET (manque de temps) et QUOTA_JOUR (pause affichée à part) ne sont pas des erreurs à signaler.
+ */
+function noterArretIA_(arret) {
+    if (arret && (arret.code === "BUDGET" || arret.code === "QUOTA_JOUR")) return;
+    if (!arret) {
+        if (propUtilisateur_("IA_ARRET")) setPropUtilisateur_("IA_ARRET", "");
+        return;
+    }
+    setPropUtilisateur_("IA_ARRET", JSON.stringify({code: arret.code, message: arret.message || messageErreurIA_(arret.code), le: new Date().toISOString()}));
+}
+
+/** État IA pour l'app : appels du jour, plafond, pause, dernière erreur durable, dernière interruption. */
 function etatIA_() {
     const max = reglage_("APPELS_IA_MAX_JOUR");
     const n = appelsIAAujourdhui_();
@@ -177,7 +191,8 @@ function etatIA_() {
         max: max,
         enPause: n >= max,
         messagePause: n >= max ? messageErreurIA_("QUOTA_JOUR") : "",
-        erreur: jsonSur_(propUtilisateur_("IA_ERREUR"), null)
+        erreur: jsonSur_(propUtilisateur_("IA_ERREUR"), null),
+        arret: jsonSur_(propUtilisateur_("IA_ARRET"), null)
     };
 }
 

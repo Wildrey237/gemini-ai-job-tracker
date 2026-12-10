@@ -81,6 +81,24 @@ function calculerDonneesAccueil_() {
     return res;
 }
 
+/** Accès (administrateur) : liste des personnes autorisées. */
+function apiAcces() {
+    return api_("apiAcces", () => {
+        if (!estAdmin_()) throw erreurUtilisateur_("Seul l'administrateur peut gérer les accès.", "ACCES_REFUSE");
+        return {autorises: utilisateursAutorises_(), moi: utilisateurCourant_()};
+    });
+}
+
+/** Accès (administrateur) : ajoute une adresse. La personne ouvre ensuite le lien de l'app avec ce compte Google. */
+function apiAjouterAcces(email) {
+    return api_("apiAjouterAcces", () => ({autorises: modifierUtilisateursAutorises_(email, true), moi: utilisateurCourant_()}));
+}
+
+/** Accès (administrateur) : retire une adresse (ses données restent dans SON Drive). */
+function apiRetirerAcces(email) {
+    return api_("apiRetirerAcces", () => ({autorises: modifierUtilisateursAutorises_(email, false), moi: utilisateurCourant_()}));
+}
+
 /** Ferme le bandeau « déjà à jour » de l'accueil. */
 function apiFermerDejaAJour() {
     return api_("apiFermerDejaAJour", () => {
@@ -309,6 +327,7 @@ function apiReglages() {
             // Alertes emploi repérées dans les mails, en attente d'une réponse (jamais ajoutées toutes seules).
             sourcesProposees: sourcesProposees_().proposees,
             rodage: etatRodage_(),
+            estAdmin: estAdmin_(),
             lienDebug: debugActif_() ? ScriptApp.getService().getUrl() + "?page=debug" : ""
         };
     });

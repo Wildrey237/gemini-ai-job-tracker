@@ -574,6 +574,7 @@ function pipelineOffres_(options) {
         writeLog_(nom, "Analyse IA des offres interrompue : les alertes concernées seront reprises au prochain passage.",
             erreurIAGrave_(arret.code) ? "Oui" : "Non", arret.message);
     }
+    if (arret) noterArretIA_(arret); // effacé seulement par le Suivi, pour ne pas masquer une erreur de l'autre analyse
 
     chrono.etape("IA");
     // Une alerte est terminée si tous ses blocs ont été traités.

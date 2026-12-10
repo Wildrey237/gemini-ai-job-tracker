@@ -1863,6 +1863,46 @@ test("scan : mail déjà traité noté dans l'historique, signalé sur l'accueil
     assert.strictEqual(s.repondues, 0);
 });
 
+section("Mise en production : accès et garde-fous");
+test("accès : administrateur = ADMINS, sinon première adresse autorisée ; adresses nettoyées et validées", () => {
+    assert.deepStrictEqual(Array.from(g("listeEmails_")(" A@Exemple.test ; b@exemple.test,a@exemple.test ")), ["a@exemple.test", "b@exemple.test"]);
+    assert.deepStrictEqual(Array.from(g("adminsDepuis_")("", ["dev@exemple.test", "amie@exemple.test"])), ["dev@exemple.test"]);
+    assert.deepStrictEqual(Array.from(g("adminsDepuis_")("chef@exemple.test", ["dev@exemple.test"])), ["chef@exemple.test"]);
+    assert.ok(g("emailValide_")("prenom.nom@exemple.test"));
+    assert.ok(!g("emailValide_")("prenom.nom") && !g("emailValide_")("a@b") && !g("emailValide_")(""));
+});
+test("accès : ajout et retrait réservés à l'administrateur, jamais son propre accès (simulation)", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`
+        var sp = {UTILISATEURS_AUTORISES: "dev@exemple.test"}; var moi = "dev@exemple.test"; var journal = [];
+        PropertiesService = {getScriptProperties: () => ({getProperty: k => sp[k] || null, setProperty: (k, v) => { sp[k] = v; }})};
+        LockService = {getScriptLock: () => ({waitLock() {}, releaseLock() {}})};
+        utilisateurCourant_ = () => moi; writeLog_ = (f, m) => journal.push(m);
+    `, S);
+    assert.deepStrictEqual(Array.from(vm.runInContext(`modifierUtilisateursAutorises_(" Amie@Exemple.test ", true)`, S)), ["dev@exemple.test", "amie@exemple.test"]);
+    assert.strictEqual(vm.runInContext("sp.UTILISATEURS_AUTORISES", S), "dev@exemple.test,amie@exemple.test");
+    assert.ok(vm.runInContext("!/amie@exemple/.test(journal.join(' '))", S), "adresse complète jamais écrite dans le journal");
+    assert.throws(() => vm.runInContext(`modifierUtilisateursAutorises_("dev@exemple.test", false)`, S), /propre accès/);
+    assert.throws(() => vm.runInContext(`modifierUtilisateursAutorises_("pas-une-adresse", true)`, S), /invalide/);
+    vm.runInContext(`moi = "amie@exemple.test"`, S);
+    assert.throws(() => vm.runInContext(`modifierUtilisateursAutorises_("autre@exemple.test", true)`, S), /administrateur/);
+    vm.runInContext(`moi = "dev@exemple.test"`, S);
+    assert.deepStrictEqual(Array.from(vm.runInContext(`modifierUtilisateursAutorises_("amie@exemple.test", false)`, S)), ["dev@exemple.test"]);
+});
+test("IA : interruption d'un scan (quota) affichée dans l'app, effacée au scan suivant ; budget et pause du jour ignorés", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`var props = {}; propUtilisateur_ = k => props[k] || null; setPropUtilisateur_ = (k, v) => { if (v) props[k] = v; else delete props[k]; };
+        reglage_ = () => 40; appelsIAAujourdhui_ = () => 3;`, S);
+    vm.runInContext(`noterArretIA_({code: "QUOTA", message: messageErreurIA_("QUOTA")})`, S);
+    assert.ok(/quota/.test(vm.runInContext("etatIA_().arret.message", S)));
+    vm.runInContext(`noterArretIA_({code: "BUDGET"})`, S);
+    assert.strictEqual(vm.runInContext("etatIA_().arret.code", S), "QUOTA", "le manque de temps n'efface ni ne remplace rien");
+    vm.runInContext(`noterArretIA_(null)`, S);
+    assert.strictEqual(vm.runInContext("etatIA_().arret", S), null);
+});
+
 section("Purge des offres et logement");
 test("purge : offres non gardées de plus de N jours, gardées et sans date conservées, 0 = jamais", () => {
     const now = new Date(2026, 11, 9);

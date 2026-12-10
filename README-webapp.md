@@ -1,6 +1,6 @@
 # Mes candidatures — web app (guide développeur)
 
-> Guide du développeur, avec en fin de document le pas à pas pour une nouvelle utilisatrice (section 10) et les limites connues (section 11).
+> Guide du développeur, avec en fin de document le pas à pas pour une nouvelle utilisatrice (sections 12 et 13) et les limites connues (section 14).
 
 Une seule web app Apps Script, plusieurs utilisateurs, données séparées : chaque personne autorisée ouvre le même lien, l'app crée **son** Google Sheet dans **son** Drive et analyse **sa** boîte Gmail avec **sa** clé Gemini.
 
@@ -26,10 +26,18 @@ Dans l'éditeur Apps Script :
 
 ## 2. Ajouter un utilisateur
 
-1. Ajouter son e-mail dans `UTILISATEURS_AUTORISES` (Propriétés du script).
-2. Lui envoyer le lien `.../exec`.
+**Depuis l'app (recommandé)** : Réglages > « Accès à l'app (administrateur) ».
 
-Pour retirer quelqu'un : enlever son e-mail. L'app lui affiche « Accès non autorisé » et ses déclencheurs se suppriment d'eux-mêmes à leur prochaine exécution.
+1. Saisir l'adresse Gmail de la personne, puis « Autoriser ».
+2. Lui envoyer le lien `.../exec` et le mini-guide (section 10).
+
+Cette section n'apparaît que pour l'administrateur : les adresses de la propriété du script `ADMINS` (séparées par des virgules) ou, si elle est vide, la **première** adresse de `UTILISATEURS_AUTORISES`. Les adresses sont stockées dans les propriétés du script, jamais dans le code ; le journal ne garde qu'une adresse masquée (`a…@gmail.com`).
+
+**Depuis l'éditeur** : Paramètres du projet > Propriétés du script > `UTILISATEURS_AUTORISES`, ajouter l'adresse (séparateur : virgule).
+
+Pour un nouvel utilisateur, l'app crée son propre fichier « Mes candidatures - données » dans son Drive, lance le guide de démarrage (prénom, espace, **sa** clé Gemini, critères, analyse automatique) puis la visite guidée, et démarre une **période de rodage de 7 jours** en mode test (section 4).
+
+Pour retirer quelqu'un : la croix à côté de son adresse (ou l'enlever de la propriété). L'app lui affiche « Accès non autorisé » et ses déclencheurs s'arrêtent à leur prochaine exécution. Ses données restent dans son Drive. L'administrateur ne peut pas retirer son propre accès.
 
 ## 3. Mettre à jour l'app SANS changer l'URL
 
@@ -183,12 +191,52 @@ Tests Node des fonctions pures (nettoyage, tri, extraction, rapprochement, impor
   - migration v4 : les candidatures déjà « classées en refus automatiquement » passent en « Sans réponse », et la valeur de l'ancien réglage `REFUS_AUTO_JOURS` est reprise.
 - **Délai moyen** (Stats) : de l'envoi à la première réponse réelle (entretien, offre, refus), hors événements automatiques. Pour une candidature importée sans événement daté, la date de dernière mise à jour de l'ancien tableau sert de date de réponse. La tuile est masquée s'il n'y a aucune donnée.
 - **Historique d'une fiche** : événements vides ou « ****** » ignorés, tri du plus récent au plus ancien, année affichée si elle diffère de l'année en cours ; « Importée depuis l'ancien tableau » porte la date réelle de l'import.
-- **Import de l'ancien tableau** : une ligne sans poste dont l'entreprise est un nom de domaine (ex. `base44.com`) est ignorée et comptée dans le bilan.
+- **Import de l'ancien tableau** : une ligne sans poste dont l'entreprise est un nom de domaine (ex. `base44.com`) ou un expéditeur non employeur (LinkedIn, Indeed, noreply…) n'est pas créée dans Candidatures : elle part dans À valider avec la mention « À vérifier (import) ».
 - **Purge des offres périmées** (`purgerOffres_`, une fois par jour) :
   - les offres non gardées (nouvelles ou ignorées) reçues il y a plus de `OFFRES_PURGE_JOURS` jours sont supprimées (Réglages > Alertes d'offres, 90 par défaut, 0 = jamais) ;
   - les offres gardées, liées à une candidature, ne sont jamais supprimées.
 
-## 10. Pas à pas pour une nouvelle utilisatrice
+## 10. Réglages
+
+Tout se règle dans l'app (écran Réglages), et est enregistré dans l'onglet `Reglages` du fichier de chaque utilisateur.
+
+| Section | Réglages |
+|---|---|
+| Apparence | Thème, mode sombre |
+| Rappels | Rappel du soir (oui / non, heure, week-end, adresse), objectif par jour, relance proposée après N jours, **« Sans réponse » après** (2 mois par défaut, seulement les candidatures Envoyée) |
+| Détection dans tes mails | Analyse automatique (crée ou supprime les déclencheurs), scans par jour (1 à 4), types de contrat suivis, clé Gemini |
+| Alertes d'offres | Domaines, villes, offres sans contrat précisé, archivage des alertes lues, purge des offres non gardées, alertes suivies |
+| Accès (administrateur) | Personnes autorisées (section 2) |
+| Avancé | Prénom, **mode test** (`DRY_RUN`), période de rodage, modèles IA, appels IA par minute et par jour, attente des petits lots, expéditeurs ignorés, lien vers le fichier de données |
+
+La clé Gemini est saisie dans l'app et rangée dans les propriétés de l'utilisateur : elle n'est jamais affichée, écrite dans le Sheet ni dans les logs.
+
+## 11. Retour arrière (même URL)
+
+Chaque `clasp deploy -i` crée une **version** numérotée ; le déploiement pointe sur une version. Pour revenir en arrière sans changer l'URL :
+
+```bash
+clasp versions                                  # liste : n° et description
+clasp deploy -i <ID_DEPLOIEMENT> -V <n° de la version précédente> -d "Retour à la version <n>"
+```
+
+Ou dans l'éditeur : Déployer > Gérer les déploiements > crayon > **Version** : choisir l'ancienne version > Déployer.
+
+À savoir :
+- Les **déclencheurs** exécutent toujours le dernier code poussé (`clasp push`), pas la version déployée : pour les ramener aussi en arrière, `git checkout <tag ou commit>` puis `clasp push -f`, et revenir ensuite sur la branche.
+- Les **migrations** du Sheet ne se défont pas : une ancienne version lit des données migrées (ex. statut « Sans réponse » inconnu en v1.0 avant la v5). Les migrations étant idempotentes, redéployer ensuite la version récente ne pose pas de problème.
+
+## 12. Mini-guide à envoyer à une nouvelle personne
+
+> 1. Ouvre ce lien sur ton téléphone ou ton ordinateur : <lien de l'app>.
+> 2. Connecte-toi avec ton compte Google (Gmail).
+> 3. Si Google dit « application non validée » : touche « Paramètres avancés », puis « Accéder à Mes candidatures ».
+> 4. Touche « Autoriser » : l'app lit tes mails de recrutement et range tout dans un fichier à toi, que personne d'autre ne voit.
+> 5. Crée ta clé d'IA gratuite : dans l'app, touche « Ouvrir Google AI Studio », puis « Create API key », copie la clé et colle-la dans l'app.
+> 6. Suis le guide : ton prénom, ce que tu cherches (stage, alternance…), puis « Activer l'analyse automatique ».
+> 7. Pendant 7 jours, l'app observe sans rien changer. Ensuite, elle te propose les réponses trouvées : un tap pour valider.
+
+## 13. Pas à pas détaillé pour une nouvelle utilisatrice
 
 1. **Ouvrir le lien** reçu (`https://script.google.com/macros/s/…/exec`) avec son compte Gmail, de préférence dans Safari (iPhone) ou Chrome (Android, ordinateur).
 2. **Écran « Google n'a pas validé cette application »** :
@@ -221,7 +269,7 @@ Tests Node des fonctions pures (nettoyage, tri, extraction, rapprochement, impor
    - La tuile « Offres » contient les offres trouvées : « Je veux postuler » les ajoute aux candidatures, en « À postuler ».
    - Le bouton + permet d'ajouter une candidature à la main.
 
-## 11. Limites connues
+## 14. Limites connues
 
 - **App non vérifiée par Google** : l'écran d'avertissement s'affiche à la première autorisation (100 utilisateurs maximum, largement suffisant).
 - **Quotas comptés par utilisateur** :
