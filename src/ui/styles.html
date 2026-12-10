@@ -251,6 +251,24 @@ table.tableau tr.cliquable { cursor: pointer; }
 table.tableau tr.cliquable:hover td { background: var(--fond); }
 table.tableau .ent { font-weight: 600; }
 table.tableau .discret { color: var(--second); }
+table.tableau th .th-filtre { background: none; border: 0; padding: 4px 6px; margin: -4px -6px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+table.tableau th .th-filtre:hover, table.tableau th .th-filtre:focus-visible { background: var(--neutre); }
+table.tableau th .th-filtre.actif { color: var(--accent); }
+table.tableau th .entonnoir { font-size: 10px; opacity: .8; }
+.badge-bouton { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.badge-bouton:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.barre-filtres { justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+.barre-filtres .discret { color: var(--second); }
+.menu-colonne { position: absolute; z-index: 60; width: 280px; background: var(--carte); color: var(--texte); border: 1px solid var(--bordure); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.menu-colonne .option { background: none; border: 0; text-align: left; padding: 8px 10px; border-radius: 8px; font: inherit; color: inherit; cursor: pointer; }
+.menu-colonne .option:hover { background: var(--neutre); }
+.menu-colonne hr { border: 0; border-top: 1px solid var(--bordure); margin: 4px 0; width: 100%; }
+.menu-colonne .champ-menu { height: 36px; border: 1px solid var(--bordure); border-radius: 8px; padding: 0 10px; background: var(--fond); color: var(--texte); font: inherit; }
+.menu-colonne .valeurs { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; }
+.menu-colonne .case { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.menu-colonne .case:hover { background: var(--neutre); }
+.menu-colonne .case .discret { margin-left: auto; color: var(--second); font-size: 12px; }
+.menu-colonne .rangee { margin-top: 6px; }
 
 /* Propositions (À valider) */
 .prop { background: var(--carte); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }

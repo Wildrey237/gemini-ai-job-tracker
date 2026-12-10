@@ -297,6 +297,68 @@ function appelerLotSuivi_(lot, modele, budget) {
     return res;
 }
 
+/**
+ * Proposition déjà faite à la main (pure) : réponse REFUS / ENTRETIEN / OFFRE rattachée avec certitude à une
+ * candidature qui a déjà ce statut. Rien n'est proposé ; l'utilisatrice est prévenue que l'app n'a rien changé.
+ * Exception : une invitation à un entretien avec une date pas encore notée reste proposée (nouvelle information).
+ * Renvoie la candidature concernée, ou null.
+ */
+function propositionDejaAJour_(p, candidatures) {
+    if (!p || p.type !== "MISE_A_JOUR" || !p.candidature_id || ["REFUS", "ENTRETIEN", "OFFRE"].indexOf(p.categorie) === -1) return null;
+    const c = (candidatures || []).find(x => x.id === p.candidature_id);
+    if (!c || c.statut !== p.categorie) return null;
+    if (p.categorie === "ENTRETIEN" && p.date_evenement) {
+        const dates = (Array.isArray(c.historique) ? c.historique : []).map(e => e && e.date_evenement).filter(Boolean);
+        if (dates.indexOf(p.date_evenement) === -1) return null;
+    }
+    return c;
+}
+
+/** Libellé court d'une réponse, pour les messages. */
+function libelleReponse_(categorie) {
+    return {REFUS: "refus", ENTRETIEN: "entretien", OFFRE: "offre"}[categorie] || String(categorie || "").toLowerCase();
+}
+
+const JT_PROP_DEJA_A_JOUR = "DEJA_A_JOUR";
+
+/** Mails déjà traités à la main, à signaler sur l'accueil (gardés jusqu'à ce que l'utilisatrice ferme le bandeau). */
+function lireDejaAJour_() {
+    try {
+        const v = JSON.parse(propUtilisateur_(JT_PROP_DEJA_A_JOUR) || "[]");
+        return Array.isArray(v) ? v : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+/**
+ * Écarte les propositions déjà faites à la main : un événement « rien modifié » est noté dans l'historique de
+ * la candidature (avec le lien vers le mail) et le mail est ajouté à la liste affichée sur l'accueil.
+ * Renvoie les propositions à garder et la liste des mails écartés.
+ */
+function ecarterDejaAJour_(propositions, candidatures) {
+    const garder = [];
+    const ecartes = [];
+    const modifiees = [];
+    propositions.forEach(p => {
+        const c = propositionDejaAJour_(p, candidatures);
+        if (!c) {
+            garder.push(p);
+            return;
+        }
+        ajouterEvenementMemoire_(c, "INFO", `Mail reçu (${libelleReponse_(p.categorie)}) : statut déjà à jour, rien n'a été modifié`, p.thread_id,
+            {date: enDate_(p.recu_le) ? enDate_(p.recu_le).toISOString() : undefined, permalink: p.permalink || undefined});
+        if (modifiees.indexOf(c) === -1) modifiees.push(c);
+        ecartes.push({candidature_id: c.id, entreprise: c.entreprise, poste: c.poste || "", categorie: p.categorie, recu_le: p.recu_le});
+    });
+    if (modifiees.length) majObjets_("Candidatures", modifiees);
+    if (ecartes.length) {
+        const liste = lireDejaAJour_().concat(ecartes.map(e => Object.assign({}, e, {recu_le: enDate_(e.recu_le) ? enDate_(e.recu_le).toISOString() : ""}))).slice(-20);
+        setPropUtilisateur_(JT_PROP_DEJA_A_JOUR, JSON.stringify(liste));
+    }
+    return {garder: garder, ecartes: ecartes};
+}
+
 /* ---------------------------------------------------------------------------
  * PIPELINE
  * ------------------------------------------------------------------------- */
@@ -316,7 +378,7 @@ function pipelineSuivi_(options) {
     const maintenant = new Date();
     const stats = {
         dryRun: dryRun, vus: 0, dejaVusTest: 0, N1: 0, N2: 0, N3: 0, N4: 0, versOffres: 0, envoyesIA: 0, appelsIA: 0,
-        nonPertinentsIA: 0, logement: 0, reutilisesRodage: 0, propositions: 0, reportes: 0, abandonnes: 0, arretBudget: false, plafondGmail: false, arretIA: ""
+        nonPertinentsIA: 0, logement: 0, reutilisesRodage: 0, propositions: 0, dejaAJour: [], reportes: 0, abandonnes: 0, arretBudget: false, plafondGmail: false, arretIA: ""
     };
 
     // N0 : reprise du passage précédent, puis requêtes Gmail depuis le curseur
@@ -475,7 +537,10 @@ function pipelineSuivi_(options) {
         const rodage = etatRodage_();
         if (rodage.termine) writeLog_("rodage", rodage.message, "Non", "");
     } else {
-        stats.propositions = creerPropositions_(propositions).length;
+        // Déjà fait à la main (même statut) : rien n'est proposé, l'utilisatrice est prévenue.
+        const tri = ecarterDejaAJour_(propositions, candidatures);
+        stats.dejaAJour = tri.ecartes.map(e => ({entreprise: e.entreprise, categorie: e.categorie}));
+        stats.propositions = creerPropositions_(tri.garder).length;
         poserLabelsSuivi_(aLabelliser);
         ecrireReprise_(aReprendre);
         // Le curseur n'avance que si tout ce que Gmail a renvoyé a été lu (sinon, JT/vu suffit à ne pas relire).
@@ -495,6 +560,7 @@ function pipelineSuivi_(options) {
         (stats.reutilisesRodage ? ` | ${stats.reutilisesRodage} résultat(s) IA repris du rodage` : "") +
         (stats.reportes ? ` | ${stats.reportes} reporté(s)` : "") +
         (stats.versOffres ? ` | ${stats.versOffres} laissé(s) au pipeline Offres` : "") +
+        (stats.dejaAJour.length ? ` | ${stats.dejaAJour.length} déjà à jour (rien modifié)` : "") +
         (stats.logement ? ` | ${stats.logement} demande(s) de logement écartée(s)` : "") +
         (stats.dejaVusTest ? ` | ${stats.dejaVusTest} déjà analysé(s) en test` : "") +
         (stats.arretBudget ? " | arrêt budget temps" : "") + (stats.plafondGmail ? " | plafond Gmail atteint (suite au prochain passage)" : "") +
@@ -522,5 +588,5 @@ function poserLabelsSuivi_(liste) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {tailleLots_, decouperLots_, lotPeutAttendre_, normaliserResultatIA_, resultatAProposer_, construireProposition_};
+    module.exports = {propositionDejaAJour_, tailleLots_, decouperLots_, lotPeutAttendre_, normaliserResultatIA_, resultatAProposer_, construireProposition_};
 }

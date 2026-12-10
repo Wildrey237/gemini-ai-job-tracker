@@ -1821,6 +1821,48 @@ test("import : ligne sans poste dont l'entreprise est un domaine ignorée ; « *
     assert.strictEqual(g("offreDepuisAncien_")(["Acme", "Stage", "Paris", "Python", "", "01/12/2026", ""], null, idxN, now).raison, "Compétences : Python");
 });
 
+section("Mail déjà traité à la main");
+test("scan : réponse au même statut que la candidature = rien proposé ; statut différent ou entretien avec nouvelle date = proposé", () => {
+    const f = g("propositionDejaAJour_");
+    const cands = [
+        {id: "r", entreprise: "Atelier Nova", statut: "REFUS", historique: []},
+        {id: "e", entreprise: "Delta Conseil", statut: "ENTRETIEN", historique: [{type: "ENTRETIEN", date_evenement: "2026-12-15"}]},
+        {id: "v", entreprise: "Hexa", statut: "ENVOYEE", historique: []}
+    ];
+    const p = (id, cat, extra) => Object.assign({type: "MISE_A_JOUR", candidature_id: id, categorie: cat}, extra || {});
+    assert.strictEqual(f(p("r", "REFUS"), cands).id, "r", "refus déjà noté à la main");
+    assert.strictEqual(f(p("v", "REFUS"), cands), null, "Envoyée -> refus : proposé");
+    assert.strictEqual(f(p("e", "ENTRETIEN", {date_evenement: "2026-12-15"}), cands).id, "e", "même entretien, même date");
+    assert.strictEqual(f(p("e", "ENTRETIEN", {date_evenement: "2026-12-20"}), cands), null, "nouvelle date : proposée");
+    assert.strictEqual(f(p("", "REFUS"), cands), null, "pas rattachée avec certitude : proposée");
+    assert.strictEqual(f({type: "NOUVELLE", candidature_id: "r", categorie: "REFUS"}, cands), null);
+});
+test("scan : mail déjà traité noté dans l'historique, signalé sur l'accueil et dans le bilan (simulation)", () => {
+    const S = vm.createContext({console: {log() {}, warn() {}, error() {}}});
+    fichiers.forEach(f => vm.runInContext(fs.readFileSync(f, "utf8"), S, {filename: f}));
+    vm.runInContext(`
+        var props = {}; var ecrits = [];
+        propUtilisateur_ = k => props[k] || null; setPropUtilisateur_ = (k, v) => { props[k] = v; };
+        majObjets_ = (n, l) => { ecrits = ecrits.concat(l); };
+        var cands = [{id: "r", entreprise: "Atelier Nova", poste: "Stage", statut: "REFUS", historique: []}];
+        var res = ecarterDejaAJour_([
+            {type: "MISE_A_JOUR", candidature_id: "r", categorie: "REFUS", thread_id: "t1", recu_le: new Date(2026, 11, 9)},
+            {type: "NOUVELLE", candidature_id: "", categorie: "ACCUSE_RECEPTION", thread_id: "t2"}
+        ], cands);
+    `, S);
+    assert.strictEqual(vm.runInContext("res.garder.length", S), 1);
+    assert.strictEqual(vm.runInContext("res.ecartes.length", S), 1);
+    assert.strictEqual(vm.runInContext("cands[0].statut", S), "REFUS");
+    assert.ok(vm.runInContext("/rien n'a été modifié/.test(cands[0].historique[0].texte) && cands[0].historique[0].thread_id === 't1'", S));
+    assert.strictEqual(vm.runInContext("ecrits.length", S), 1);
+    assert.strictEqual(vm.runInContext("lireDejaAJour_()[0].entreprise", S), "Atelier Nova");
+    const msg = vm.runInContext(`reglage_ = () => ""; resumeScan_({suivi: {propositions: 0, dejaAJour: [{entreprise: "Atelier Nova", categorie: "REFUS"}]}})`, S);
+    assert.ok(/1 mail\(s\) déjà traité\(s\) par toi, rien modifié \(Atelier Nova : refus\)/.test(msg), msg);
+    // L'événement d'information ne compte pas comme une réponse.
+    const s = g("calculerStats_")([{statut: "ENVOYEE", date_envoi: new Date(2026, 8, 1), historique: [{date: new Date(2026, 8, 5).toISOString(), type: "INFO", texte: "Mail reçu (refus)"}]}], new Date(2026, 11, 10));
+    assert.strictEqual(s.repondues, 0);
+});
+
 section("Purge des offres et logement");
 test("purge : offres non gardées de plus de N jours, gardées et sans date conservées, 0 = jamais", () => {
     const now = new Date(2026, 11, 9);

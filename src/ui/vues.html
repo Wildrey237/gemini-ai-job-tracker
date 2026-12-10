@@ -45,8 +45,20 @@ function bandeauxAccueil(d) {
   }
   if (d.ia && d.ia.erreur) h += '<div class="bandeau erreur">' + esc(d.ia.erreur.message) + '<a class="btn" href="#/reglages">Ouvrir les réglages</a></div>';
   else if (d.ia && d.ia.enPause) h += '<div class="bandeau alerte">' + esc(d.ia.messagePause) + "</div>";
+  const deja = d.dejaAJour || [];
+  if (deja.length) {
+    h += '<div class="bandeau info"><span>' + (deja.length > 1 ? deja.length + " mails reçus étaient déjà traités par toi" : "Un mail reçu était déjà traité par toi") +
+      " : je n'ai rien modifié. " + deja.slice(-5).map(x => (x.candidature_id ? '<a class="lien-accent" href="#/candidature/' + encodeURIComponent(x.candidature_id) + '">' : "<b>") +
+      esc(x.entreprise) + (x.candidature_id ? "</a>" : "</b>") + " (" + esc({REFUS: "refus", ENTRETIEN: "entretien", OFFRE: "offre"}[x.categorie] || "") + ")").join(", ") +
+      (deja.length > 5 ? "…" : "") + '</span><button class="btn" data-act="fermerDejaAJour">Compris</button></div>';
+  }
   return h;
 }
+
+ACTIONS.fermerDejaAJour = el => {
+  el.disabled = true;
+  api("apiFermerDejaAJour").then(() => { cacheOublier(); rendre(); }).catch(e => { el.disabled = false; erreur(e); });
+};
 
 function kpis(d) {
   const k = d.kpi;
@@ -186,17 +198,209 @@ function listeCandidaturesHtml(visibles, total) {
     '</span><span class="meta">' + esc(metaCandidature(c)) + "</span></a>").join("") + "</div>";
 }
 
+/* Tableau ordinateur : filtres et tri par colonne, comme dans un tableur.
+ * App.ui.filtres = {colonne: [valeurs gardées]} ; App.ui.tri = {col, sens: 1 | -1}. Les valeurs proposées dans
+ * le menu d'une colonne tiennent compte des filtres des autres colonnes (comme Excel). */
+const MOIS_LONG = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+function moisDe(v) { const d = enDate(v); return d ? MOIS_LONG[d.getMonth()] + " " + d.getFullYear() : ""; }
+const COLONNES_TABLEAU = [
+  {col: "entreprise", titre: "Entreprise", val: c => c.entreprise || ""},
+  {col: "poste", titre: "Poste", val: c => c.poste || ""},
+  {col: "lieu", titre: "Ville", val: c => c.lieu || ""},
+  {col: "type", titre: "Type", val: c => CONTRATS[c.type_contrat] || ""},
+  {col: "statut", titre: "Statut", val: c => STATUTS[c.statut] || "", ordre: c => ORDRE_STATUTS.indexOf(c.statut)},
+  {col: "envoi", titre: "Envoyée le", val: c => moisDe(c.date_envoi), ordre: c => (enDate(c.date_envoi) || new Date(0)).getTime()},
+  {col: "activite", titre: "Dernière activité", val: c => moisDe(c.date_derniere_activite), ordre: c => (enDate(c.date_derniere_activite) || new Date(0)).getTime()}
+];
+function colonneTableau(col) { return COLONNES_TABLEAU.find(x => x.col === col); }
+function filtresTableau() { return App.ui.filtres || (App.ui.filtres = {}); }
+
+/** Lignes qui passent les filtres de colonnes (sauf `sauf`, pour proposer les valeurs d'une colonne). */
+function appliquerFiltresColonnes(liste, sauf) {
+  const f = filtresTableau();
+  return liste.filter(c => Object.keys(f).every(col => col === sauf || f[col].indexOf(colonneTableau(col).val(c)) !== -1));
+}
+function trierTableau(liste) {
+  const t = App.ui.tri;
+  if (!t) return liste;
+  const def = colonneTableau(t.col);
+  const cle = def.ordre || (c => def.val(c).toLowerCase());
+  return liste.slice().sort((a, b) => {
+    const x = cle(a), y = cle(b);
+    if (x === y) return 0;
+    if (x === "" || y === "") return x === "" ? 1 : -1; // vides toujours en bas
+    return (x < y ? -1 : 1) * t.sens;
+  });
+}
+
 function tableauCandidatures(liste) {
   if (!liste.length) return '<div class="vide">Aucune candidature.</div>';
-  return '<div class="tableau-conteneur"><table class="tableau"><thead><tr><th>Entreprise</th><th>Poste</th><th>Ville</th><th>Type</th><th>Statut</th>' +
-    "<th>Envoyée le</th><th>Dernière activité</th><th></th></tr></thead><tbody>" +
-    liste.map(c => '<tr class="cliquable" data-lien="#/candidature/' + encodeURIComponent(c.id) + '" tabindex="0"><td class="ent">' + esc(c.entreprise) + "</td><td>" +
-      esc(c.poste) + "</td><td>" + esc(c.lieu) + "</td><td>" + esc(CONTRATS[c.type_contrat] || "") + '</td><td><span class="badge ' + c.statut + '">' +
-      STATUTS[c.statut] + '</span></td><td class="discret">' + (c.date_envoi ? esc(dateCourte(c.date_envoi)) : "-") + '</td><td class="discret">' +
+  const f = filtresTableau();
+  const visibles = trierTableau(appliquerFiltresColonnes(liste));
+  const nbFiltres = Object.keys(f).length;
+  const entete = COLONNES_TABLEAU.map(d => {
+    const actif = !!f[d.col] || (App.ui.tri && App.ui.tri.col === d.col);
+    const fleche = App.ui.tri && App.ui.tri.col === d.col ? (App.ui.tri.sens === 1 ? " ↑" : " ↓") : "";
+    return '<th><button class="th-filtre' + (actif ? " actif" : "") + '" data-act="menuColonne" data-col="' + d.col + '" aria-haspopup="true" title="Trier et filtrer">' +
+      esc(d.titre) + fleche + '<span class="entonnoir" aria-hidden="true">' + (f[d.col] ? "●" : "▾") + "</span></button></th>";
+  }).join("");
+  return (nbFiltres || App.ui.tri ? '<div class="rangee barre-filtres"><span class="discret">' + visibles.length + " sur " + liste.length +
+      (nbFiltres ? " · " + pluriel(nbFiltres, "filtre actif", "filtres actifs") : "") + '</span><button class="btn fantome" data-act="effacerFiltres">Effacer les filtres et le tri</button></div>' : "") +
+    '<div class="tableau-conteneur"><table class="tableau"><thead><tr>' + entete + "<th></th></tr></thead><tbody>" +
+    (visibles.length ? visibles.map(c => '<tr class="cliquable" data-lien="#/candidature/' + encodeURIComponent(c.id) + '" tabindex="0"><td class="ent">' + esc(c.entreprise) + "</td><td>" +
+      esc(c.poste) + "</td><td>" + esc(c.lieu) + "</td><td>" + esc(CONTRATS[c.type_contrat] || "") + '</td><td><button class="badge-bouton" data-act="menuStatut" data-id="' + esc(c.id) +
+      '" title="Changer le statut" aria-haspopup="true"><span class="badge ' + c.statut + '">' + STATUTS[c.statut] + ' ▾</span></button></td><td class="discret">' +
+      (c.date_envoi ? esc(dateCourte(c.date_envoi)) : "-") + '</td><td class="discret">' +
       esc(c.joursSansNouvelles ? "Aucune réponse (" + c.joursSansNouvelles + " j)" : ilYa(c.date_derniere_activite)) +
-      '</td><td style="text-align:right"><a class="btn" style="min-height:34px" href="#/modifier/' + encodeURIComponent(c.id) + '">Modifier</a></td></tr>').join("") +
+      '</td><td style="text-align:right"><a class="btn" style="min-height:34px" href="#/modifier/' + encodeURIComponent(c.id) + '">Modifier</a></td></tr>').join("")
+      : '<tr><td colspan="8"><div class="vide">Aucune candidature ne correspond aux filtres.</div></td></tr>') +
     "</tbody></table></div>";
 }
+
+/** Redessine le ou les tableaux affichés (accueil ordinateur ou écran Candidatures). */
+function rafraichirTableaux() {
+  const liste = cacheLire("candidatures") || [];
+  if ($("#tableau-ordi")) $("#tableau-ordi").innerHTML = tableauCandidatures(filtrerLocal(liste));
+  if ($("#liste-candidatures")) $("#liste-candidatures").innerHTML = listeCandidaturesHtml(filtrerLocal(liste), liste.length);
+}
+
+function fermerMenuColonne() { const m = $("#menu-colonne"); if (m) m.remove(); }
+
+ACTIONS.menuColonne = el => {
+  const col = el.getAttribute("data-col");
+  const ouvert = $("#menu-colonne");
+  fermerMenuColonne();
+  if (ouvert && ouvert.getAttribute("data-col") === col) return;
+  const def = colonneTableau(col);
+  const base = appliquerFiltresColonnes(filtrerLocal(cacheLire("candidatures") || []), col);
+  const comptes = {};
+  base.forEach(c => { const v = def.val(c); comptes[v] = (comptes[v] || 0) + 1; });
+  const valeurs = Object.keys(comptes).sort((a, b) => {
+    if (a === "" || b === "") return a === "" ? 1 : -1;
+    if (def.ordre) {
+      const pa = base.find(c => def.val(c) === a), pb = base.find(c => def.val(c) === b);
+      return def.ordre(pa) - def.ordre(pb) || a.localeCompare(b, "fr");
+    }
+    return a.localeCompare(b, "fr");
+  });
+  const garde = filtresTableau()[col];
+  const coche = v => !garde || garde.indexOf(v) !== -1;
+  const m = document.createElement("div");
+  m.id = "menu-colonne";
+  m.className = "menu-colonne";
+  m.setAttribute("data-col", col);
+  m.setAttribute("role", "dialog");
+  m.setAttribute("aria-label", "Trier et filtrer : " + def.titre);
+  m.innerHTML =
+    '<button class="option" data-act="trierColonne" data-col="' + col + '" data-sens="1">' + (def.ordre ? "Trier du plus ancien au plus récent" : "Trier de A à Z") + "</button>" +
+    '<button class="option" data-act="trierColonne" data-col="' + col + '" data-sens="-1">' + (def.ordre ? "Trier du plus récent au plus ancien" : "Trier de Z à A") + "</button>" +
+    '<hr><input type="search" class="champ-menu" placeholder="Rechercher une valeur" aria-label="Rechercher une valeur" data-recherche-valeur>' +
+    '<label class="case"><input type="checkbox" data-tout' + (garde ? "" : " checked") + "> (Tout sélectionner)</label>" +
+    '<div class="valeurs">' + valeurs.map(v => '<label class="case" data-texte="' + esc(v.toLowerCase()) + '"><input type="checkbox" data-valeur="' + esc(v) + '"' +
+      (coche(v) ? " checked" : "") + "> " + (v ? esc(v) : "<em>(Vides)</em>") + ' <span class="discret">' + comptes[v] + "</span></label>").join("") + "</div>" +
+    '<div class="rangee" style="justify-content:space-between"><button class="btn fantome" data-act="effacerFiltreColonne" data-col="' + col + '">Effacer ce filtre</button>' +
+    '<button class="btn principal" data-act="fermerMenuColonne">OK</button></div>';
+  document.body.appendChild(m);
+  const r = el.getBoundingClientRect();
+  m.style.top = (window.scrollY + r.bottom + 4) + "px";
+  m.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - m.offsetWidth - 8)) + "px";
+  const champ = m.querySelector("[data-recherche-valeur]");
+  if (champ) champ.focus();
+};
+ACTIONS.fermerMenuColonne = () => fermerMenuColonne();
+
+/** Changement de statut depuis le tableau (sans ouvrir la fiche). */
+ACTIONS.menuStatut = el => {
+  const id = el.getAttribute("data-id");
+  const ouvert = $("#menu-colonne");
+  fermerMenuColonne();
+  if (ouvert && ouvert.getAttribute("data-col") === "statut:" + id) return;
+  const c = (cacheLire("candidatures") || []).find(x => x.id === id);
+  if (!c) return;
+  const m = document.createElement("div");
+  m.id = "menu-colonne";
+  m.className = "menu-colonne";
+  m.setAttribute("data-col", "statut:" + id);
+  m.setAttribute("role", "menu");
+  m.setAttribute("aria-label", "Statut de " + c.entreprise);
+  m.innerHTML = ["ENVOYEE", "ENTRETIEN", "OFFRE", "REFUS"].map(s => '<button class="option" role="menuitem" data-act="statutTableau" data-id="' + esc(id) +
+    '" data-statut="' + s + '"' + (c.statut === s ? ' aria-current="true"' : "") + '><span class="badge ' + s + '">' + STATUTS[s] + "</span>" +
+    (c.statut === s ? " ✓" : "") + "</button>").join("");
+  document.body.appendChild(m);
+  const r = el.getBoundingClientRect();
+  m.style.width = "200px";
+  m.style.top = (window.scrollY + r.bottom + 4) + "px";
+  m.style.left = Math.max(8, window.scrollX + r.left) + "px";
+};
+ACTIONS.statutTableau = el => {
+  const id = el.getAttribute("data-id");
+  const statut = el.getAttribute("data-statut");
+  fermerMenuColonne();
+  const liste = cacheLire("candidatures") || [];
+  const i = liste.findIndex(x => x.id === id);
+  if (i === -1 || liste[i].statut === statut) return;
+  const avant = liste[i];
+  liste[i] = Object.assign({}, avant, {statut: statut});
+  cacheEcrire("candidatures", liste);
+  rafraichirTableaux();
+  api("apiChangerStatut", id, statut, "").then(c => {
+    const l = cacheLire("candidatures") || [];
+    const j = l.findIndex(x => x.id === id);
+    if (j !== -1 && c) { l[j] = Object.assign({}, l[j], c); cacheEcrire("candidatures", l); }
+    ["accueil", "stats", "fiche-" + id].forEach(k => { try { localStorage.removeItem("jt-c-" + k); } catch (e) {} });
+    if (window.Guide) Guide.cocher("STATUT_CHANGE");
+    toast(avant.entreprise + " : " + STATUTS[statut]);
+    rafraichirTableaux();
+  }).catch(e => {
+    const l = cacheLire("candidatures") || [];
+    const j = l.findIndex(x => x.id === id);
+    if (j !== -1) { l[j] = avant; cacheEcrire("candidatures", l); }
+    rafraichirTableaux();
+    erreur(e);
+  });
+};
+ACTIONS.trierColonne = el => {
+  App.ui.tri = {col: el.getAttribute("data-col"), sens: Number(el.getAttribute("data-sens"))};
+  fermerMenuColonne();
+  rafraichirTableaux();
+};
+ACTIONS.effacerFiltreColonne = el => {
+  delete filtresTableau()[el.getAttribute("data-col")];
+  fermerMenuColonne();
+  rafraichirTableaux();
+};
+ACTIONS.effacerFiltres = () => {
+  App.ui.filtres = {};
+  App.ui.tri = null;
+  fermerMenuColonne();
+  rafraichirTableaux();
+};
+
+/** Cases du menu : le filtre s'applique tout de suite (valeurs cochées gardées). */
+document.addEventListener("change", e => {
+  const m = e.target.closest && e.target.closest("#menu-colonne");
+  if (!m) return;
+  const col = m.getAttribute("data-col");
+  const cases = Array.from(m.querySelectorAll("[data-valeur]"));
+  if (e.target.matches("[data-tout]")) cases.forEach(x => { if (x.closest(".case").style.display !== "none") x.checked = e.target.checked; });
+  const gardees = cases.filter(x => x.checked).map(x => x.getAttribute("data-valeur"));
+  if (gardees.length === cases.length) delete filtresTableau()[col];
+  else filtresTableau()[col] = gardees;
+  const tout = m.querySelector("[data-tout]");
+  if (tout) tout.checked = gardees.length === cases.length;
+  rafraichirTableaux();
+});
+document.addEventListener("input", e => {
+  if (!e.target.matches("[data-recherche-valeur]")) return;
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll("#menu-colonne .valeurs .case").forEach(l => { l.style.display = !q || l.getAttribute("data-texte").indexOf(q) !== -1 ? "" : "none"; });
+});
+document.addEventListener("click", e => {
+  const m = $("#menu-colonne");
+  if (m && !m.contains(e.target) && !e.target.closest("[data-act='menuColonne'], [data-act='menuStatut']")) fermerMenuColonne();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") fermerMenuColonne(); });
+window.addEventListener("hashchange", fermerMenuColonne);
 
 ACTIONS.filtreStatut = el => {
   App.ui.statut = el.getAttribute("data-statut");
@@ -211,7 +415,7 @@ document.addEventListener("input", e => {
   }
   if (e.target.matches("[data-recherche-ordi]")) {
     App.ui.recherche = e.target.value;
-    $("#tableau-ordi").innerHTML = tableauCandidatures(filtrerLocal(cacheLire("candidatures") || []));
+    rafraichirTableaux();
   }
 });
 

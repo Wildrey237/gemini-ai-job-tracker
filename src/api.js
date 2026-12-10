@@ -76,7 +76,18 @@ function calculerDonneesAccueil_() {
     res.ia = etatIA_();
     res.rodage = etatRodage_();
     res.prenom = r.PRENOM;
+    // Mails déjà traités à la main (même statut) : signalés, rien n'a été modifié.
+    res.dejaAJour = lireDejaAJour_();
     return res;
+}
+
+/** Ferme le bandeau « déjà à jour » de l'accueil. */
+function apiFermerDejaAJour() {
+    return api_("apiFermerDejaAJour", () => {
+        setPropUtilisateur_(JT_PROP_DEJA_A_JOUR, "[]");
+        invaliderCachesLecture_();
+        return true;
+    });
 }
 
 /** KPI, à valider, nouvelles offres, actions (entretiens à venir, relances), dernier scan, quota IA, rodage. */
@@ -412,6 +423,10 @@ function resumeScan_(b) {
         morceaux.push(b.suivi.dryRun
             ? `${b.suivi.vus} mail(s) analysé(s) en mode test`
             : (n ? `${n} nouvelle(s) réponse(s) à valider` : "Aucune nouvelle réponse"));
+    }
+    if (b.suivi && b.suivi.dejaAJour && b.suivi.dejaAJour.length) {
+        morceaux.push(`${b.suivi.dejaAJour.length} mail(s) déjà traité(s) par toi, rien modifié (` +
+            b.suivi.dejaAJour.map(x => `${x.entreprise} : ${libelleReponse_(x.categorie)}`).join(", ") + ")");
     }
     if (b.offres) morceaux.push(b.offres.dryRun ? `${b.offres.ajoutees} offre(s) trouvée(s) en mode test` : `${b.offres.ajoutees} nouvelle(s) offre(s)`);
     if (b.offresReportees) morceaux.push("les offres seront analysées au prochain passage");
